@@ -1,0 +1,87 @@
+# Component Guidelines
+
+> How components are built in this project.
+
+---
+
+## Overview
+
+<!--
+Document your project's component conventions here.
+
+Questions to answer:
+- What component patterns do you use?
+- How are props defined?
+- How do you handle composition?
+- What accessibility standards apply?
+-->
+
+The routed frontend uses React, TypeScript, Emotion, React Router, React Query,
+and Zustand. Build page UI from semantic primitives in `components/ui` and
+training-layout components in `components/workbench` before adding page-local
+variants.
+
+---
+
+## Component Structure
+
+<!-- Standard structure of a component file -->
+
+- Page components own query and interaction state.
+- Use `PageHeader` for the page title, task description, state, and primary
+  actions. Avoid repeated marketing-style hero blocks inside the workbench.
+- Use `WorkspaceLayout` for main-work-area plus tools/details layouts and
+  `WorkPanel` for task surfaces.
+- Loading, error, and empty branches must be explicit and mutually exclusive.
+
+---
+
+## Props Conventions
+
+<!-- How props should be defined and typed -->
+
+Define props with TypeScript interfaces or inline object types. Use transient
+Emotion props (`$compact`) or `shouldForwardProp` when a styling-only value
+would otherwise reach the DOM.
+
+---
+
+## Styling Patterns
+
+<!-- How styles are applied (CSS modules, styled-components, Tailwind, etc.) -->
+
+Use the typed semantic tokens from `themes/theme.ts`; do not introduce page
+hex colors for ordinary surfaces, text, borders, or status states. Page-local
+colors are acceptable for technical diagrams when they encode domain meaning.
+
+Desktop sidebar preference may be persisted, but mobile drawer state remains
+local to the layout. The mobile drawer always shows labels regardless of the
+desktop collapsed preference; the tablet rail is always compact.
+
+---
+
+## Accessibility
+
+<!-- A11y requirements and patterns -->
+
+- Provide visible `focus-visible` treatment and a skip link in the app shell.
+- Mobile drawers must remove closed content from keyboard access, move focus
+  inside on open, trap Tab navigation, close on Escape, and restore a useful
+  focus target.
+- Drag, canvas, or pointer-first training interactions require a keyboard and
+  touch-friendly non-drag path using the same validation logic.
+- Icon-only controls require an accessible name. Status must not rely on color
+  alone.
+
+---
+
+## Common Mistakes
+
+<!-- Component-related mistakes your team has made -->
+
+- Do not expose implementation wording such as library names, placeholders,
+  planned integrations, or UI-refactor notes to students.
+- Do not let a persisted desktop collapsed state hide labels in a mobile
+  drawer.
+- Do not use a `className` callback on an Emotion-styled `NavLink`; style the
+  generated `aria-current="page"` state instead.

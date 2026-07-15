@@ -1,0 +1,7 @@
+{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `python3 .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
+{"file": ".trellis/spec/frontend/index.md", "reason": "Frontend package guidance and quality gates"}
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "Shared component and accessibility conventions"}
+{"file": ".trellis/spec/frontend/state-management.md", "reason": "Zustand and authenticated session boundaries"}
+{"file": ".trellis/tasks/07-15-training-workbench-ui/research/current-ui-audit.md", "reason": "File-level UI defects and implementation priorities"}
+{"file": ".trellis/tasks/07-15-training-workbench-ui/research/training-workbench-ia.md", "reason": "Student task flow and responsive information architecture"}
+{"file": ".trellis/tasks/07-15-training-workbench-ui/research/ui-implementation-strategy.md", "reason": "Emotion-based low-risk migration strategy"}
