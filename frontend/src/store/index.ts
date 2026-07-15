@@ -1,27 +1,29 @@
-import create from 'zustand';
+import { create } from 'zustand';
 import { devtools, persist } from 'zustand/middleware';
-import { loginRequest } from '@/services/api';
+import {
+  clearAccessToken,
+  fetchCurrentUser,
+  getAccessToken,
+  loginRequest,
+  setAccessToken,
+  type UserPayload,
+} from '@/services/api';
 
 export type ModuleType = 'structure' | 'circuit' | 'assembly' | 'diagnostics' | 'flight';
-export type UserRole = 'student' | 'teacher' | 'admin';
-
-interface User {
-  id: string;
-  name: string;
-  email: string;
-  role: UserRole;
-  classId?: string;
-}
+export type UserRole = UserPayload['role'];
+export type User = UserPayload;
 
 interface AppState {
   user: User | null;
   isAuthenticated: boolean;
+  authInitialized: boolean;
   currentModule: ModuleType | null;
   sidebarCollapsed: boolean;
   theme: 'light' | 'dark';
   componentsCategory: string | null;
   selectedComponent: string | null;
   setUser: (user: User | null) => void;
+  initializeSession: () => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
   setCurrentModule: (module: ModuleType | null) => void;
@@ -33,12 +35,19 @@ interface AppState {
   reset: () => void;
 }
 
+const clearSessionState = {
+  user: null,
+  isAuthenticated: false,
+  currentModule: null,
+};
+
 export const useStore = create<AppState>()(
   devtools(
     persist(
-      (set, get) => ({
+      (set) => ({
         user: null,
         isAuthenticated: false,
+        authInitialized: false,
         currentModule: null,
         sidebarCollapsed: false,
         theme: 'light',
@@ -48,25 +57,40 @@ export const useStore = create<AppState>()(
         setUser: (user) => {
           set({
             user,
-            isAuthenticated: !!user,
+            isAuthenticated: Boolean(user),
           });
+        },
+
+        initializeSession: async () => {
+          if (!getAccessToken()) {
+            set({ ...clearSessionState, authInitialized: true });
+            return;
+          }
+
+          try {
+            const user = await fetchCurrentUser();
+            set({ user, isAuthenticated: true, authInitialized: true });
+          } catch {
+            clearAccessToken();
+            set({ ...clearSessionState, authInitialized: true });
+          }
         },
 
         login: async (email, password) => {
           const result = await loginRequest(email, password);
-          get().setUser({
-            id: result.user.id,
-            name: result.user.name,
-            email: result.user.email,
-            role: result.user.role,
+          setAccessToken(result.accessToken);
+          set({
+            user: result.user,
+            isAuthenticated: true,
+            authInitialized: true,
           });
         },
 
         logout: () => {
+          clearAccessToken();
           set({
-            user: null,
-            isAuthenticated: false,
-            currentModule: null,
+            ...clearSessionState,
+            authInitialized: true,
           });
         },
 
@@ -78,18 +102,15 @@ export const useStore = create<AppState>()(
         setSelectedComponent: (id) => set({ selectedComponent: id }),
         reset: () =>
           set({
-            user: null,
-            isAuthenticated: false,
-            currentModule: null,
+            ...clearSessionState,
+            authInitialized: true,
             componentsCategory: null,
             selectedComponent: null,
           }),
       }),
       {
-        name: 'drone-sim-storage',
+        name: 'drone-sim-preferences',
         partialize: (state) => ({
-          user: state.user,
-          isAuthenticated: state.isAuthenticated,
           theme: state.theme,
           sidebarCollapsed: state.sidebarCollapsed,
         }),
@@ -103,4 +124,3 @@ export const selectUser = (state: AppState) => state.user;
 export const selectIsAuthenticated = (state: AppState) => state.isAuthenticated;
 export const selectUserRole = (state: AppState) => state.user?.role;
 export const selectIsTeacher = (state: AppState) => state.user?.role === 'teacher';
-export const selectIsAdmin = (state: AppState) => state.user?.role === 'admin';

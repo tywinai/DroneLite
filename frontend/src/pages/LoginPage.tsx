@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import styled from '@emotion/styled';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, type Location } from 'react-router-dom';
 import { useStore } from '@/store';
 import {
   Badge,
@@ -80,11 +80,17 @@ const ErrorText = styled.div`
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login } = useStore();
   const [email, setEmail] = useState('student@example.com');
-  const [password, setPassword] = useState('password');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const from = (location.state as { from?: Location } | null)?.from;
+  const destination = from
+    ? `${from.pathname}${from.search}${from.hash}`
+    : '/structure';
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -93,7 +99,7 @@ export default function LoginPage() {
 
     try {
       await login(email, password);
-      navigate('/structure');
+      navigate(destination, { replace: true });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : '登录失败，请稍后重试。');
     } finally {
@@ -108,8 +114,8 @@ export default function LoginPage() {
           <HeroEyebrow>Teaching Access</HeroEyebrow>
           <HeroTitle>进入统一实验工作台</HeroTitle>
           <HeroText>
-            登录后即可直接进入结构认知、装配、电路、故障诊断、飞行仿真和学习中心。当前登录流程仍是演示模式，
-            但界面与模块状态已经按正式工作台的方式整理。
+            登录后即可进入结构认知、装配、电路、故障诊断、飞行仿真和学习中心。账号由本地教学数据库验证，
+            访问令牌仅在当前浏览器会话中保存。
           </HeroText>
           <ButtonRow style={{ marginTop: 20 }}>
             <Button onClick={() => navigate('/')}>返回首页</Button>
@@ -120,9 +126,9 @@ export default function LoginPage() {
         </Hero>
 
         <Panel>
-          <Badge tone="green">演示登录</Badge>
+          <Badge tone="green">教学账号</Badge>
           <PanelTitle style={{ marginTop: 14 }}>账号登录</PanelTitle>
-          <PanelText>当前无需后端校验，填写示例账号即可进入实验区。</PanelText>
+          <PanelText>使用已初始化的学生或教师账号进入实验区。</PanelText>
 
           <Form onSubmit={handleSubmit} style={{ marginTop: 18 }}>
             <Field>
@@ -139,16 +145,18 @@ export default function LoginPage() {
             </Button>
           </Form>
 
-          <HintList style={{ marginTop: 20 }}>
-            <Hint>
-              <strong>学生账号</strong>
-              <div>student@example.com / password</div>
-            </Hint>
-            <Hint>
-              <strong>教师账号</strong>
-              <div>teacher@example.com / password</div>
-            </Hint>
-          </HintList>
+          {import.meta.env.DEV ? (
+            <HintList style={{ marginTop: 20 }}>
+              <Hint>
+                <strong>学生账号</strong>
+                <div>student@example.com / password</div>
+              </Hint>
+              <Hint>
+                <strong>教师账号</strong>
+                <div>teacher@example.com / password</div>
+              </Hint>
+            </HintList>
+          ) : null}
         </Panel>
       </Wrap>
     </PageShell>

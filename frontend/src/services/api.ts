@@ -1,39 +1,23 @@
+export const SESSION_TOKEN_KEY = 'drone-lite-access-token';
+
 export interface ApiEnvelope<T> {
   success: boolean;
-  data: T;
+  data?: T;
   message?: string;
   error?: string;
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {}),
-    },
-    ...init,
-  });
-
-  const payload = (await response.json()) as ApiEnvelope<T> & {
-    error?: string;
-    message?: string;
-  };
-
-  if (!response.ok || !payload.success) {
-    throw new Error(payload.message ?? payload.error ?? '请求失败');
-  }
-
-  return payload.data;
+export interface UserPayload {
+  id: string;
+  name: string;
+  email: string;
+  role: 'student' | 'teacher';
+  classId: string | null;
 }
 
 export interface LoginPayload {
-  token: string;
-  user: {
-    id: string;
-    name: string;
-    email: string;
-    role: 'student' | 'teacher' | 'admin';
-  };
+  accessToken: string;
+  user: UserPayload;
 }
 
 export interface DashboardPayload {
@@ -54,26 +38,72 @@ export interface ModuleSnapshot {
   content: Record<string, unknown>;
 }
 
-export function loginRequest(email: string, password: string) {
+let unauthorizedHandler: (() => void) | undefined;
+
+export function getAccessToken(): string | null {
+  return sessionStorage.getItem(SESSION_TOKEN_KEY);
+}
+
+export function setAccessToken(token: string): void {
+  sessionStorage.setItem(SESSION_TOKEN_KEY, token);
+}
+
+export function clearAccessToken(): void {
+  sessionStorage.removeItem(SESSION_TOKEN_KEY);
+}
+
+export function setUnauthorizedHandler(handler: (() => void) | undefined): void {
+  unauthorizedHandler = handler;
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const token = getAccessToken();
+  const response = await fetch(path, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...init.headers,
+    },
+  });
+
+  const payload = (await response.json()) as ApiEnvelope<T>;
+  if (!response.ok || !payload.success || payload.data === undefined) {
+    if (response.status === 401) {
+      clearAccessToken();
+      unauthorizedHandler?.();
+    }
+
+    throw new Error(payload.message ?? payload.error ?? '请求失败');
+  }
+
+  return payload.data;
+}
+
+export function loginRequest(email: string, password: string): Promise<LoginPayload> {
   return request<LoginPayload>('/api/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
   });
 }
 
-export function fetchDashboard() {
+export function fetchCurrentUser(): Promise<UserPayload> {
+  return request<UserPayload>('/api/users/me');
+}
+
+export function fetchDashboard(): Promise<DashboardPayload> {
   return request<DashboardPayload>('/api/dashboard');
 }
 
-export function fetchModuleSnapshot(key: string) {
+export function fetchModuleSnapshot(key: string): Promise<ModuleSnapshot> {
   return request<ModuleSnapshot>(`/api/modules/${key}`);
 }
 
-export function fetchLearningSummary() {
-  return request<{
-    summary: { completed: number; total: number; average: number; duration: number };
-    modules: [string, number, string][];
-    records: [string, string, string, string][];
-    suggestions: string[];
-  }>('/api/learning/summary');
+export function fetchLearningSummary(): Promise<{
+  summary: { completed: number; total: number; average: number; duration: number };
+  modules: [string, number, string][];
+  records: [string, string, string, string][];
+  suggestions: string[];
+}> {
+  return request('/api/learning/summary');
 }

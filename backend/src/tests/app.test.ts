@@ -1,0 +1,200 @@
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import request from 'supertest';
+
+const query = vi.fn();
+
+vi.mock('../config/database.js', () => ({
+  database: {
+    getPool: () => ({ query }),
+  },
+}));
+
+import app from '../app.js';
+import { env } from '../config/env.js';
+
+const passwordHash = await bcrypt.hash('password', 4);
+const studentRow = {
+  id: 'c999ef7c-98ba-43e9-a0ef-3264d9930110',
+  name: '张三',
+  email: 'student@example.com',
+  password_hash: passwordHash,
+  role: 'student',
+  class_id: 'f0ac6b08-49cf-48ed-a911-d20fd708bf4d',
+  created_at: new Date('2026-07-15T00:00:00.000Z'),
+  updated_at: new Date('2026-07-15T00:00:00.000Z'),
+};
+
+beforeEach(() => {
+  query.mockReset();
+});
+
+describe('runtime authentication', () => {
+  it('returns health status without authentication', async () => {
+    const response = await request(app).get('/health');
+
+    expect(response.status).toBe(200);
+    expect(response.body.status).toBe('ok');
+  });
+
+  it('rejects protected routes without a bearer token', async () => {
+    const response = await request(app).get('/api/dashboard');
+
+    expect(response.status).toBe(401);
+    expect(response.body).toMatchObject({
+      success: false,
+      error: 'UNAUTHORIZED',
+    });
+  });
+
+  it('rejects a malformed bearer token', async () => {
+    const response = await request(app)
+      .get('/api/dashboard')
+      .set('Authorization', 'Bearer malformed-token');
+
+    expect(response.status).toBe(401);
+    expect(response.body).toMatchObject({
+      success: false,
+      error: 'UNAUTHORIZED',
+    });
+  });
+
+  it('rejects a token signed with a different secret', async () => {
+    const invalidToken = jwt.sign(
+      { userId: studentRow.id, role: 'student' },
+      'another-development-secret',
+      { expiresIn: '8h' }
+    );
+    const response = await request(app)
+      .get('/api/dashboard')
+      .set('Authorization', `Bearer ${invalidToken}`);
+
+    expect(response.status).toBe(401);
+    expect(response.body).toMatchObject({
+      success: false,
+      error: 'UNAUTHORIZED',
+    });
+  });
+
+  it('rejects an expired access token', async () => {
+    const expiredToken = jwt.sign({ userId: studentRow.id, role: 'student' }, env.jwtSecret, {
+      algorithm: 'HS256',
+      expiresIn: -1,
+    });
+    const response = await request(app)
+      .get('/api/dashboard')
+      .set('Authorization', `Bearer ${expiredToken}`);
+
+    expect(response.status).toBe(401);
+    expect(response.body).toMatchObject({
+      success: false,
+      error: 'UNAUTHORIZED',
+    });
+  });
+
+  it('requires authentication for every protected API group', async () => {
+    const protectedPaths = [
+      '/api/dashboard',
+      '/api/experiments',
+      '/api/modules/assembly',
+      '/api/learning/summary',
+      '/api/grading/summary',
+    ];
+
+    const responses = await Promise.all(protectedPaths.map((path) => request(app).get(path)));
+
+    for (const response of responses) {
+      expect(response.status).toBe(401);
+      expect(response.body).toMatchObject({
+        success: false,
+        error: 'UNAUTHORIZED',
+      });
+    }
+  });
+
+  it('logs in with database credentials and returns a signed access token', async () => {
+    query.mockResolvedValueOnce({ rows: [studentRow] });
+
+    const response = await request(app).post('/api/auth/login').send({
+      email: 'student@example.com',
+      password: 'password',
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.user).toMatchObject({
+      id: studentRow.id,
+      email: studentRow.email,
+      role: 'student',
+    });
+    expect(jwt.verify(response.body.data.accessToken, env.jwtSecret)).toMatchObject({
+      userId: studentRow.id,
+      role: 'student',
+    });
+  });
+
+  it('rejects an invalid database credential', async () => {
+    query.mockResolvedValueOnce({ rows: [studentRow] });
+
+    const response = await request(app).post('/api/auth/login').send({
+      email: 'student@example.com',
+      password: 'not-the-password',
+    });
+
+    expect(response.status).toBe(401);
+    expect(response.body).toMatchObject({
+      success: false,
+      error: 'UNAUTHORIZED',
+    });
+  });
+
+  it('returns a normalized bad-request envelope for malformed JSON', async () => {
+    const response = await request(app)
+      .post('/api/auth/login')
+      .set('Content-Type', 'application/json')
+      .send('{"email":');
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({
+      success: false,
+      error: 'BAD_REQUEST',
+    });
+  });
+
+  it('resolves the authenticated user from the JWT rather than request input', async () => {
+    const accessToken = jwt.sign({ userId: studentRow.id, role: 'student' }, env.jwtSecret, {
+      expiresIn: env.jwtExpiresIn,
+    });
+    query.mockResolvedValueOnce({ rows: [studentRow] });
+
+    const response = await request(app)
+      .get('/api/users/me')
+      .set('Authorization', `Bearer ${accessToken}`)
+      .send({ userId: 'not-used' });
+
+    expect(response.status).toBe(200);
+    expect(query).toHaveBeenCalledWith(expect.any(String), [studentRow.id]);
+    expect(response.body.data).toMatchObject({
+      id: studentRow.id,
+      role: 'student',
+    });
+  });
+
+  it('invalidates a session when the token user no longer exists', async () => {
+    const accessToken = jwt.sign({ userId: studentRow.id, role: 'student' }, env.jwtSecret, {
+      algorithm: 'HS256',
+      expiresIn: env.jwtExpiresIn,
+    });
+    query.mockResolvedValueOnce({ rows: [] });
+
+    const response = await request(app)
+      .get('/api/users/me')
+      .set('Authorization', `Bearer ${accessToken}`);
+
+    expect(response.status).toBe(401);
+    expect(response.body).toMatchObject({
+      success: false,
+      error: 'UNAUTHORIZED',
+    });
+  });
+});

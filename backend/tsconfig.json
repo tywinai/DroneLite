@@ -31,13 +31,6 @@
       "@/types/*": ["./src/types/*"]
     }
   },
-  "include": [
-    "src/app.ts",
-    "src/main.ts",
-    "src/server.ts",
-    "src/mock/**/*",
-    "src/types/**/*.d.ts",
-    "src/tests/**/*"
-  ],
+  "include": ["src/**/*.ts"],
   "exclude": ["node_modules", "dist"]
 }

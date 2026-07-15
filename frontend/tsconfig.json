@@ -36,27 +36,7 @@
       "@/config/*": ["./src/config/*"]
     }
   },
-  "include": [
-    "src/main.tsx",
-    "src/App.tsx",
-    "src/global.css",
-    "src/pages/**/*",
-    "src/components/Layout/Header.tsx",
-    "src/components/Layout/Sidebar.tsx",
-    "src/components/Layout/MainLayout.tsx",
-    "src/components/Layout/navigation.ts",
-    "src/components/sim/**/*",
-    "src/store/index.ts",
-    "src/themes/theme.ts",
-    "src/services/api.ts"
-  ],
-  "exclude": [
-    "src/components/Modules/**/*",
-    "src/components/Layout/Layout.tsx",
-    "src/modules/**/*",
-    "src/test/**/*",
-    "src/**/*.spec.ts",
-    "src/**/*.spec.tsx"
-  ],
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

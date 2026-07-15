@@ -78,7 +78,7 @@ const FaultPage: React.FC = () => {
     }
 
     return 'wrong';
-  }, [selectedCause, submitted]);
+  }, [answer, selectedCause, submitted]);
 
   const checkPoint = (id: keyof typeof findings) => {
     if (checked.includes(id)) {

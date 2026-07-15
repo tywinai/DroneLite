@@ -70,6 +70,7 @@ export default function HomePage() {
   const { data } = useQuery({
     queryKey: ['dashboard'],
     queryFn: fetchDashboard,
+    enabled: isAuthenticated,
   });
 
   const modules = data?.modules ?? moduleNavItems.map((item) => ({

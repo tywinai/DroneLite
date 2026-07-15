@@ -1,16 +1,55 @@
-import express from 'express';
 import cors from 'cors';
-import { dashboard, experimentCatalog, moduleSnapshots, users } from './mock/data.js';
+import express, { Router } from 'express';
+import rateLimit from 'express-rate-limit';
+import helmet from 'helmet';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import { z } from 'zod';
+import { dashboard, experimentCatalog, moduleSnapshots } from './content/catalog.js';
+import { env } from './config/env.js';
+import { database } from './config/database.js';
+import { authenticate, type AuthRequest } from './middleware/auth.js';
+import { errorHandler } from './middleware/errorHandler.js';
+import { requestLogger } from './middleware/requestLogger.js';
+import { userRepository, toPublicUser } from './repositories/userRepository.js';
+import { BadRequestError, NotFoundError, UnauthorizedError } from './types/errors.js';
 
 const app = express();
+const loginSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .email()
+    .transform((email) => email.toLowerCase()),
+  password: z.string().min(1),
+});
 
+app.disable('x-powered-by');
+app.use(helmet());
 app.use(
   cors({
-    origin: ['http://localhost:5173', 'http://127.0.0.1:5173'],
+    origin: [env.corsOrigin, 'http://127.0.0.1:5173'],
     credentials: true,
   })
 );
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
+app.use(requestLogger);
+app.use(
+  '/api',
+  rateLimit({
+    windowMs: env.rateLimitWindowMs,
+    max: env.rateLimitMaxRequests,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (_req, res) => {
+      res.status(429).json({
+        success: false,
+        error: 'RATE_LIMIT_EXCEEDED',
+        message: '请求过于频繁，请稍后再试。',
+      });
+    },
+  })
+);
 
 app.get('/health', (_req, res) => {
   res.json({
@@ -20,56 +59,80 @@ app.get('/health', (_req, res) => {
   });
 });
 
-app.post('/api/auth/login', (req, res) => {
-  const { email, password } = req.body as { email?: string; password?: string };
-  const user = users.find((item) => item.email === email && item.password === password);
-
-  if (!user) {
-    res.status(401).json({
-      success: false,
-      error: 'INVALID_CREDENTIALS',
-      message: '邮箱或密码错误。',
-    });
-    return;
+app.get('/ready', async (_req, res, next) => {
+  try {
+    await database.getPool().query('SELECT 1');
+    res.json({ status: 'ready' });
+  } catch (error) {
+    next(error);
   }
-
-  res.json({
-    success: true,
-    data: {
-      token: `mock-token-${user.id}`,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-      },
-    },
-  });
 });
 
-app.get('/api/dashboard', (_req, res) => {
+app.post('/api/auth/login', async (req, res, next) => {
+  try {
+    const parsed = loginSchema.safeParse(req.body);
+    if (!parsed.success) {
+      throw new BadRequestError('请输入有效的邮箱和密码。');
+    }
+
+    const user = await userRepository.findByEmail(parsed.data.email);
+    if (!user || !(await bcrypt.compare(parsed.data.password, user.passwordHash))) {
+      throw new UnauthorizedError('邮箱或密码错误。');
+    }
+
+    const accessToken = jwt.sign({ userId: user.id, role: user.role }, env.jwtSecret, {
+      algorithm: 'HS256',
+      expiresIn: env.jwtExpiresIn,
+    });
+
+    res.json({
+      success: true,
+      data: {
+        accessToken,
+        user: toPublicUser(user),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+const protectedRouter = Router();
+
+protectedRouter.get('/users/me', async (req: AuthRequest, res, next) => {
+  try {
+    const user = await userRepository.findById(req.user!.userId);
+    if (!user) {
+      throw new UnauthorizedError('当前登录用户不存在。');
+    }
+
+    res.json({
+      success: true,
+      data: toPublicUser(user),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+protectedRouter.get('/dashboard', (_req, res) => {
   res.json({
     success: true,
     data: dashboard,
   });
 });
 
-app.get('/api/experiments', (_req, res) => {
+protectedRouter.get('/experiments', (_req, res) => {
   res.json({
     success: true,
     data: experimentCatalog,
   });
 });
 
-app.get('/api/modules/:key', (req, res) => {
+protectedRouter.get('/modules/:key', (req, res, next) => {
   const snapshot = moduleSnapshots[req.params.key];
-
   if (!snapshot) {
-    res.status(404).json({
-      success: false,
-      error: 'MODULE_NOT_FOUND',
-      message: '未找到对应模块。',
-    });
+    next(new NotFoundError('未找到对应模块。'));
     return;
   }
 
@@ -79,14 +142,14 @@ app.get('/api/modules/:key', (req, res) => {
   });
 });
 
-app.get('/api/learning/summary', (_req, res) => {
+protectedRouter.get('/learning/summary', (_req, res) => {
   res.json({
     success: true,
     data: moduleSnapshots.learning.content,
   });
 });
 
-app.get('/api/grading/summary', (_req, res) => {
+protectedRouter.get('/grading/summary', (_req, res) => {
   const learning = moduleSnapshots.learning.content as {
     summary: { average: number; completed: number; total: number; duration: number };
   };
@@ -102,6 +165,8 @@ app.get('/api/grading/summary', (_req, res) => {
   });
 });
 
+app.use('/api', authenticate, protectedRouter);
+
 app.use((_req, res) => {
   res.status(404).json({
     success: false,
@@ -109,5 +174,7 @@ app.use((_req, res) => {
     message: '请求的资源不存在。',
   });
 });
+
+app.use(errorHandler);
 
 export default app;

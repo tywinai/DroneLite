@@ -1,11 +1,16 @@
-import { Request, Response, NextFunction } from 'express';
+import type { RequestHandler } from 'express';
+import { logger } from '../utils/logger.js';
 
-export const requestLogger = (req: Request, res: Response, next: NextFunction) => {
-  const start = Date.now();
+export const requestLogger: RequestHandler = (req, res, next) => {
+  const startedAt = Date.now();
 
   res.on('finish', () => {
-    const duration = Date.now() - start;
-    console.log(`${req.method} ${req.path} - ${res.statusCode} (${duration}ms)`);
+    logger.info('Request completed', {
+      durationMs: Date.now() - startedAt,
+      method: req.method,
+      path: req.originalUrl,
+      statusCode: res.statusCode,
+    });
   });
 
   next();
