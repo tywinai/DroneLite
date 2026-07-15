@@ -1,0 +1,43 @@
+# Workspace Index - tywin
+
+> Journal tracking for AI development sessions.
+
+---
+
+## Current Status
+
+<!-- @@@auto:current-status -->
+- **Active File**: `journal-1.md`
+- **Total Sessions**: 3
+- **Last Active**: 2026-07-15
+<!-- @@@/auto:current-status -->
+
+---
+
+## Active Documents
+
+<!-- @@@auto:active-documents -->
+| File | Lines | Status |
+|------|-------|--------|
+| `journal-1.md` | ~108 | Active |
+<!-- @@@/auto:active-documents -->
+
+---
+
+## Session History
+
+<!-- @@@auto:session-history -->
+| # | Date | Title | Commits | Branch |
+|---|------|-------|---------|--------|
+| 3 | 2026-07-15 | 完成前端工作台重构与任务归档 | `c03e9be`, `2934b9c` | `main` |
+| 2 | 2026-07-15 | 完成无人机实训工作台前端重构 | `c03e9be` | `main` |
+| 1 | 2026-07-15 | 完成运行基线与认证 | `2e75372`, `7d11427` | `main` |
+<!-- @@@/auto:session-history -->
+
+---
+
+## Notes
+
+- Sessions are appended to journal files
+- New journal file created when current exceeds 2000 lines
+- Use `add_session.py` to record sessions

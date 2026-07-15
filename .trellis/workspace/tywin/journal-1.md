@@ -1,0 +1,108 @@
+# Journal - tywin (Part 1)
+
+> AI development session journal
+> Started: 2026-07-15
+
+---
+
+
+
+## Session 1: 完成运行基线与认证
+
+**Date**: 2026-07-15
+**Task**: 完成运行基线与认证
+**Branch**: `main`
+
+### Summary
+
+完成 PostgreSQL 迁移与种子、JWT 认证、前端会话恢复与受保护路由，清理废弃演示路径并通过前后端完整验证。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `2e75372` | (see git log) |
+| `7d11427` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
+
+
+## Session 2: 完成无人机实训工作台前端重构
+
+**Date**: 2026-07-15
+**Task**: 完成无人机实训工作台前端重构
+**Branch**: `main`
+
+### Summary
+
+重构全局工作台壳层、首页登录学习记录和五个实训模块；补齐响应式导航、无障碍、非拖拽交互及查询状态；26 项测试、类型检查、Lint、生产构建通过。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `c03e9be` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
+
+
+## Session 3: 完成前端工作台重构与任务归档
+
+**Date**: 2026-07-15
+**Task**: 完成前端工作台重构与任务归档
+**Branch**: `main`
+
+### Summary
+
+完成无人机实训工作台前端重构、质量验证与规范更新，并归档工作台、项目规范及真实教学 MVP 任务。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `c03e9be` | (see git log) |
+| `2934b9c` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
