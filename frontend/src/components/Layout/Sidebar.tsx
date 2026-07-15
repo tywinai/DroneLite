@@ -1,134 +1,165 @@
-import React from 'react';
+import { forwardRef } from 'react';
 import styled from '@emotion/styled';
 import { NavLink, useLocation } from 'react-router-dom';
-import { moduleNavItems } from './navigation';
+import { homeNavItem, moduleNavItems, type ModuleNavItem } from './navigation';
 
-const SidebarShell = styled.aside<{ open: boolean }>`
-  width: ${({ open }) => (open ? '280px' : '96px')};
-  flex: 0 0 ${({ open }) => (open ? '280px' : '96px')};
-  transition: width 220ms ease, flex-basis 220ms ease;
-`;
-
-const SidebarInner = styled.div`
+const SidebarShell = styled.aside<{ collapsed: boolean; mobileOpen: boolean }>`
+  grid-area: sidebar;
   position: sticky;
-  top: 92px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  max-height: calc(100vh - 116px);
-  padding: 18px 14px;
-  border-radius: 28px;
-  background: rgba(10, 27, 42, 0.94);
-  box-shadow: 0 24px 48px rgba(6, 18, 29, 0.22);
+  top: ${({ theme }) => theme.sizes.topbar};
+  height: calc(100dvh - ${({ theme }) => theme.sizes.topbar});
+  width: ${({ theme, collapsed }) => (collapsed ? theme.sizes.sidebarCollapsed : theme.sizes.sidebarExpanded)};
+  border-right: 1px solid ${({ theme }) => theme.colors.border};
+  background: ${({ theme }) => theme.colors.surface};
+  transition: transform ${({ theme }) => theme.transitions.normal};
+
+  @media (min-width: ${({ theme }) => theme.breakpoints.mobile}) and (max-width: 1199px) {
+    width: ${({ theme }) => theme.sizes.sidebarCollapsed};
+  }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    position: fixed;
+    z-index: ${({ theme }) => theme.zIndex.drawer};
+    top: 0;
+    left: 0;
+    width: min(84vw, 320px);
+    height: 100dvh;
+    box-shadow: ${({ theme }) => theme.shadows.overlay};
+    transform: translateX(${({ mobileOpen }) => (mobileOpen ? '0' : '-105%')});
+    visibility: ${({ mobileOpen }) => (mobileOpen ? 'visible' : 'hidden')};
+    pointer-events: ${({ mobileOpen }) => (mobileOpen ? 'auto' : 'none')};
+  }
 `;
 
-const SectionLabel = styled.div<{ open: boolean }>`
-  padding: 0 10px 8px;
-  color: rgba(205, 219, 229, 0.62);
+const Nav = styled.nav`
+  height: 100%;
+  overflow-y: auto;
+  padding: ${({ theme }) => theme.spacing[4]} ${({ theme }) => theme.spacing[3]};
+`;
+
+const NavSection = styled.div`
+  & + & {
+    margin-top: ${({ theme }) => theme.spacing[5]};
+    padding-top: ${({ theme }) => theme.spacing[4]};
+    border-top: 1px solid ${({ theme }) => theme.colors.border};
+  }
+`;
+
+const SectionLabel = styled.div<{ $hidden: boolean }>`
+  display: ${({ $hidden }) => ($hidden ? 'none' : 'block')};
+  padding: 0 ${({ theme }) => theme.spacing[2]} ${({ theme }) => theme.spacing[2]};
+  color: ${({ theme }) => theme.colors.textSubtle};
   font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-  display: ${({ open }) => (open ? 'block' : 'none')};
+  font-weight: 700;
+
+  @media (min-width: ${({ theme }) => theme.breakpoints.mobile}) and (max-width: 1199px) {
+    display: none;
+  }
 `;
 
-const Item = styled(NavLink)<{ open: boolean }>`
+const Item = styled(NavLink, {
+  shouldForwardProp: (prop) => prop !== '$compact',
+})<{ $compact: boolean }>`
+  min-height: 48px;
   display: grid;
-  grid-template-columns: 44px 1fr;
+  grid-template-columns: ${({ $compact }) => ($compact ? '1fr' : '24px minmax(0, 1fr)')};
   align-items: center;
-  gap: 12px;
-  padding: 12px 12px;
-  border-radius: 18px;
-  color: rgba(226, 235, 241, 0.78);
-  transition: all 160ms ease;
+  justify-items: ${({ $compact }) => ($compact ? 'center' : 'stretch')};
+  gap: ${({ theme }) => theme.spacing[3]};
+  margin-bottom: ${({ theme }) => theme.spacing[1]};
+  padding: 0 ${({ $compact, theme }) => ($compact ? theme.spacing[2] : theme.spacing[3])};
+  border-radius: ${({ theme }) => theme.radii.sm};
+  color: ${({ theme }) => theme.colors.textMuted};
+  transition:
+    background-color ${({ theme }) => theme.transitions.fast},
+    color ${({ theme }) => theme.transitions.fast};
 
   &:hover {
-    background: rgba(255, 255, 255, 0.06);
+    background: ${({ theme }) => theme.colors.surfaceSubtle};
+    color: ${({ theme }) => theme.colors.text};
   }
 
-  &.active {
-    background: linear-gradient(135deg, rgba(31, 110, 180, 0.32), rgba(189, 139, 63, 0.2));
-    color: #f8f4ed;
+  &[aria-current='page'] {
+    background: ${({ theme }) => theme.colors.accentSubtle};
+    color: ${({ theme }) => theme.colors.accent};
   }
 
-  ${({ open }) =>
-    !open &&
-    `
-      grid-template-columns: 1fr;
-      justify-items: center;
-      padding-inline: 8px;
-    `}
+  @media (min-width: ${({ theme }) => theme.breakpoints.mobile}) and (max-width: 1199px) {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    padding-inline: ${({ theme }) => theme.spacing[2]};
+  }
 `;
 
-const ItemIndex = styled.div`
-  width: 44px;
-  height: 44px;
-  border-radius: 14px;
-  display: grid;
-  place-items: center;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  font-family: 'Bahnschrift', 'Segoe UI', sans-serif;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-`;
-
-const ItemLabel = styled.div<{ open: boolean }>`
-  display: ${({ open }) => (open ? 'block' : 'none')};
-`;
-
-const ItemTitle = styled.div`
+const Label = styled.span<{ $hidden: boolean }>`
+  display: ${({ $hidden }) => ($hidden ? 'none' : 'block')};
+  overflow: hidden;
   font-size: 14px;
-  font-weight: 700;
-  margin-bottom: 4px;
-`;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 
-const ItemText = styled.div`
-  font-size: 12px;
-  line-height: 1.5;
-  color: rgba(216, 227, 234, 0.64);
-`;
-
-const Footer = styled.div<{ open: boolean }>`
-  margin-top: auto;
-  padding: 14px;
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.05);
-  color: rgba(223, 232, 238, 0.78);
-  display: ${({ open }) => (open ? 'block' : 'none')};
+  @media (min-width: ${({ theme }) => theme.breakpoints.mobile}) and (max-width: 1199px) {
+    display: none;
+  }
 `;
 
 interface SidebarProps {
-  open: boolean;
+  collapsed: boolean;
+  mobileOpen: boolean;
+  onNavigate: () => void;
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ open }) => {
+function NavItem({ item, compact, onNavigate }: { item: ModuleNavItem; compact: boolean; onNavigate: () => void }) {
+  const Icon = item.icon;
   const location = useLocation();
+  const isStructureAlias = item.key === 'structure' && location.pathname === '/components';
 
   return (
-    <SidebarShell open={open}>
-      <SidebarInner>
-        <SectionLabel open={open}>Simulation Modules</SectionLabel>
-        {moduleNavItems.map((item) => (
-          <Item
-            key={item.key}
-            to={item.path}
-            open={open}
-            className={location.pathname === item.path ? 'active' : ''}
-          >
-            <ItemIndex>{item.icon}</ItemIndex>
-            <ItemLabel open={open}>
-              <ItemTitle>{item.label}</ItemTitle>
-              <ItemText>{item.description}</ItemText>
-            </ItemLabel>
-          </Item>
-        ))}
-        <Footer open={open}>
-          当前版本把六个实验板块统一收口为同一套交互框架，便于继续扩展评分、后端记录和三维可视化。
-        </Footer>
-      </SidebarInner>
+    <Item
+      to={item.path}
+      $compact={compact}
+      aria-current={isStructureAlias ? 'page' : undefined}
+      aria-label={item.label}
+      title={item.label}
+      onClick={onNavigate}
+    >
+      <Icon size={21} weight="regular" aria-hidden="true" />
+      <Label $hidden={compact}>{item.label}</Label>
+    </Item>
+  );
+}
+
+const Sidebar = forwardRef<HTMLElement, SidebarProps>(({ collapsed, mobileOpen, onNavigate }, ref) => {
+  const trainingItems = moduleNavItems.filter((item) => item.group === 'training');
+  const recordItems = moduleNavItems.filter((item) => item.group === 'records');
+
+  const compact = mobileOpen ? false : collapsed;
+
+  return (
+    <SidebarShell id="app-navigation" ref={ref} collapsed={collapsed} mobileOpen={mobileOpen} aria-label="主导航">
+      <Nav>
+        <NavSection>
+          <SectionLabel $hidden={compact}>工作台</SectionLabel>
+          <NavItem item={homeNavItem} compact={compact} onNavigate={onNavigate} />
+        </NavSection>
+        <NavSection>
+          <SectionLabel $hidden={compact}>实训模块</SectionLabel>
+          {trainingItems.map((item) => (
+            <NavItem key={item.key} item={item} compact={compact} onNavigate={onNavigate} />
+          ))}
+        </NavSection>
+        <NavSection>
+          <SectionLabel $hidden={compact}>学习记录</SectionLabel>
+          {recordItems.map((item) => (
+            <NavItem key={item.key} item={item} compact={compact} onNavigate={onNavigate} />
+          ))}
+        </NavSection>
+      </Nav>
     </SidebarShell>
   );
-};
+});
+
+Sidebar.displayName = 'Sidebar';
 
 export default Sidebar;

@@ -1,239 +1,357 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import styled from '@emotion/styled';
 import { useQuery } from '@tanstack/react-query';
 import {
-  Badge,
   Button,
-  ButtonRow,
-  Hero,
-  HeroEyebrow,
-  HeroText,
-  HeroTitle,
-  LayoutGrid,
-  PageShell,
-  Panel,
-  PanelHeader,
-  PanelText,
-  PanelTitle,
-  ProgressBar,
-  ProgressFill,
-  SoftCard,
-  StatCard,
-  StatGrid,
-  StatLabel,
-  StatValue,
-} from '@/components/sim/Workbench';
+  EmptyState,
+  ErrorState,
+  Inline,
+  LoadingState,
+  Progress,
+  Stack,
+  StatusBadge,
+} from '@/components/ui/primitives';
+import {
+  FeedbackBanner,
+  PageHeader,
+  WorkPanel,
+  WorkspaceLayout,
+} from '@/components/workbench';
 import { fetchModuleSnapshot } from '@/services/api';
+
+interface CauseOption {
+  id: string;
+  label: string;
+}
+
+interface MeasurementMeta {
+  label: string;
+  instruction: string;
+}
+
+const Page = styled(Stack)`
+  gap: ${({ theme }) => theme.spacing[5]};
+`;
+
+const PanelHeading = styled.div`
+  margin-bottom: ${({ theme }) => theme.spacing[4]};
+
+  h2,
+  h3 {
+    margin: 0;
+    font-size: 17px;
+  }
+
+  p {
+    margin: ${({ theme }) => theme.spacing[1]} 0 0;
+    color: ${({ theme }) => theme.colors.textMuted};
+    font-size: 13px;
+    line-height: 1.6;
+  }
+`;
+
+const SymptomList = styled.ul`
+  margin: 0;
+  padding-left: 20px;
+  color: inherit;
+  font-size: 14px;
+  line-height: 1.9;
+`;
 
 const MeasureGrid = styled.div`
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: ${({ theme }) => theme.spacing[3]};
 `;
 
 const MeasureButton = styled.button<{ tested: boolean }>`
-  padding: 14px;
-  border-radius: 18px;
+  min-height: 132px;
+  padding: ${({ theme }) => theme.spacing[3]};
+  border: 1px solid
+    ${({ theme, tested }) => (tested ? theme.colors.success : theme.colors.borderStrong)};
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: ${({ theme, tested }) =>
+    tested ? theme.colors.successSubtle : theme.colors.surface};
+  color: ${({ theme }) => theme.colors.text};
   text-align: left;
-  border: 1px solid ${({ tested }) => (tested ? 'rgba(27, 138, 102, 0.24)' : 'rgba(16, 38, 58, 0.08)')};
-  background: ${({ tested }) => (tested ? 'rgba(234, 248, 243, 0.96)' : 'rgba(255, 255, 255, 0.9)')};
+  cursor: pointer;
+  transition:
+    border-color ${({ theme }) => theme.transitions.fast},
+    background-color ${({ theme }) => theme.transitions.fast};
+
+  &:hover {
+    border-color: ${({ theme }) => theme.colors.accent};
+  }
 `;
 
-const findings = {
-  battery: '11.4 V，电池端正常。',
-  input: '主电输入 11.3 V，进入电源模块前正常。',
-  regulator: '稳压输出 0.0 V，控制链路未得到 5V。',
-  esc: 'ESC 供电存在，但飞控无 5V 输出。',
-  usb: 'USB 接入后飞控可枚举，说明核心板不一定损坏。',
+const MeasurementResult = styled.div`
+  margin-top: ${({ theme }) => theme.spacing[2]};
+  color: ${({ theme }) => theme.colors.text};
+  font-family: ${({ theme }) => theme.typography.mono};
+  font-size: 13px;
+  line-height: 1.6;
+`;
+
+const CauseList = styled.div`
+  display: grid;
+  gap: ${({ theme }) => theme.spacing[2]};
+`;
+
+const CauseOption = styled.label<{ selected: boolean }>`
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing[3]};
+  padding: ${({ theme }) => theme.spacing[3]};
+  border: 1px solid
+    ${({ theme, selected }) => (selected ? theme.colors.accent : theme.colors.border)};
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: ${({ theme, selected }) =>
+    selected ? theme.colors.accentSubtle : theme.colors.surface};
+  cursor: pointer;
+
+  input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: ${({ theme }) => theme.colors.accent};
+  }
+`;
+
+const measurementMeta: Record<string, MeasurementMeta> = {
+  battery: {
+    label: '电池输出端',
+    instruction: '使用直流电压档，测量电池主电源接口。',
+  },
+  input: {
+    label: '电源模块输入端',
+    instruction: '沿主供电链路测量电源模块输入端。',
+  },
+  regulator: {
+    label: '电源模块 5V 输出端',
+    instruction: '切换到低压直流档，测量稳压输出。',
+  },
+  esc: {
+    label: '电调供电端',
+    instruction: '确认动力支路是否得到主电源供电。',
+  },
+  usb: {
+    label: 'USB 替代供电',
+    instruction: '断开桨叶后接入 USB，观察飞控是否被识别。',
+  },
 };
 
-const correctCause = 'power-module';
+function readFindings(value: unknown): Record<string, string> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return {};
+  }
 
-const FaultPage: React.FC = () => {
-  const { data } = useQuery({
+  return Object.fromEntries(
+    Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === 'string')
+  );
+}
+
+function isCauseOption(value: unknown): value is CauseOption {
+  if (!value || typeof value !== 'object') {
+    return false;
+  }
+
+  const option = value as Partial<CauseOption>;
+  return typeof option.id === 'string' && typeof option.label === 'string';
+}
+
+function readCauses(value: unknown): CauseOption[] {
+  return Array.isArray(value) ? value.filter(isCauseOption) : [];
+}
+
+function getHint(checkedCount: number, requiredCount: number): string {
+  if (checkedCount === 0) {
+    return '先从电源入口开始，沿供电链路由上游向下游测量。';
+  }
+  if (checkedCount < 2) {
+    return '记录当前读数，并比较相邻测点是否出现明显变化。';
+  }
+  if (checkedCount < requiredCount) {
+    return '继续补充上游、下游和替代供电路径的证据，不要只凭单个读数下结论。';
+  }
+  return '证据已基本齐全。逐项核对哪个候选原因能够同时解释全部测量结果。';
+}
+
+export default function FaultPage() {
+  const { data, error, isError, isFetching, isLoading, refetch } = useQuery({
     queryKey: ['module', 'fault'],
     queryFn: () => fetchModuleSnapshot('fault'),
   });
-  const dynamicFindings = ((data?.content.findings as typeof findings | undefined) ?? findings);
-  const dynamicCauses =
-    ((data?.content.causes as Array<{ id: string; label: string }> | undefined) ?? [
-      { id: 'battery-pack', label: '电池损坏或压降严重' },
-      { id: 'power-module', label: '电源模块稳压级失效' },
-      { id: 'controller', label: '飞控板本体损坏' },
-      { id: 'receiver', label: '接收机短路拖垮 5V 总线' },
-    ]);
-  const answer = (data?.content.correctCause as string | undefined) ?? correctCause;
+  const findings = useMemo(
+    () => readFindings(data?.content.findings),
+    [data?.content.findings]
+  );
+  const causes = useMemo(() => readCauses(data?.content.causes), [data?.content.causes]);
+  const answer = typeof data?.content.correctCause === 'string' ? data.content.correctCause : '';
+  const measurementEntries = useMemo(() => Object.entries(findings), [findings]);
+  const requiredEvidenceCount = Math.min(4, measurementEntries.length);
   const [checked, setChecked] = useState<string[]>([]);
   const [selectedCause, setSelectedCause] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
-  const progress = Math.round((checked.length / Object.keys(dynamicFindings).length) * 100);
-  const result = useMemo(() => {
-    if (!submitted) {
-      return null;
-    }
+  const progress = measurementEntries.length
+    ? Math.round((checked.length / measurementEntries.length) * 100)
+    : 0;
+  const result = submitted ? (selectedCause === answer ? 'correct' : 'wrong') : null;
+  const canSubmit =
+    Boolean(selectedCause) && checked.length >= requiredEvidenceCount && requiredEvidenceCount > 0;
 
-    if (selectedCause === answer) {
-      return 'correct';
-    }
+  const measure = (id: string) => {
+    setChecked((current) => (current.includes(id) ? current : [...current, id]));
+    setSubmitted(false);
+  };
 
-    return 'wrong';
-  }, [answer, selectedCause, submitted]);
-
-  const checkPoint = (id: keyof typeof findings) => {
-    if (checked.includes(id)) {
-      return;
-    }
-    setChecked((prev) => [...prev, id]);
+  const resetCase = () => {
+    setChecked([]);
+    setSelectedCause('');
+    setSubmitted(false);
   };
 
   return (
-    <PageShell>
-      <Hero>
-        <HeroEyebrow>Fault Diagnosis</HeroEyebrow>
-        <HeroTitle>让排故流程变得有依据</HeroTitle>
-        <HeroText>
-          当前案例聚焦“飞控不上电”。学生可以按测点逐步获取数据，再选择故障根因。这样故障页不再只是静态文案，
-          而是具备最基本的测量、分析和提交闭环。
-        </HeroText>
-        <StatGrid>
-          <StatCard>
-            <StatLabel>场景难度</StatLabel>
-            <StatValue>中级</StatValue>
-          </StatCard>
-          <StatCard>
-            <StatLabel>测点覆盖</StatLabel>
-            <StatValue>{progress}%</StatValue>
-          </StatCard>
-          <StatCard>
-            <StatLabel>当前结论</StatLabel>
-            <StatValue>{submitted ? (result === 'correct' ? '已定位' : '待修正') : '待提交'}</StatValue>
-          </StatCard>
-        </StatGrid>
-      </Hero>
+    <Page>
+      <PageHeader
+        title="故障诊断：建立飞控不上电的证据链"
+        description="先观察现象，再按供电链路完成测量，最后依据记录选择最符合证据的故障原因。"
+        status={
+          <StatusBadge tone={isFetching && data ? 'info' : result === 'correct' ? 'success' : 'neutral'}>
+            {isFetching && data
+              ? '正在同步'
+              : result === 'correct'
+                ? '诊断完成'
+                : `已测 ${checked.length}/${measurementEntries.length}`}
+          </StatusBadge>
+        }
+      />
 
-      <LayoutGrid>
-        <Panel tone="dark">
-          <PanelHeader>
-            <div>
-              <PanelTitle>故障现象</PanelTitle>
-              <PanelText>无人机上电后飞控无指示灯，无法解锁，但电池电压看起来正常。</PanelText>
-            </div>
-            <Badge tone="red">供电异常</Badge>
-          </PanelHeader>
-          <SoftCard style={{ background: 'rgba(255,255,255,0.06)', color: '#edf4f7' }}>
-            <div style={{ fontSize: 15, lineHeight: 1.8 }}>
-              观察到的症状:
-              <br />
-              1. 电池端电压正常。
-              <br />
-              2. 飞控 5V 不存在。
-              <br />
-              3. USB 接入后设备可被识别。
-            </div>
-          </SoftCard>
-          <div style={{ marginTop: 18 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, color: '#d4e0e8' }}>
-              <span>测量进度</span>
-              <span>{progress}%</span>
-            </div>
-            <ProgressBar>
-              <ProgressFill value={progress} tone="amber" />
-            </ProgressBar>
-          </div>
-          <MeasureGrid style={{ marginTop: 18 }}>
-            {Object.entries(dynamicFindings).map(([id, text]) => {
-              const tested = checked.includes(id);
-              return (
-                <MeasureButton key={id} tested={tested} onClick={() => checkPoint(id as keyof typeof findings)}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
-                    <div style={{ fontWeight: 700 }}>{id}</div>
-                    <Badge tone={tested ? 'green' : 'slate'}>{tested ? '已测' : '未测'}</Badge>
-                  </div>
-                  <div style={{ marginTop: 8, fontSize: 13, color: tested ? '#1f5f45' : '#5d7588' }}>
-                    {tested ? text : '点击执行测量'}
-                  </div>
-                </MeasureButton>
-              );
-            })}
-          </MeasureGrid>
-        </Panel>
+      {isLoading ? <LoadingState label="正在加载故障诊断案例" /> : null}
+      {isError ? (
+        <ErrorState
+          description={error instanceof Error ? error.message : '无法读取故障诊断案例。'}
+          onRetry={() => void refetch()}
+        />
+      ) : null}
+      {!isLoading && !isError && (measurementEntries.length === 0 || causes.length === 0 || !answer) ? (
+        <EmptyState
+          title="诊断案例尚未配置"
+          description="当前案例缺少测点或候选原因，请稍后重新加载。"
+        />
+      ) : null}
 
-        <div style={{ display: 'grid', gap: 20 }}>
-          <Panel>
-            <PanelHeader>
-              <div>
-                <PanelTitle>可能原因</PanelTitle>
-                <PanelText>测完关键点后再给结论，避免纯猜测式答题。</PanelText>
-              </div>
-            </PanelHeader>
-            <div style={{ display: 'grid', gap: 10 }}>
-              {dynamicCauses.map(({ id: value, label }) => (
-                <label
-                  key={value}
-                  style={{
-                    display: 'flex',
-                    gap: 10,
-                    padding: '14px 16px',
-                    borderRadius: 18,
-                    border: '1px solid rgba(16, 38, 58, 0.08)',
-                    background: 'rgba(255,255,255,0.88)',
-                  }}
-                >
-                  <input
-                    type="radio"
-                    checked={selectedCause === value}
-                    onChange={() => setSelectedCause(value)}
-                  />
-                  <span>{label}</span>
-                </label>
-              ))}
-            </div>
-            <ButtonRow style={{ marginTop: 16 }}>
-              <Button
-                onClick={() => setSubmitted(true)}
-                disabled={!selectedCause || checked.length < 2}
-              >
-                提交诊断
-              </Button>
-            </ButtonRow>
-            {submitted ? (
-              <SoftCard style={{ marginTop: 16 }}>
-                <Badge tone={result === 'correct' ? 'green' : 'red'}>
-                  {result === 'correct' ? '诊断正确' : '诊断偏差'}
-                </Badge>
-                <div style={{ marginTop: 12, fontSize: 14, lineHeight: 1.8 }}>
-                  {result === 'correct'
-                    ? '根据“电池正常、主输入正常、稳压输出为 0、USB 可识别”可以判断问题位于电源模块稳压级。'
-                    : '当前结论和测量值不一致。重点检查“稳压输出 0V、USB 正常”这两个线索。'}
-                </div>
-              </SoftCard>
-            ) : null}
-          </Panel>
+      {!isLoading && !isError && measurementEntries.length > 0 && causes.length > 0 && answer ? (
+        <>
+          <WorkspaceLayout asideWidth="360px">
+            <Stack gap={4}>
+              <WorkPanel surface="inverse">
+                <PanelHeading>
+                  <h2>可观察现象</h2>
+                  <p>案例开始时只提供现场现象，测量值需要由你逐项获取。</p>
+                </PanelHeading>
+                <SymptomList>
+                  <li>无人机接入主电源后，飞控指示灯不亮。</li>
+                  <li>系统无法完成解锁，遥控器没有明显响应。</li>
+                  <li>电调可以听到上电提示音，但飞控没有启动迹象。</li>
+                </SymptomList>
+              </WorkPanel>
 
-          <Panel tone="accent">
-            <PanelHeader>
-              <div>
-                <PanelTitle>推理提示</PanelTitle>
-                <PanelText>页面不直接给答案，但会把诊断逻辑说清楚。</PanelText>
-              </div>
-            </PanelHeader>
-            <div style={{ display: 'grid', gap: 10 }}>
-              <SoftCard>
-                电池端正常，说明主电源不是首要嫌疑。
-              </SoftCard>
-              <SoftCard>
-                USB 能识别飞控，说明飞控 MCU 不是完全失效。
-              </SoftCard>
-              <SoftCard>
-                5V 输出丢失，优先怀疑稳压链路或电源模块本身。
-              </SoftCard>
-            </div>
-          </Panel>
-        </div>
-      </LayoutGrid>
-    </PageShell>
+              <WorkPanel>
+                <PanelHeading>
+                  <h2>测量记录</h2>
+                  <p>每次测量会揭示一个读数。建议按电源入口到控制端的顺序排查。</p>
+                </PanelHeading>
+                <Progress label="测点覆盖" value={progress} />
+                <MeasureGrid style={{ marginTop: 16 }}>
+                  {measurementEntries.map(([id, finding]) => {
+                    const tested = checked.includes(id);
+                    const meta = measurementMeta[id] ?? {
+                      label: id,
+                      instruction: '按课程要求执行该测点测量。',
+                    };
+                    return (
+                      <MeasureButton
+                        key={id}
+                        type="button"
+                        tested={tested}
+                        aria-expanded={tested}
+                        aria-controls={`measurement-${id}`}
+                        onClick={() => measure(id)}
+                      >
+                        <Inline style={{ justifyContent: 'space-between' }}>
+                          <strong>{meta.label}</strong>
+                          <StatusBadge tone={tested ? 'success' : 'neutral'}>
+                            {tested ? '已记录' : '待测量'}
+                          </StatusBadge>
+                        </Inline>
+                        <div style={{ marginTop: 8, fontSize: 13, lineHeight: 1.6 }}>
+                          {tested ? '点击可复核读数' : meta.instruction}
+                        </div>
+                        {tested ? (
+                          <MeasurementResult id={`measurement-${id}`} role="status">
+                            {finding}
+                          </MeasurementResult>
+                        ) : null}
+                      </MeasureButton>
+                    );
+                  })}
+                </MeasureGrid>
+              </WorkPanel>
+            </Stack>
+
+            <Stack gap={4}>
+              <WorkPanel>
+                <PanelHeading>
+                  <h3>诊断结论</h3>
+                  <p>至少完成 {requiredEvidenceCount} 个测点后，才能提交诊断。</p>
+                </PanelHeading>
+                <CauseList>
+                  {causes.map((cause) => (
+                    <CauseOption key={cause.id} selected={selectedCause === cause.id}>
+                      <input
+                        type="radio"
+                        name="fault-cause"
+                        value={cause.id}
+                        checked={selectedCause === cause.id}
+                        onChange={() => {
+                          setSelectedCause(cause.id);
+                          setSubmitted(false);
+                        }}
+                      />
+                      <span>{cause.label}</span>
+                    </CauseOption>
+                  ))}
+                </CauseList>
+                <Inline wrap style={{ marginTop: 16 }}>
+                  <Button type="button" disabled={!canSubmit} onClick={() => setSubmitted(true)}>
+                    提交诊断
+                  </Button>
+                  <Button type="button" variant="secondary" onClick={resetCase}>
+                    重新开始
+                  </Button>
+                </Inline>
+              </WorkPanel>
+
+              <FeedbackBanner tone="info" title="推理提示">
+                {getHint(checked.length, requiredEvidenceCount)}
+              </FeedbackBanner>
+            </Stack>
+          </WorkspaceLayout>
+
+          {result === 'correct' ? (
+            <FeedbackBanner tone="success" title="诊断正确">
+              你已用主电输入、稳压输出和替代供电结果完成排除。下一步可进入维修方案讨论。
+            </FeedbackBanner>
+          ) : null}
+          {result === 'wrong' ? (
+            <FeedbackBanner tone="danger" title="诊断需要修正">
+              当前结论还不能同时解释全部读数。重新比较相邻测点的变化位置，再调整结论。
+            </FeedbackBanner>
+          ) : null}
+        </>
+      ) : null}
+    </Page>
   );
-};
-
-export default FaultPage;
+}

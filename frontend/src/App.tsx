@@ -32,23 +32,17 @@ function App() {
       <Routes>
         {/* 公开路由 */}
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/" element={<HomePage />} />
 
-        {/* 主布局与受保护路由 */}
-        <Route
-          element={
-            <ProtectedRoute>
-              <MainLayout />
-            </ProtectedRoute>
-          }
-        >
-          <Route path="/structure" element={<StructurePage />} />
-          <Route path="/components" element={<StructurePage />} />
-          <Route path="/circuit" element={<CircuitPage />} />
-          <Route path="/assembly" element={<AssemblyPage />} />
-          <Route path="/fault" element={<FaultPage />} />
-          <Route path="/flight" element={<FlightPage />} />
-          <Route path="/learning" element={<LearningPage />} />
+        {/* 工作台壳层：首页公开，训练与记录页面需要登录 */}
+        <Route element={<MainLayout />}>
+          <Route index element={<HomePage />} />
+          <Route path="/structure" element={<ProtectedRoute><StructurePage /></ProtectedRoute>} />
+          <Route path="/components" element={<ProtectedRoute><StructurePage /></ProtectedRoute>} />
+          <Route path="/circuit" element={<ProtectedRoute><CircuitPage /></ProtectedRoute>} />
+          <Route path="/assembly" element={<ProtectedRoute><AssemblyPage /></ProtectedRoute>} />
+          <Route path="/fault" element={<ProtectedRoute><FaultPage /></ProtectedRoute>} />
+          <Route path="/flight" element={<ProtectedRoute><FlightPage /></ProtectedRoute>} />
+          <Route path="/learning" element={<ProtectedRoute><LearningPage /></ProtectedRoute>} />
         </Route>
       </Routes>
     </HashRouter>

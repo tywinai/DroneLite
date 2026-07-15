@@ -1,160 +1,171 @@
 import styled from '@emotion/styled';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { useStore } from '@/store';
 import { moduleNavItems } from '@/components/Layout/navigation';
+import { Button, EmptyState, ErrorState, LoadingState, Panel, Progress, Stack, StatusBadge } from '@/components/ui/primitives';
+import { PageHeader } from '@/components/workbench';
 import { fetchDashboard } from '@/services/api';
-import {
-  Badge,
-  Button,
-  ButtonRow,
-  Hero,
-  HeroEyebrow,
-  HeroText,
-  HeroTitle,
-  PageShell,
-  Panel,
-  PanelHeader,
-  PanelText,
-  PanelTitle,
-  SoftCard,
-  SoftGrid,
-  StatCard,
-  StatGrid,
-  StatLabel,
-  StatValue,
-} from '@/components/sim/Workbench';
+import { useStore } from '@/store';
 
-const ModuleButton = styled.button`
-  width: 100%;
-  text-align: left;
-  padding: 0;
-  border: none;
-  background: transparent;
-  cursor: pointer;
+const Page = styled(Stack)`
+  max-width: ${({ theme }) => theme.sizes.contentMax};
+  margin: 0 auto;
 `;
 
-const CardTitle = styled.div`
-  margin: 8px 0 6px;
+const Overview = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(280px, 0.5fr);
+  gap: ${({ theme }) => theme.spacing[4]};
+
+  @media (max-width: 960px) {
+    grid-template-columns: 1fr;
+  }
+`;
+
+const Section = styled(Panel)`
+  padding: ${({ theme }) => theme.spacing[5]};
+`;
+
+const SectionTitle = styled.h2`
+  margin: 0;
   font-size: 18px;
-  font-weight: 700;
-  color: #10263a;
 `;
 
-const CardText = styled.div`
+const SectionText = styled.p`
+  margin: ${({ theme }) => theme.spacing[2]} 0 0;
+  color: ${({ theme }) => theme.colors.textMuted};
   font-size: 14px;
-  line-height: 1.7;
-  color: #5d7588;
+  line-height: 1.65;
 `;
 
-const FeatureList = styled.div`
+const ModuleGrid = styled.div`
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 12px;
+  gap: ${({ theme }) => theme.spacing[3]};
 `;
 
-const FeatureCard = styled(SoftCard)`
-  min-height: 160px;
+const ModuleCard = styled(Panel)`
+  display: flex;
+  min-height: 210px;
+  flex-direction: column;
+  padding: ${({ theme }) => theme.spacing[4]};
 `;
 
-const features = [
-  ['实验导向', '按“认知 - 连接 - 装配 - 排故 - 飞行 - 复盘”串起教学流程。'],
-  ['过程可见', '每个模块都有阶段状态、即时反馈和下一步建议。'],
-  ['UI 重构', '从占位式页面切到统一工作台风格，适合继续深挖功能。'],
-  ['继续扩展', '后续可以直接接入 3D 模型、评分 API、教学配置和作业记录。'],
-];
+const ModuleTitle = styled.h3`
+  margin: 0;
+  font-size: 16px;
+`;
+
+const ModuleDescription = styled.p`
+  flex: 1;
+  margin: ${({ theme }) => theme.spacing[2]} 0 ${({ theme }) => theme.spacing[4]};
+  color: ${({ theme }) => theme.colors.textMuted};
+  font-size: 13px;
+  line-height: 1.6;
+`;
 
 export default function HomePage() {
   const navigate = useNavigate();
   const { isAuthenticated, user } = useStore();
-  const { data } = useQuery({
+  const dashboard = useQuery({
     queryKey: ['dashboard'],
     queryFn: fetchDashboard,
     enabled: isAuthenticated,
   });
 
-  const modules = data?.modules ?? moduleNavItems.map((item) => ({
-    key: item.key,
-    title: item.label,
-    description: item.description,
-    progress: 0,
-  }));
+  const trainingItems = moduleNavItems.filter((item) => item.group === 'training');
+  const dashboardModules = dashboard.data?.modules.filter((module) =>
+    trainingItems.some((item) => item.key === module.key)
+  );
+  const nextModule = dashboardModules
+    ?.filter((module) => module.progress < 100)
+    .sort((left, right) => right.progress - left.progress)[0] ?? dashboardModules?.[0];
 
   return (
-    <PageShell>
-      <Hero>
-        <HeroEyebrow>Unmanned Aerial System Lab</HeroEyebrow>
-        <HeroTitle>无人机虚拟仿真实训平台</HeroTitle>
-        <HeroText>
-          当前版本已经收拢为一个统一的教学工作台。你可以从结构认知开始，也可以直接进入装配、电路、
-          故障诊断和飞行训练，整个流程围绕“理解系统、完成操作、得到反馈”展开。
-        </HeroText>
-        <StatGrid>
-          <StatCard>
-            <StatLabel>实验板块</StatLabel>
-            <StatValue>6</StatValue>
-          </StatCard>
-          <StatCard>
-            <StatLabel>当前状态</StatLabel>
-            <StatValue>可用</StatValue>
-          </StatCard>
-          <StatCard>
-            <StatLabel>推荐入口</StatLabel>
-            <StatValue>结构认知</StatValue>
-          </StatCard>
-          <StatCard>
-            <StatLabel>登录身份</StatLabel>
-            <StatValue>{isAuthenticated ? user?.name ?? '学员' : '访客'}</StatValue>
-          </StatCard>
-        </StatGrid>
-        <ButtonRow style={{ marginTop: 22 }}>
-          <Button onClick={() => navigate(isAuthenticated ? '/structure' : '/login')}>
-            {isAuthenticated ? '进入实验工作台' : '登录并开始'}
+    <Page gap={5}>
+      <PageHeader
+        eyebrow="学生实训工作台"
+        title={isAuthenticated ? `${user?.name ?? '同学'}，继续今天的训练` : '开始无人机实训'}
+        description="按课程顺序完成结构、电路、装配、诊断与飞行训练，并在同一工作台查看模块进度和练习结果。"
+        status={<StatusBadge tone={isAuthenticated ? 'success' : 'neutral'}>{isAuthenticated ? '已登录' : '访客'}</StatusBadge>}
+        actions={
+          <Button onClick={() => navigate(isAuthenticated && nextModule ? `/${nextModule.key}` : '/login')}>
+            {isAuthenticated && nextModule
+              ? nextModule.progress > 0 ? '继续训练' : '开始训练'
+              : '登录并开始'}
           </Button>
-          <Button variant="secondary" onClick={() => navigate('/learning')}>
-            先看学习中心
-          </Button>
-        </ButtonRow>
-      </Hero>
+        }
+      />
 
-      <Panel>
-        <PanelHeader>
-          <div>
-            <PanelTitle>实验模块</PanelTitle>
-            <PanelText>每个模块都改成了可操作的面板，而不是单纯占位内容。</PanelText>
-          </div>
-          <Badge tone="blue">新版工作台</Badge>
-        </PanelHeader>
-        <SoftGrid>
-          {modules.map((item) => (
-            <ModuleButton key={item.key} onClick={() => navigate(`/${item.key}`)}>
-              <SoftCard>
-                <Badge tone="slate">{`进度 ${item.progress}%`}</Badge>
-                <CardTitle>{item.title}</CardTitle>
-                <CardText>{item.description}</CardText>
-              </SoftCard>
-            </ModuleButton>
-          ))}
-        </SoftGrid>
-      </Panel>
+      <Overview>
+        <Section>
+          <SectionTitle>推荐任务</SectionTitle>
+          {!isAuthenticated ? (
+            <EmptyState
+              title="登录后查看训练进度"
+              description="登录教学账号后，系统会根据当前模块进度推荐下一项训练。"
+              action={<Button onClick={() => navigate('/login')}>登录账号</Button>}
+            />
+          ) : dashboard.isLoading ? (
+            <LoadingState label="正在加载推荐任务" />
+          ) : dashboard.isError ? (
+            <ErrorState description="暂时无法读取训练进度，请检查连接后重试。" onRetry={() => void dashboard.refetch()} />
+          ) : !nextModule ? (
+            <EmptyState
+              title="暂无可用训练模块"
+              description="课程模块尚未配置，请稍后刷新或联系任课教师。"
+              action={<Button onClick={() => void dashboard.refetch()}>重新加载</Button>}
+            />
+          ) : (
+            <Stack gap={4} style={{ marginTop: 20 }}>
+              <div>
+                <StatusBadge tone={nextModule.progress > 0 ? 'info' : 'neutral'}>
+                  {nextModule.progress > 0 ? '继续进行' : '建议开始'}
+                </StatusBadge>
+                <SectionTitle style={{ marginTop: 12 }}>{nextModule.title}</SectionTitle>
+                <SectionText>{nextModule.description}</SectionText>
+              </div>
+              <Progress label={`${nextModule.title}进度`} value={nextModule.progress} />
+              <Button onClick={() => navigate(`/${nextModule.key}`)}>
+                {nextModule.progress > 0 ? '继续本模块' : '开始本模块'}
+              </Button>
+            </Stack>
+          )}
+        </Section>
 
-      <Panel tone="accent">
-        <PanelHeader>
-          <div>
-            <PanelTitle>这次重构解决了什么</PanelTitle>
-            <PanelText>先把最影响可用性的部分做扎实，再继续补后端和高保真仿真。</PanelText>
-          </div>
-        </PanelHeader>
-        <FeatureList>
-          {features.map(([title, text]) => (
-            <FeatureCard key={title}>
-              <Badge tone="amber">{title}</Badge>
-              <CardTitle>{title}</CardTitle>
-              <CardText>{text}</CardText>
-            </FeatureCard>
-          ))}
-        </FeatureList>
-      </Panel>
-    </PageShell>
+        <Stack gap={4}>
+          <Section>
+            <SectionTitle>学习记录</SectionTitle>
+            <SectionText>查看各模块成绩、最近练习结果和下一轮训练建议。</SectionText>
+            <Button variant="secondary" style={{ marginTop: 16, width: '100%' }} onClick={() => navigate('/learning')}>
+              查看学习记录
+            </Button>
+          </Section>
+          <Section>
+            <StatusBadge tone="warning">训练提醒</StatusBadge>
+            <SectionText>开始连线、装配或飞行操作前，先阅读当前模块的安全检查与完成标准。</SectionText>
+          </Section>
+        </Stack>
+      </Overview>
+
+      {isAuthenticated && !dashboard.isLoading && !dashboard.isError && dashboardModules?.length ? (
+        <Section>
+          <SectionTitle>五个实训模块</SectionTitle>
+          <SectionText>学习记录为独立复盘入口，不计入实训模块数量。</SectionText>
+          <ModuleGrid style={{ marginTop: 20 }}>
+            {dashboardModules.map((module) => (
+              <ModuleCard key={module.key} surface="subtle">
+                <ModuleTitle>{module.title}</ModuleTitle>
+                <ModuleDescription>{module.description}</ModuleDescription>
+                <Progress label={`${module.title}进度`} value={module.progress} />
+                <Button variant="secondary" style={{ marginTop: 16 }} onClick={() => navigate(`/${module.key}`)}>
+                  {module.progress > 0 ? '继续训练' : '开始训练'}
+                </Button>
+              </ModuleCard>
+            ))}
+          </ModuleGrid>
+        </Section>
+      ) : null}
+    </Page>
   );
 }

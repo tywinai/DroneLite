@@ -4,8 +4,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider, CacheProvider } from '@emotion/react';
 import createCache from '@emotion/cache';
 import { theme } from './themes/theme';
+import { GlobalStyles } from './themes/GlobalStyles';
 import App from './App';
-import './global.css';
 
 // 创建Emotion缓存
 const cache = createCache({
@@ -27,6 +27,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <CacheProvider value={cache}>
       <ThemeProvider theme={theme}>
+        <GlobalStyles />
         <QueryClientProvider client={queryClient}>
           <App />
         </QueryClientProvider>
