@@ -85,3 +85,19 @@ desktop collapsed preference; the tablet rail is always compact.
   drawer.
 - Do not use a `className` callback on an Emotion-styled `NavLink`; style the
   generated `aria-current="page"` state instead.
+
+## Data-driven 3D Training Pages
+
+Interactive 3D scenes are progressively enhanced, not the only learning path.
+Lazy-load heavy React Three Fiber modules, keep a keyboard/touch-friendly
+structured list or fallback view mounted, and make page tests wait for either
+the canvas or the accessible fallback before asserting scene content.
+
+```tsx
+<Suspense fallback={<LoadingState label="正在加载三维教学模型" />}>
+  <StructureScene3D {...props} />
+</Suspense>
+```
+
+The fallback and the scene must call the same selection and validation
+handlers so students can complete the task without WebGL.
