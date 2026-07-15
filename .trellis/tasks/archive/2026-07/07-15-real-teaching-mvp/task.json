@@ -1,0 +1,29 @@
+{
+  "id": "real-teaching-mvp",
+  "name": "real-teaching-mvp",
+  "title": "真实教学 MVP",
+  "description": "",
+  "status": "completed",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "tywin",
+  "assignee": "tywin",
+  "createdAt": "2026-07-15",
+  "completedAt": "2026-07-15",
+  "branch": null,
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "07-15-runtime-auth",
+    "07-15-training-workbench-ui"
+  ],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {}
+}
