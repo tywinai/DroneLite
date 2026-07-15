@@ -101,3 +101,13 @@ the canvas or the accessible fallback before asserting scene content.
 
 The fallback and the scene must call the same selection and validation
 handlers so students can complete the task without WebGL.
+
+Programmatic teaching models use the same geometry, component inventory,
+wiring, materials, and labels on desktop and mobile. Mobile optimization may
+reduce DPR or shadow-map resolution, but must not remove screws, connectors,
+wires, or other teaching details. Keep `frameloop="demand"`, reuse geometry and
+materials, and preserve the scene as an independently lazy-loaded chunk.
+
+Selection feedback should retain spatial context: highlight the selected part,
+keep related parts readable, lightly dim unrelated parts, and reserve stronger
+dimming for explicit system-isolation mode.

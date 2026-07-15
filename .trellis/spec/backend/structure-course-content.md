@@ -35,6 +35,16 @@ interface StructureCourseContent {
 }
 ```
 
+`components[].scene.primitive` is a controlled discriminator:
+
+```typescript
+type ScenePrimitive =
+  | 'frame' | 'landing' | 'motor-group' | 'propeller-group' | 'esc-group'
+  | 'battery' | 'power-distribution' | 'power-module'
+  | 'flight-controller' | 'vibration-mount' | 'gps-compass'
+  | 'receiver' | 'telemetry-radio' | 'payload-camera';
+```
+
 ## 3. Contracts
 
 - `components[].systemId` must reference a system in `systems`.
@@ -48,6 +58,10 @@ interface StructureCourseContent {
   assessment pass line, but these values remain content fields.
 - This endpoint does not report saved learning results. Results are computed in
   the current frontend session only.
+- Scene primitives select a frontend-owned programmatic renderer. The backend
+  must not send JSX, arbitrary renderer names, material code, or asset URLs.
+- Increment `content.version` whenever primitive values or their rendering
+  semantics change; update the API contract assertion in the same commit.
 
 ## 4. Validation & Error Matrix
 
@@ -55,6 +69,7 @@ interface StructureCourseContent {
 |---|---|
 | Missing/invalid required course fields | Frontend shows a configuration error empty state |
 | Broken component/system/reference ID | Frontend rejects the course; no static fallback is shown |
+| Unknown `scene.primitive` | Frontend rejects the course as invalid configuration |
 | HTTP/API failure | Existing module error state with retry |
 | Valid course payload | Render guided course and free exploration from the payload |
 
@@ -65,6 +80,8 @@ interface StructureCourseContent {
 - Base: change stage or question counts without changing frontend constants.
 - Bad: put fallback teaching text in `StructurePage`, use an untracked ID, or
   claim that an in-session result has been saved.
+- Bad: add a renderer branch keyed by component ID while leaving the API
+  primitive as a generic `board`; this creates a hidden second contract.
 
 ## 6. Tests Required
 
@@ -72,6 +89,7 @@ interface StructureCourseContent {
   scenarios, assessment, and source fields.
 - Backend type-check, lint, build, and Vitest suite must pass.
 - Frontend runtime parsing tests cover valid data and broken references.
+- Frontend runtime parsing tests reject unknown primitive discriminators.
 - Page tests cover API error/retry and valid course rendering without a static
   fallback.
 
@@ -80,18 +98,20 @@ interface StructureCourseContent {
 ### Wrong
 
 ```typescript
-const components = [{ id: 'frame', name: '机架' }];
+const component = { id: 'flight-controller', scene: { primitive: 'board' } };
 ```
 
-Hard-coded page content hides an API contract failure and cannot scale with a
-new course version.
+Generic or arbitrary primitive names force the renderer to infer semantics from
+component IDs and make version changes invisible.
 
 ### Correct
 
 ```typescript
-const course = parseStructureCourse(snapshot.content);
-if (!course.ok) return <ConfigurationError />;
+const component = {
+  id: 'flight-controller',
+  scene: { primitive: 'flight-controller' },
+};
 ```
 
-The backend owns the standardized catalog and the frontend validates it before
-rendering.
+The backend owns a controlled discriminator and the frontend validates it
+before selecting the matching programmatic renderer.
