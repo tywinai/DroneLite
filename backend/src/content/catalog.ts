@@ -1,3 +1,5 @@
+import { structureCourse } from './structureCourse.js';
+
 export interface ModuleSnapshot {
   key: string;
   title: string;
@@ -25,69 +27,11 @@ export const moduleSnapshots: Record<string, ModuleSnapshot> = {
     summary: '观察多旋翼无人机的结构层、动力层、控制层和供电层。',
     status: 'ready',
     metrics: [
-      { label: '部件数量', value: 5 },
-      { label: '推荐视图', value: '拆解视图' },
-      { label: '当前重点', value: '机架与飞控布局' },
+      { label: '课程阶段', value: 6 },
+      { label: '关键部件', value: 14 },
+      { label: '目标时长', value: '25 min' },
     ],
-    content: {
-      components: [
-        {
-          id: 'frame',
-          name: '机架',
-          type: '结构主体',
-          status: '完好',
-          weight: '280 g',
-          role: '承载动力、控制与载荷部件，决定整机重心。',
-          notes: ['X 型碳纤机架', '450 mm 轴距', '预留飞控与 PDB 孔位'],
-          layer: '结构层',
-          risk: 8,
-        },
-        {
-          id: 'motor',
-          name: '电机组',
-          type: '动力输出',
-          status: '额定',
-          weight: '120 g x4',
-          role: '将电能转为推力。',
-          notes: ['2212 无刷电机', '双顺双逆布局', '对应四个机臂端点'],
-          layer: '动力层',
-          risk: 15,
-        },
-        {
-          id: 'controller',
-          name: '飞控',
-          type: '控制核心',
-          status: '在线',
-          weight: '45 g',
-          role: '汇总传感器与遥控输入，计算混控输出。',
-          notes: ['STM32F4', '中层减震安装', '支持 GPS/IMU'],
-          layer: '控制层',
-          risk: 12,
-        },
-        {
-          id: 'battery',
-          name: '电池',
-          type: '供电子系统',
-          status: '满电',
-          weight: '320 g',
-          role: '提供主供电并通过电源模块稳压。',
-          notes: ['3S 4000mAh', 'XT60 接口', '建议贴近中轴'],
-          layer: '电源层',
-          risk: 18,
-        },
-        {
-          id: 'payload',
-          name: '相机云台',
-          type: '任务载荷',
-          status: '待装',
-          weight: '180 g',
-          role: '负责图像采集，对重心和续航影响明显。',
-          notes: ['三轴云台', '减震挂载', '需要平衡机体'],
-          layer: '载荷层',
-          risk: 9,
-        },
-      ],
-    },
+    content: structureCourse,
   },
   circuit: {
     key: 'circuit',

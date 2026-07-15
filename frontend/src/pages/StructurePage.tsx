@@ -1,420 +1,110 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import styled from '@emotion/styled';
 import { useQuery } from '@tanstack/react-query';
-import {
-  EmptyState,
-  ErrorState,
-  Inline,
-  LoadingState,
-  Stack,
-  StatusBadge,
-} from '@/components/ui/primitives';
-import {
-  FeedbackBanner,
-  PageHeader,
-  WorkPanel,
-  WorkspaceLayout,
-} from '@/components/workbench';
+import { useNavigate } from 'react-router-dom';
+import { Button, EmptyState, ErrorState, Inline, LoadingState, Panel, Progress, Stack, StatusBadge } from '@/components/ui/primitives';
+import { FeedbackBanner, PageHeader, WorkPanel } from '@/components/workbench';
 import { fetchModuleSnapshot } from '@/services/api';
+import { ComponentInspector } from '@/components/structure/ComponentInspector';
+import { CourseStageNav } from '@/components/structure/CourseStageNav';
+import { KnowledgeCheck } from '@/components/structure/KnowledgeCheck';
+import { RelationshipLab } from '@/components/structure/RelationshipLab';
+import { SystemExplorer } from '@/components/structure/SystemExplorer';
+import { buildTrainingResult, calculateAssessment, parseStructureCourse, sourceLabels, type AssessmentResult, type CourseMode, type StructureViewMode } from '@/components/structure/model';
 
-type ViewMode = 'exploded' | 'assembled' | 'systems';
+const Page = styled(Stack)`width: 100%; min-width: 0; gap: ${({ theme }) => theme.spacing[5]};`;
+const ModeButton = styled(Button)<{ $active: boolean }>`border-color: ${({ theme, $active }) => $active ? theme.colors.accent : theme.colors.borderStrong}; background: ${({ theme, $active }) => $active ? theme.colors.accentSubtle : theme.colors.surface}; color: ${({ theme }) => theme.colors.text};`;
+const Layout = styled.div`width: 100%; min-width: 0; display: grid; grid-template-columns: minmax(190px, 230px) minmax(0, 1fr) minmax(300px, 350px); gap: ${({ theme }) => theme.spacing[4]}; align-items: start; & > * { min-width: 0; } @media (max-width: 1260px) { grid-template-columns: minmax(0, 1fr) minmax(290px, 340px); & > aside:first-of-type { grid-column: 1 / -1; } } @media (max-width: 900px) { grid-template-columns: minmax(0, 1fr); }`;
+const StagePanel = styled(WorkPanel)`h2, h3 { margin: 0; font-size: 18px; } p { line-height: 1.7; }`;
+const ViewTabs = styled(Inline)`overflow-x: auto; padding-bottom: 2px;`;
+const Choice = styled.button<{ $active: boolean }>`min-height: 56px; padding: 10px 12px; border: 1px solid ${({ theme, $active }) => $active ? theme.colors.accent : theme.colors.border}; border-radius: ${({ theme }) => theme.radii.sm}; background: ${({ theme, $active }) => $active ? theme.colors.accentSubtle : theme.colors.surface}; color: ${({ theme }) => theme.colors.text}; text-align: left; cursor: pointer;`;
+const ComponentGrid = styled.div`display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: ${({ theme }) => theme.spacing[2]};`;
+const StandardCard = styled(Panel)`padding: 12px;`;
 
-interface StructureComponent {
-  id: string;
-  name: string;
-  type: string;
-  status: string;
-  weight: string;
-  role: string;
-  notes: string[];
-  layer: string;
-}
-
-const Page = styled(Stack)`
-  gap: ${({ theme }) => theme.spacing[5]};
-`;
-
-const PanelHeading = styled.div`
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: ${({ theme }) => theme.spacing[3]};
-  margin-bottom: ${({ theme }) => theme.spacing[4]};
-
-  h2,
-  h3 {
-    margin: 0;
-    font-size: 17px;
-  }
-
-  p {
-    margin: ${({ theme }) => theme.spacing[1]} 0 0;
-    color: ${({ theme }) => theme.colors.textMuted};
-    font-size: 13px;
-    line-height: 1.6;
-  }
-`;
-
-const ViewTabs = styled.div`
-  display: flex;
-  gap: ${({ theme }) => theme.spacing[2]};
-  margin-bottom: ${({ theme }) => theme.spacing[4]};
-  overflow-x: auto;
-`;
-
-const ViewTab = styled.button<{ selected: boolean }>`
-  min-height: 44px;
-  flex: 0 0 auto;
-  padding: 0 ${({ theme }) => theme.spacing[3]};
-  border: 1px solid
-    ${({ theme, selected }) => (selected ? theme.colors.accent : theme.colors.borderStrong)};
-  border-radius: ${({ theme }) => theme.radii.sm};
-  background: ${({ theme, selected }) =>
-    selected ? theme.colors.accentSubtle : theme.colors.surface};
-  color: ${({ theme, selected }) => (selected ? theme.colors.accent : theme.colors.text)};
-  font-weight: 650;
-  cursor: pointer;
-`;
-
-const Blueprint = styled.div`
-  position: relative;
-  min-height: 430px;
-  overflow: hidden;
-  border: 1px solid rgba(225, 236, 243, 0.16);
-  border-radius: ${({ theme }) => theme.radii.md};
-  background:
-    linear-gradient(rgba(129, 171, 202, 0.1) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(129, 171, 202, 0.1) 1px, transparent 1px),
-    ${({ theme }) => theme.colors.surfaceInverse};
-  background-size: 24px 24px;
-
-  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
-    min-height: 360px;
-  }
-`;
-
-const FrontMarker = styled.div`
-  position: absolute;
-  top: ${({ theme }) => theme.spacing[3]};
-  left: 50%;
-  color: ${({ theme }) => theme.colors.textInverse};
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  transform: translateX(-50%);
-`;
-
-const DroneBody = styled.div<{ mode: ViewMode }>`
-  position: absolute;
-  top: 52%;
-  left: 50%;
-  width: ${({ mode }) => (mode === 'exploded' ? '330px' : '292px')};
-  height: ${({ mode }) => (mode === 'exploded' ? '330px' : '292px')};
-  max-width: 78vw;
-  max-height: 78vw;
-  transform: translate(-50%, -50%);
-  transition:
-    width ${({ theme }) => theme.transitions.normal},
-    height ${({ theme }) => theme.transitions.normal};
-
-  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
-    width: 260px;
-    height: 260px;
-  }
-`;
-
-const Arm = styled.div<{ rotate: number; highlighted: boolean }>`
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 88%;
-  height: 12px;
-  border: 2px solid
-    ${({ theme, highlighted }) => (highlighted ? theme.colors.warning : '#92afc4')};
-  border-radius: ${({ theme }) => theme.radii.full};
-  background: ${({ highlighted }) =>
-    highlighted ? 'rgba(224, 171, 70, 0.22)' : 'rgba(225, 236, 243, 0.14)'};
-  transform: translate(-50%, -50%) rotate(${({ rotate }) => rotate}deg);
-`;
-
-const Hub = styled.div<{ highlighted: boolean }>`
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  z-index: 2;
-  width: 86px;
-  height: 86px;
-  display: grid;
-  place-items: center;
-  border: 3px solid
-    ${({ theme, highlighted }) => (highlighted ? theme.colors.warning : '#dce7ee')};
-  border-radius: ${({ theme }) => theme.radii.md};
-  background: #8daec4;
-  color: #102333;
-  font-size: 11px;
-  font-weight: 800;
-  transform: translate(-50%, -50%);
-`;
-
-const Motor = styled.div<{ top: string; left: string; highlighted: boolean }>`
-  position: absolute;
-  top: ${({ top }) => top};
-  left: ${({ left }) => left};
-  z-index: 3;
-  width: 54px;
-  height: 54px;
-  display: grid;
-  place-items: center;
-  border: 3px solid
-    ${({ theme, highlighted }) => (highlighted ? theme.colors.warning : '#dce7ee')};
-  border-radius: 50%;
-  background: ${({ highlighted }) => (highlighted ? '#f0c66d' : '#edf3f6')};
-  color: #102333;
-  font-size: 12px;
-  font-weight: 800;
-  transform: translate(-50%, -50%);
-`;
-
-const ModulePart = styled.div<{
-  top: string;
-  left: string;
-  highlighted: boolean;
-}>`
-  position: absolute;
-  top: ${({ top }) => top};
-  left: ${({ left }) => left};
-  z-index: 4;
-  min-width: 58px;
-  padding: 6px 8px;
-  border: 2px solid
-    ${({ theme, highlighted }) => (highlighted ? theme.colors.warning : '#8daec4')};
-  border-radius: ${({ theme }) => theme.radii.xs};
-  background: ${({ highlighted }) => (highlighted ? '#f0c66d' : '#19374d')};
-  color: ${({ highlighted }) => (highlighted ? '#3b2a0a' : '#edf3f6')};
-  font-size: 11px;
-  font-weight: 700;
-  text-align: center;
-  transform: translate(-50%, -50%);
-`;
-
-const ComponentList = styled.div`
-  display: grid;
-  gap: ${({ theme }) => theme.spacing[2]};
-`;
-
-const ComponentButton = styled.button<{ selected: boolean }>`
-  min-height: 64px;
-  padding: ${({ theme }) => theme.spacing[3]};
-  border: 1px solid
-    ${({ theme, selected }) => (selected ? theme.colors.accent : theme.colors.border)};
-  border-radius: ${({ theme }) => theme.radii.sm};
-  background: ${({ theme, selected }) =>
-    selected ? theme.colors.accentSubtle : theme.colors.surface};
-  color: ${({ theme }) => theme.colors.text};
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background-color ${({ theme }) => theme.transitions.fast},
-    border-color ${({ theme }) => theme.transitions.fast};
-
-  &:hover {
-    border-color: ${({ theme }) => theme.colors.accent};
-  }
-`;
-
-const DetailList = styled.ul`
-  margin: ${({ theme }) => theme.spacing[3]} 0 0;
-  padding-left: 20px;
-  color: ${({ theme }) => theme.colors.textMuted};
-  font-size: 14px;
-  line-height: 1.8;
-`;
-
-const viewLabels: Record<ViewMode, string> = {
-  exploded: '拆解视图',
-  assembled: '整机视图',
-  systems: '系统分层',
-};
-
-const viewTips: Record<ViewMode, string> = {
-  exploded: '观察各部件在机架上的相对位置，并核对前后方向。',
-  assembled: '检查载荷、电池与飞控是否围绕中轴布置。',
-  systems: '从结构、动力、控制、电源和载荷五个层级理解协同关系。',
-};
-
-function isStructureComponent(value: unknown): value is StructureComponent {
-  if (!value || typeof value !== 'object') {
-    return false;
-  }
-
-  const item = value as Partial<StructureComponent>;
-  return (
-    typeof item.id === 'string' &&
-    typeof item.name === 'string' &&
-    typeof item.type === 'string' &&
-    typeof item.status === 'string' &&
-    typeof item.weight === 'string' &&
-    typeof item.role === 'string' &&
-    typeof item.layer === 'string' &&
-    Array.isArray(item.notes) &&
-    item.notes.every((note) => typeof note === 'string')
-  );
-}
-
-function readComponents(value: unknown): StructureComponent[] {
-  return Array.isArray(value) ? value.filter(isStructureComponent) : [];
-}
+const viewLabels: Record<StructureViewMode, string> = { assembled: '整机视图', exploded: '爆炸视图', systems: '系统分层' };
+const StructureScene3D = lazy(() => import('@/components/structure/StructureScene3D').then((module) => ({ default: module.StructureScene3D })));
 
 export default function StructurePage() {
-  const [selectedId, setSelectedId] = useState('frame');
-  const [viewMode, setViewMode] = useState<ViewMode>('exploded');
-  const { data, error, isError, isFetching, isLoading, refetch } = useQuery({
-    queryKey: ['module', 'structure'],
-    queryFn: () => fetchModuleSnapshot('structure'),
-  });
-  const components = useMemo(
-    () => readComponents(data?.content.components),
-    [data?.content.components]
-  );
-  const selected = useMemo(
-    () => components.find((item) => item.id === selectedId) ?? components[0],
-    [components, selectedId]
-  );
+  const navigate = useNavigate();
+  const query = useQuery({ queryKey: ['module', 'structure'], queryFn: () => fetchModuleSnapshot('structure') });
+  const course = useMemo(() => parseStructureCourse(query.data?.content), [query.data?.content]);
+  const [mode, setMode] = useState<CourseMode>('guided');
+  const [activeStageId, setActiveStageId] = useState('intro');
+  const [maxUnlockedIndex, setMaxUnlockedIndex] = useState(0);
+  const [completedStageIds, setCompletedStageIds] = useState<Set<string>>(new Set());
+  const [selectedSystemId, setSelectedSystemId] = useState<string | null>(null);
+  const [selectedComponentId, setSelectedComponentId] = useState('frame');
+  const [visitedSystemIds, setVisitedSystemIds] = useState<Set<string>>(new Set());
+  const [visitedComponentIds, setVisitedComponentIds] = useState<Set<string>>(new Set());
+  const [viewMode, setViewMode] = useState<StructureViewMode>('assembled');
+  const [orientationAnswer, setOrientationAnswer] = useState('');
+  const [completedScenarioIds, setCompletedScenarioIds] = useState<Set<string>>(new Set());
+  const [assessmentAnswers, setAssessmentAnswers] = useState<Record<string, string>>({});
+  const [assessmentResult, setAssessmentResult] = useState<AssessmentResult | null>(null);
 
-  return (
-    <Page>
-      <PageHeader
-        title="结构认知：识别机体部件与系统层级"
-        description="以机头方向为基准核对 Quad X 电机编号，理解结构、动力、控制、电源与载荷部件的安装关系。"
-        status={
-          <StatusBadge tone={isFetching && data ? 'info' : 'neutral'}>
-            {isFetching && data ? '正在同步' : selected ? `当前：${selected.name}` : '待观察'}
-          </StatusBadge>
-        }
-      />
+  if (query.isLoading) return <LoadingState label="正在加载结构认知课程" />;
+  if (query.isError) return <ErrorState description={query.error instanceof Error ? query.error.message : '无法读取结构认知课程。'} onRetry={() => void query.refetch()} />;
+  if (!course) return <EmptyState title="结构课程配置不完整" description="当前数据缺少课程阶段、系统、部件或检查题目，请联系任课教师。" action={<Button onClick={() => void query.refetch()}>重新加载</Button>} />;
 
-      {isLoading ? <LoadingState label="正在加载结构认知模块" /> : null}
-      {isError ? (
-        <ErrorState
-          description={error instanceof Error ? error.message : '无法读取结构认知数据。'}
-          onRetry={() => void refetch()}
-        />
-      ) : null}
-      {!isLoading && !isError && components.length === 0 ? (
-        <EmptyState
-          title="暂无部件资料"
-          description="课程内容尚未配置，请稍后重新加载或联系任课教师。"
-        />
-      ) : null}
+  const activeStageIndex = Math.max(0, course.stages.findIndex((stage) => stage.id === activeStageId));
+  const activeStage = course.stages[activeStageIndex];
+  const selectedComponent = course.components.find((item) => item.id === selectedComponentId) ?? course.components[0];
+  const selectedSystem = course.systems.find((item) => item.id === selectedComponent.systemId);
+  const progress = Math.round((completedStageIds.size / course.stages.length) * 100);
+  const componentSystemCoverage = new Set(course.components.filter((item) => visitedComponentIds.has(item.id)).map((item) => item.systemId)).size;
 
-      {!isLoading && !isError && selected ? (
-        <>
-          <WorkspaceLayout asideWidth="340px">
-            <WorkPanel surface="inverse">
-              <PanelHeading>
-                <div>
-                  <h2>机体结构图</h2>
-                  <p>{viewTips[viewMode]}</p>
-                </div>
-                <StatusBadge tone="warning">{selected.layer}</StatusBadge>
-              </PanelHeading>
+  const selectSystem = (id: string) => {
+    setSelectedSystemId(id);
+    setVisitedSystemIds((current) => new Set(current).add(id));
+    const first = course.components.find((item) => item.systemId === id);
+    if (first) setSelectedComponentId(first.id);
+    setViewMode('systems');
+  };
+  const selectComponent = (id: string) => {
+    const component = course.components.find((item) => item.id === id);
+    setSelectedComponentId(id);
+    setVisitedComponentIds((current) => new Set(current).add(id));
+    if (component) setSelectedSystemId(component.systemId);
+  };
+  const previewSystem = (id: string) => {
+    setSelectedSystemId(id);
+    const first = course.components.find((item) => item.systemId === id);
+    if (first) setSelectedComponentId(first.id);
+    setViewMode('systems');
+  };
+  const previewComponent = (id: string) => {
+    const component = course.components.find((item) => item.id === id);
+    setSelectedComponentId(id);
+    if (component) setSelectedSystemId(component.systemId);
+  };
+  const canCompleteStage = activeStage.id === 'intro' ||
+    (activeStage.id === 'orientation' && orientationAnswer === 'front-arrow') ||
+    (activeStage.id === 'systems' && visitedSystemIds.size === course.systems.length) ||
+    (activeStage.id === 'components' && componentSystemCoverage === course.systems.length) ||
+    (activeStage.id === 'relationships' && completedScenarioIds.size === course.scenarios.length) ||
+    (activeStage.id === 'assessment' && Boolean(assessmentResult));
+  const completeStage = () => {
+    if (!canCompleteStage) return;
+    setCompletedStageIds((current) => new Set(current).add(activeStage.id));
+    const next = Math.min(activeStageIndex + 1, course.stages.length - 1);
+    setMaxUnlockedIndex((current) => Math.max(current, next));
+    setActiveStageId(course.stages[next].id);
+  };
 
-              <ViewTabs role="tablist" aria-label="结构视图">
-                {(Object.keys(viewLabels) as ViewMode[]).map((mode) => (
-                  <ViewTab
-                    key={mode}
-                    type="button"
-                    role="tab"
-                    aria-selected={viewMode === mode}
-                    selected={viewMode === mode}
-                    onClick={() => setViewMode(mode)}
-                  >
-                    {viewLabels[mode]}
-                  </ViewTab>
-                ))}
-              </ViewTabs>
+  const trainingResult = buildTrainingResult(course, Array.from(completedStageIds), Array.from(completedScenarioIds), assessmentResult);
 
-              <Blueprint aria-label="Quad X 机体结构示意图">
-                <FrontMarker>机头方向 ↑</FrontMarker>
-                <DroneBody mode={viewMode}>
-                  <Arm rotate={45} highlighted={selected.id === 'frame'} />
-                  <Arm rotate={-45} highlighted={selected.id === 'frame'} />
-                  <Hub highlighted={selected.id === 'controller'}>飞控</Hub>
-                  <Motor top="10%" left="90%" highlighted={selected.id === 'motor'}>
-                    M1
-                  </Motor>
-                  <Motor top="90%" left="10%" highlighted={selected.id === 'motor'}>
-                    M2
-                  </Motor>
-                  <Motor top="10%" left="10%" highlighted={selected.id === 'motor'}>
-                    M3
-                  </Motor>
-                  <Motor top="90%" left="90%" highlighted={selected.id === 'motor'}>
-                    M4
-                  </Motor>
-                  <ModulePart top="68%" left="50%" highlighted={selected.id === 'battery'}>
-                    电池
-                  </ModulePart>
-                  <ModulePart top="31%" left="50%" highlighted={selected.id === 'payload'}>
-                    云台
-                  </ModulePart>
-                </DroneBody>
-              </Blueprint>
-            </WorkPanel>
+  const stageContent = () => {
+    if (mode === 'explore') return <StagePanel><h2>自由探索</h2><p>按系统或部件浏览同一套标准课程数据。自由探索不会自动完成课程阶段。</p><SystemExplorer systems={course.systems} selectedId={selectedSystemId} visitedIds={new Set()} onSelect={previewSystem} /><ComponentGrid style={{ marginTop: 16 }}>{course.components.filter((item) => !selectedSystemId || item.systemId === selectedSystemId).map((item) => <Choice key={item.id} type="button" $active={item.id === selectedComponent.id} onClick={() => previewComponent(item.id)}><strong>{item.name}</strong><div style={{ marginTop: 5, fontSize: 12 }}>{item.location}</div></Choice>)}</ComponentGrid></StagePanel>;
+    if (activeStage.id === 'intro') return <StagePanel><h2>{activeStage.title}</h2><p>{activeStage.instruction}</p><FeedbackBanner tone="warning" title="安全边界">桌面进行电机方向或输出检查时默认拆除桨叶；不要用手压住带桨机体进行通电测试。</FeedbackBanner><h3 style={{ marginTop: 18 }}>标准来源口径</h3><Stack gap={2} style={{ marginTop: 10 }}>{course.standards.map((standard) => <StandardCard key={standard.id} surface="subtle"><StatusBadge>{sourceLabels[standard.sourceType]}</StatusBadge><strong style={{ marginLeft: 8 }}>{standard.label}</strong><div style={{ marginTop: 6, fontSize: 13 }}>{standard.detail}</div></StandardCard>)}</Stack></StagePanel>;
+    if (activeStage.id === 'orientation') return <StagePanel><h2>{activeStage.title}</h2><p>先确定机头和机体系，再识别位置；电机编号、实际旋转方向和桨型是三个需要分别核对的概念。</p><Stack gap={2}>{[{ id: 'front-arrow', label: '以飞控/机体机头箭头作为前向基准' }, { id: 'battery', label: '以电池线束朝向作为前向基准' }, { id: 'random', label: '无需基准，按观察者方向编号' }].map((option) => <Choice key={option.id} type="button" $active={orientationAnswer === option.id} onClick={() => setOrientationAnswer(option.id)}>{option.label}</Choice>)}</Stack>{orientationAnswer ? <div style={{ marginTop: 14 }}><FeedbackBanner tone={orientationAnswer === 'front-arrow' ? 'success' : 'danger'} title={orientationAnswer === 'front-arrow' ? '方位基准正确' : '需要修正'}>{orientationAnswer === 'front-arrow' ? '当前 PX4 参考：前右 M1、后左 M2、前左 M3、后右 M4。换用其他平台时必须查阅对应机架映射。' : '观察者位置和线束朝向都不是稳定的机体系基准。'}</FeedbackBanner></div> : null}</StagePanel>;
+    if (activeStage.id === 'systems') return <StagePanel><h2>{activeStage.title}</h2><p>需要查看全部 {course.systems.length} 个系统。已查看 {visitedSystemIds.size}/{course.systems.length}。</p><SystemExplorer systems={course.systems} selectedId={selectedSystemId} visitedIds={visitedSystemIds} onSelect={selectSystem} />{selectedSystemId ? (() => { const system = course.systems.find((item) => item.id === selectedSystemId)!; return <Panel surface="subtle" style={{ marginTop: 14, padding: 14 }}><strong>{system.name}</strong><p>输入：{system.input}</p><p>输出：{system.output}</p></Panel>; })() : null}</StagePanel>;
+    if (activeStage.id === 'components') return <StagePanel><h2>{activeStage.title}</h2><p>每个系统至少探究一个部件。当前覆盖 {componentSystemCoverage}/{course.systems.length} 个系统。</p><ComponentGrid>{course.components.map((item) => <Choice key={item.id} type="button" $active={item.id === selectedComponent.id} onClick={() => selectComponent(item.id)}><strong>{item.name}</strong><div style={{ marginTop: 5, fontSize: 12 }}>{course.systems.find((system) => system.id === item.systemId)?.name} · {visitedComponentIds.has(item.id) ? '已查看' : '待查看'}</div></Choice>)}</ComponentGrid></StagePanel>;
+    if (activeStage.id === 'relationships') return <StagePanel><h2>{activeStage.title}</h2><p>完成全部 {course.scenarios.length} 个验证任务。已通过 {completedScenarioIds.size}/{course.scenarios.length}。</p><RelationshipLab tasks={course.scenarios} completedIds={completedScenarioIds} onComplete={(id) => setCompletedScenarioIds((current) => new Set(current).add(id))} /><h3 style={{ marginTop: 18 }}>系统链路</h3><Stack gap={2} style={{ marginTop: 10 }}>{course.relationships.map((relationship) => <Panel key={relationship.id} surface="subtle" style={{ padding: 12 }}><strong>{relationship.title}</strong><div style={{ marginTop: 6 }}>{relationship.nodeIds.map((id) => course.components.find((item) => item.id === id)?.name).join(' → ')}</div><div style={{ marginTop: 6, fontSize: 13 }}>{relationship.explanation}</div></Panel>)}</Stack></StagePanel>;
+    return <StagePanel><h2>{activeStage.title}</h2><p>{activeStage.instruction}</p><KnowledgeCheck questions={course.assessment} stages={course.stages} answers={assessmentAnswers} result={assessmentResult} onAnswer={(id, optionId) => setAssessmentAnswers((current) => ({ ...current, [id]: optionId }))} onSubmit={() => { const result = calculateAssessment(course.assessment, assessmentAnswers, course.profile.passScore); setAssessmentResult(result); setCompletedStageIds((current) => new Set(current).add('assessment')); }} onRetry={() => { setAssessmentAnswers({}); setAssessmentResult(null); }} />{assessmentResult ? <Inline wrap style={{ marginTop: 16 }}><Button onClick={() => navigate('/circuit')}>进入电路连接</Button><Button variant="secondary" onClick={() => { setMode('guided'); setActiveStageId(assessmentResult.reviewStageIds[0] ?? 'components'); }}>复习薄弱阶段</Button></Inline> : null}</StagePanel>;
+  };
 
-            <Stack gap={4}>
-              <WorkPanel>
-                <PanelHeading>
-                  <div>
-                    <h2>部件目录</h2>
-                    <p>选择部件后，在结构图中查看对应位置。</p>
-                  </div>
-                </PanelHeading>
-                <ComponentList>
-                  {components.map((item) => (
-                    <ComponentButton
-                      key={item.id}
-                      type="button"
-                      selected={item.id === selected.id}
-                      aria-pressed={item.id === selected.id}
-                      onClick={() => setSelectedId(item.id)}
-                    >
-                      <Inline style={{ justifyContent: 'space-between' }}>
-                        <div>
-                          <strong>{item.name}</strong>
-                          <div style={{ marginTop: 4, fontSize: 13 }}>{item.type}</div>
-                        </div>
-                        <StatusBadge tone={item.status === '待装' ? 'warning' : 'neutral'}>
-                          参考：{item.status}
-                        </StatusBadge>
-                      </Inline>
-                    </ComponentButton>
-                  ))}
-                </ComponentList>
-              </WorkPanel>
-
-              <WorkPanel>
-                <PanelHeading>
-                  <div>
-                    <h3>{selected.name}</h3>
-                    <p>{selected.role}</p>
-                  </div>
-                  <StatusBadge tone="info">{selected.weight}</StatusBadge>
-                </PanelHeading>
-                <DetailList>
-                  {selected.notes.map((note) => (
-                    <li key={note}>{note}</li>
-                  ))}
-                </DetailList>
-              </WorkPanel>
-            </Stack>
-          </WorkspaceLayout>
-
-          <FeedbackBanner tone="info" title="完成标准">
-            能指出机头方向，说明前右 M1、后左 M2、前左 M3、后右 M4 的位置，并说出当前部件所属系统层级。
-          </FeedbackBanner>
-        </>
-      ) : null}
-    </Page>
-  );
+  return <Page><PageHeader eyebrow="实训模块 / 结构认知" title="从整机构型到系统协同" description={`基于通用 Quad X 共性知识和 PX4 教学参考完成 ${course.profile.estimatedMinutes} 分钟结构训练。`} status={<Inline wrap><StatusBadge tone={assessmentResult?.passed ? 'success' : 'info'}>{assessmentResult ? `本次检查 ${assessmentResult.score}%` : `阶段 ${completedStageIds.size}/${course.stages.length}`}</StatusBadge>{query.isFetching ? <StatusBadge>同步中</StatusBadge> : null}</Inline>} actions={<Inline><ModeButton type="button" $active={mode === 'guided'} onClick={() => setMode('guided')}>引导课程</ModeButton><ModeButton type="button" $active={mode === 'explore'} onClick={() => setMode('explore')}>自由探索</ModeButton></Inline>} />
+    <Progress label="本次课程进度" value={progress} />
+    <Layout><aside>{mode === 'guided' ? <CourseStageNav stages={course.stages} activeId={activeStage.id} completedIds={completedStageIds} maxUnlockedIndex={maxUnlockedIndex} onSelect={setActiveStageId} /> : <Panel surface="subtle" style={{ padding: 14 }}><strong>自由探索模式</strong><p style={{ fontSize: 13 }}>使用系统和部件目录浏览，不改变课程进度。</p></Panel>}</aside><Stack gap={4}><WorkPanel surface="inverse"><Inline wrap style={{ justifyContent: 'space-between', marginBottom: 12 }}><div><strong>Quad X 程序化教学模型</strong><div style={{ marginTop: 4, fontSize: 12 }}>点击模型或右侧目录选择部件</div></div><ViewTabs>{(Object.keys(viewLabels) as StructureViewMode[]).map((view) => <Button key={view} type="button" variant={viewMode === view ? 'primary' : 'secondary'} onClick={() => setViewMode(view)}>{viewLabels[view]}</Button>)}</ViewTabs></Inline><Suspense fallback={<LoadingState label="正在加载三维教学模型" />}><StructureScene3D components={course.components} selectedComponentId={selectedComponent.id} selectedSystemId={viewMode === 'systems' ? selectedSystemId : null} viewMode={viewMode} onSelect={mode === 'guided' ? selectComponent : previewComponent} /></Suspense></WorkPanel>{stageContent()}{mode === 'guided' && activeStage.id !== 'assessment' ? <Button type="button" disabled={!canCompleteStage} onClick={completeStage}>完成本阶段并继续</Button> : null}</Stack><aside><ComponentInspector component={selectedComponent} system={selectedSystem} /><Panel surface="subtle" style={{ marginTop: 14, padding: 14 }}><strong>本次训练结果</strong><div style={{ marginTop: 7, fontSize: 13 }}>课程版本：{trainingResult.courseVersion}</div><div style={{ marginTop: 4, fontSize: 13 }}>已完成任务：{trainingResult.completedScenarioIds.length}</div><div style={{ marginTop: 4, fontSize: 13 }}>结果仅用于当前训练，尚未保存到学习档案。</div></Panel></aside></Layout>
+  </Page>;
 }

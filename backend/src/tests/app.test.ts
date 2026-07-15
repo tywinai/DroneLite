@@ -113,6 +113,17 @@ describe('runtime authentication', () => {
     }
   });
 
+  it('returns the standardized structure learning course', async () => {
+    const accessToken = jwt.sign({ userId: studentRow.id, role: 'student' }, env.jwtSecret, { algorithm: 'HS256', expiresIn: env.jwtExpiresIn });
+    const response = await request(app).get('/api/modules/structure').set('Authorization', `Bearer ${accessToken}`);
+    expect(response.status).toBe(200);
+    expect(response.body.data.content).toMatchObject({ version: '2026.07.1', profile: { aircraftType: 'quad-x', referencePlatform: 'px4', passScore: 80 } });
+    expect(response.body.data.content.stages).toHaveLength(6);
+    expect(response.body.data.content.systems).toHaveLength(7);
+    expect(response.body.data.content.components.length).toBeGreaterThanOrEqual(12);
+    expect(response.body.data.content.assessment.length).toBeGreaterThanOrEqual(6);
+  });
+
   it('logs in with database credentials and returns a signed access token', async () => {
     query.mockResolvedValueOnce({ rows: [studentRow] });
 
