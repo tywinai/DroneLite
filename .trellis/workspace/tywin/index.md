@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 3
+- **Total Sessions**: 4
 - **Last Active**: 2026-07-15
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~108 | Active |
+| `journal-1.md` | ~142 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 4 | 2026-07-15 | 完成结构认知轻仿真教学升级 | `4d1aeb6`, `ab0cd55` | `main` |
 | 3 | 2026-07-15 | 完成前端工作台重构与任务归档 | `c03e9be`, `2934b9c` | `main` |
 | 2 | 2026-07-15 | 完成无人机实训工作台前端重构 | `c03e9be` | `main` |
 | 1 | 2026-07-15 | 完成运行基线与认证 | `2e75372`, `7d11427` | `main` |
