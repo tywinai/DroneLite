@@ -17,6 +17,16 @@ describe('structure course model', () => {
     expect(parseStructureCourse(broken)).toBeNull();
   });
 
+  it('rejects unknown scene primitives at the API boundary', () => {
+    const broken = {
+      ...structureCourse,
+      components: structureCourse.components.map((item, index) => index === 0
+        ? { ...item, scene: { ...item.scene, primitive: 'arbitrary-jsx-renderer' } }
+        : item),
+    };
+    expect(parseStructureCourse(broken)).toBeNull();
+  });
+
   it('checks scenarios and calculates the 80 percent mastery line', () => {
     const course = parseStructureCourse(structureCourse)!;
     expect(checkTask(course.scenarios[0], course.scenarios[0].correctOptionId).correct).toBe(true);

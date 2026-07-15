@@ -2,6 +2,21 @@ export type SourceType = 'general' | 'px4' | 'teaching-derived';
 export type CourseMode = 'guided' | 'explore';
 export type StructureViewMode = 'assembled' | 'exploded' | 'systems';
 export type TaskType = 'identify' | 'classify' | 'sequence' | 'installation-check' | 'mapping-compare';
+export type ScenePrimitive =
+  | 'frame'
+  | 'landing'
+  | 'motor-group'
+  | 'propeller-group'
+  | 'esc-group'
+  | 'battery'
+  | 'power-distribution'
+  | 'power-module'
+  | 'flight-controller'
+  | 'vibration-mount'
+  | 'gps-compass'
+  | 'receiver'
+  | 'telemetry-radio'
+  | 'payload-camera';
 
 export interface StandardReference {
   id: string;
@@ -35,7 +50,7 @@ export interface ComponentParameter {
 }
 
 export interface SceneDefinition {
-  primitive: string;
+  primitive: ScenePrimitive;
   color: string;
   position: [number, number, number];
   scale: [number, number, number];
@@ -122,6 +137,11 @@ export interface StructureTrainingResult {
 
 const sourceTypes = new Set<SourceType>(['general', 'px4', 'teaching-derived']);
 const taskTypes = new Set<TaskType>(['identify', 'classify', 'sequence', 'installation-check', 'mapping-compare']);
+export const scenePrimitives = new Set<ScenePrimitive>([
+  'frame', 'landing', 'motor-group', 'propeller-group', 'esc-group', 'battery', 'power-distribution',
+  'power-module', 'flight-controller', 'vibration-mount', 'gps-compass', 'receiver', 'telemetry-radio',
+  'payload-camera',
+]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -154,6 +174,7 @@ function isParameter(value: unknown): value is ComponentParameter {
 
 function isScene(value: unknown): value is SceneDefinition {
   return hasStrings(value, ['primitive', 'color']) &&
+    scenePrimitives.has(value.primitive as ScenePrimitive) &&
     isVector(value.position) && isVector(value.scale) && isVector(value.explodedOffset);
 }
 

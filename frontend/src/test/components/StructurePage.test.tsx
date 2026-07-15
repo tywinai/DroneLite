@@ -10,6 +10,9 @@ import { theme } from '@/themes/theme';
 import { structureCourse } from '../../../../backend/src/content/structureCourse';
 
 vi.mock('@/services/api', () => ({ fetchModuleSnapshot: vi.fn() }));
+vi.mock('@/components/structure/StructureScene3D', () => ({
+  StructureScene3D: () => <div aria-label="Quad X 结构教学替代视图"><span>M1 前右</span></div>,
+}));
 
 const structureSnapshot = { key: 'structure', title: '结构认知', summary: '标准课程', status: 'ready', metrics: [], content: structureCourse };
 
