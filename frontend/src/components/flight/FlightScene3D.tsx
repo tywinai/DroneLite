@@ -1,42 +1,18 @@
-import { useMemo, useRef, type RefObject } from 'react';
+import { Component, Suspense, useMemo, type ErrorInfo, type ReactNode, type RefObject } from 'react';
 import styled from '@emotion/styled';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { Line, RoundedBox } from '@react-three/drei';
-import { Group, Quaternion, Vector3 } from 'three';
+import { Line } from '@react-three/drei';
+import { Quaternion, Vector3 } from 'three';
 import type { FlightCameraMode, FlightTrainingContent, Vector3Tuple } from './model';
 import type { FlightState } from './simulation';
 import { FlightSceneFallback } from './FlightSceneFallback';
+import { FlightDroneModel } from './scene/FlightDroneModel';
 
 const Shell = styled.div`
   height: clamp(430px, 58vh, 650px); overflow: hidden; border: 1px solid rgba(225,236,243,.16); border-radius: ${({ theme }) => theme.radii.md};
-  background: radial-gradient(circle at 50% 25%, #6da1ba 0%, #2a5c78 48%, #17384d 100%);
+  background: radial-gradient(circle at 50% 25%, #91b8c7 0%, #517f96 48%, #24485d 100%);
   @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) { height: 390px; }
 `;
-
-function DroneModel({ stateRef }: { stateRef: RefObject<FlightState> }) {
-  const group = useRef<Group>(null);
-  const rotors = useRef<Group[]>([]);
-  useFrame((_, delta) => {
-    const state = stateRef.current;
-    if (!state || !group.current) return;
-    group.current.position.set(...state.position);
-    group.current.quaternion.set(...state.quaternion);
-    if (state.armed) rotors.current.forEach((rotor, index) => { rotor.rotation.y += delta * (index < 2 ? 26 : -26); });
-  });
-  const stations: Vector3Tuple[] = [[0.82, 0, -0.82], [-0.82, 0, 0.82], [-0.82, 0, -0.82], [0.82, 0, 0.82]];
-  return <group ref={group}>
-    {[Math.PI / 4, -Math.PI / 4].map((rotation) => <RoundedBox key={rotation} args={[2.3, .1, .14]} radius={.04} smoothness={3} rotation={[0, rotation, 0]} castShadow><meshStandardMaterial color="#d5e1e6" metalness={.35} roughness={.42} /></RoundedBox>)}
-    <RoundedBox args={[.72, .22, .62]} radius={.1} smoothness={4} position={[0,.08,0]} castShadow><meshStandardMaterial color="#2e79b7" roughness={.55} /></RoundedBox>
-    <mesh position={[0,.22,-.18]} rotation={[-Math.PI/2,0,0]}><coneGeometry args={[.1,.3,3]} /><meshStandardMaterial color="#f4cf76" emissive="#f4cf76" emissiveIntensity={.22} /></mesh>
-    {stations.map((position, index) => <group key={index} position={position}>
-      <mesh position={[0,.08,0]} castShadow><cylinderGeometry args={[.16,.19,.18,24]} /><meshStandardMaterial color="#b5812b" metalness={.7} roughness={.3} /></mesh>
-      <group ref={(node) => { if (node) rotors.current[index] = node; }} position={[0,.23,0]}>
-        <mesh><boxGeometry args={[.92,.025,.08]} /><meshStandardMaterial color="#ead08b" roughness={.5} /></mesh>
-        <mesh rotation={[0,Math.PI/2,0]}><boxGeometry args={[.92,.025,.08]} /><meshStandardMaterial color="#ead08b" roughness={.5} /></mesh>
-      </group>
-    </group>)}
-  </group>;
-}
 
 function CameraRig({ stateRef, mode }: { stateRef: RefObject<FlightState>; mode: FlightCameraMode }) {
   const desired = useMemo(() => new Vector3(), []);
@@ -49,17 +25,17 @@ function CameraRig({ stateRef, mode }: { stateRef: RefObject<FlightState>; mode:
     if (mode === 'follow') {
       camera.up.set(0, 1, 0);
       orientation.set(...state.quaternion);
-      desired.set(0, 2.4, 5.4).applyQuaternion(orientation).add(target);
+      desired.set(0, 2.7, 6.2).applyQuaternion(orientation).add(target);
       camera.position.lerp(desired, 1 - Math.exp(-3.4 * delta));
-      camera.lookAt(target.x, target.y + .25, target.z);
+      camera.lookAt(target.x, target.y + .35, target.z);
     } else if (mode === 'pilot') {
       camera.up.set(0, 1, 0);
-      desired.set(7, 4.2, 8);
+      desired.set(8.5, 4.8, 10);
       camera.position.lerp(desired, 1 - Math.exp(-4.5 * delta));
-      camera.lookAt(target);
+      camera.lookAt(target.x, target.y + .3, target.z);
     } else {
       camera.up.set(0, 0, -1);
-      desired.set(target.x, target.y + 8, target.z + .001);
+      desired.set(target.x, target.y + 9, target.z + .001);
       camera.position.lerp(desired, 1 - Math.exp(-5 * delta));
       camera.lookAt(target.x, 0, target.z);
     }
@@ -67,18 +43,98 @@ function CameraRig({ stateRef, mode }: { stateRef: RefObject<FlightState>; mode:
   return null;
 }
 
-function FlightWorld({ stateRef, trail, cameraMode, content }: { stateRef: RefObject<FlightState>; trail: Vector3Tuple[]; cameraMode: FlightCameraMode; content: FlightTrainingContent }) {
+function LandingPad() {
+  return <group position={[0, .025, 0]}>
+    <mesh receiveShadow>
+      <cylinderGeometry args={[2.15, 2.15, .06, 64]} />
+      <meshStandardMaterial color="#505b61" roughness={.9} />
+    </mesh>
+    <mesh position={[0, .045, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <ringGeometry args={[1.25, 1.34, 64]} />
+      <meshBasicMaterial color="#f1f3ef" />
+    </mesh>
+    <mesh position={[-.32, .05, 0]}><boxGeometry args={[.16, .012, 1.05]} /><meshBasicMaterial color="#f1f3ef" /></mesh>
+    <mesh position={[.32, .05, 0]}><boxGeometry args={[.16, .012, 1.05]} /><meshBasicMaterial color="#f1f3ef" /></mesh>
+    <mesh position={[0, .05, 0]}><boxGeometry args={[.72, .012, .16]} /><meshBasicMaterial color="#f1f3ef" /></mesh>
+  </group>;
+}
+
+function SafetyArea() {
+  const cones = [-12, -8, -4, 0, 4, 8, 12];
   return <>
-    <ambientLight intensity={.72} /><hemisphereLight args={['#c8e8f5','#28442d',1.05]} /><directionalLight position={[5,9,4]} intensity={2.1} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} />
-    <mesh rotation={[-Math.PI/2,0,0]} receiveShadow><planeGeometry args={[60,60]} /><meshStandardMaterial color="#426c48" roughness={.96} /></mesh>
-    <gridHelper args={[30,30,'#86a98c','#587b60']} position={[0,.008,0]} />
-    <mesh rotation={[-Math.PI/2,0,0]} position={[0,.02,0]}><ringGeometry args={[content.training.hoverRadius-.04,content.training.hoverRadius+.04,64]} /><meshBasicMaterial color="#f4cf76" transparent opacity={.75} /></mesh>
-    <mesh rotation={[-Math.PI/2,0,0]} position={[0,.025,0]}><ringGeometry args={[content.training.landingRadius*.45,content.training.landingRadius,64]} /><meshBasicMaterial color="#e7f1f5" transparent opacity={.72} /></mesh>
-    <mesh position={[0,content.training.targetAltitude,0]} rotation={[Math.PI/2,0,0]}><torusGeometry args={[content.training.hoverRadius,.025,10,64]} /><meshBasicMaterial color="#76c6e5" transparent opacity={.7} /></mesh>
-    <mesh position={[0,content.training.targetAltitude/2,0]}><cylinderGeometry args={[.015,.015,content.training.targetAltitude,8]} /><meshBasicMaterial color="#76c6e5" transparent opacity={.35} /></mesh>
-    {trail.length >= 2 ? <Line points={trail} color="#f4cf76" lineWidth={2} transparent opacity={.86} raycast={() => null} /> : null}
-    <DroneModel stateRef={stateRef} /><CameraRig stateRef={stateRef} mode={cameraMode} />
+    <mesh position={[0, .012, 8.2]}><boxGeometry args={[7, .024, 2.4]} /><meshStandardMaterial color="#34434a" roughness={.95} /></mesh>
+    <mesh position={[0, .03, 8.2]}><boxGeometry args={[2.4, .035, 1.1]} /><meshStandardMaterial color="#d9c45c" roughness={.8} /></mesh>
+    <Line points={[[-13,.05,6], [13,.05,6]]} color="#f2d356" lineWidth={2} dashed dashSize={.45} gapSize={.28} />
+    <Line points={[[-13,.05,-9], [13,.05,-9], [13,.05,6], [-13,.05,6], [-13,.05,-9]]} color="#e6ece9" lineWidth={1.5} />
+    {cones.map((x) => <group key={x} position={[x, .18, 6]}>
+      <mesh castShadow><coneGeometry args={[.13, .38, 18]} /><meshStandardMaterial color="#e97b31" roughness={.7} /></mesh>
+      <mesh position={[0, -.15, 0]}><cylinderGeometry args={[.21, .21, .04, 18]} /><meshStandardMaterial color="#ece7d9" /></mesh>
+    </group>)}
   </>;
+}
+
+function Windsock() {
+  return <group position={[-9, 0, -5]}>
+    <mesh position={[0, 2.2, 0]} castShadow><cylinderGeometry args={[.035,.05,4.4,12]} /><meshStandardMaterial color="#b8c1c3" metalness={.7} /></mesh>
+    <group position={[0, 4.15, 0]} rotation={[0, 0, -.18]}>
+      <mesh position={[.75, 0, 0]} rotation={[0,0,Math.PI/2]} castShadow><coneGeometry args={[.3,1.5,18,1,true]} /><meshStandardMaterial color="#e04d37" side={2} /></mesh>
+      <mesh position={[.44, 0, 0]} rotation={[0,0,Math.PI/2]}><torusGeometry args={[.31,.035,8,24]} /><meshStandardMaterial color="#f0eee5" /></mesh>
+    </group>
+  </group>;
+}
+
+function Perimeter() {
+  const treePositions = useMemo<Vector3Tuple[]>(() => Array.from({ length: 18 }, (_, index) => {
+    const x = -22 + index * 2.6;
+    return [x, 0, -17 - (index % 3) * .6];
+  }), []);
+  const fencePosts = useMemo(() => Array.from({ length: 17 }, (_, index) => -20 + index * 2.5), []);
+  return <>
+    <group position={[13, 0, -14]}>
+      <mesh position={[0, 2, 0]} castShadow receiveShadow><boxGeometry args={[15,4,4.8]} /><meshStandardMaterial color="#c8d0cf" roughness={.82} /></mesh>
+      <mesh position={[0,4.15,0]} rotation={[0,0,-.04]}><boxGeometry args={[15.6,.35,5.3]} /><meshStandardMaterial color="#53646b" roughness={.75} /></mesh>
+      {[-5,-2.5,0,2.5,5].map((x)=><mesh key={x} position={[x,2.25,2.43]}><boxGeometry args={[1.4,1.25,.08]} /><meshStandardMaterial color="#4b778d" metalness={.15} roughness={.32} /></mesh>)}
+    </group>
+    {treePositions.map((position,index)=><group key={index} position={position}>
+      <mesh position={[0,1.2,0]} castShadow><cylinderGeometry args={[.12,.17,2.4,10]} /><meshStandardMaterial color="#654c37" roughness={1} /></mesh>
+      <mesh position={[0,2.8,0]} castShadow><coneGeometry args={[.9,2.7,10]} /><meshStandardMaterial color={index%2?'#315c3c':'#3c6945'} roughness={1} /></mesh>
+    </group>)}
+    {fencePosts.map((x)=><group key={x} position={[x,0,-11.5]}>
+      <mesh position={[0,.8,0]}><boxGeometry args={[.06,1.6,.06]} /><meshStandardMaterial color="#8b999d" metalness={.65} /></mesh>
+      <mesh position={[1.25,.45,0]}><boxGeometry args={[2.5,.035,.035]} /><meshStandardMaterial color="#8b999d" metalness={.65} /></mesh>
+      <mesh position={[1.25,1.1,0]}><boxGeometry args={[2.5,.035,.035]} /><meshStandardMaterial color="#8b999d" metalness={.65} /></mesh>
+    </group>)}
+  </>;
+}
+
+function TrainingBase({ content }: { content: FlightTrainingContent }) {
+  return <>
+    <mesh rotation={[-Math.PI/2,0,0]} receiveShadow><planeGeometry args={[70,70]} /><meshStandardMaterial color="#527a51" roughness={.98} /></mesh>
+    <gridHelper args={[30,30,'#82a77f','#668e65']} position={[0,.012,0]} />
+    <LandingPad /><SafetyArea /><Windsock /><Perimeter />
+    <mesh rotation={[-Math.PI/2,0,0]} position={[0,.075,0]}><ringGeometry args={[content.training.hoverRadius-.045,content.training.hoverRadius+.045,64]} /><meshBasicMaterial color="#f3d35c" transparent opacity={.92} /></mesh>
+    <mesh rotation={[-Math.PI/2,0,0]} position={[0,.08,0]}><ringGeometry args={[content.training.landingRadius*.45,content.training.landingRadius,64]} /><meshBasicMaterial color="#f7faf8" transparent opacity={.86} /></mesh>
+    <mesh position={[0,content.training.targetAltitude,0]} rotation={[Math.PI/2,0,0]}><torusGeometry args={[content.training.hoverRadius,.035,12,64]} /><meshBasicMaterial color="#71d1f0" transparent opacity={.82} /></mesh>
+    <mesh position={[0,content.training.targetAltitude/2,0]}><cylinderGeometry args={[.018,.018,content.training.targetAltitude,8]} /><meshBasicMaterial color="#71d1f0" transparent opacity={.48} /></mesh>
+  </>;
+}
+
+function FlightWorld({ stateRef, trail, cameraMode, content, motorOutputs }: { stateRef: RefObject<FlightState>; trail: Vector3Tuple[]; cameraMode: FlightCameraMode; content: FlightTrainingContent; motorOutputs: readonly number[] }) {
+  return <>
+    <ambientLight intensity={.58} /><hemisphereLight args={['#d9eef4','#304b31',1.25]} />
+    <directionalLight position={[7,12,6]} intensity={2.35} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-camera-left={-18} shadow-camera-right={18} shadow-camera-top={18} shadow-camera-bottom={-18} />
+    <TrainingBase content={content} />
+    {trail.length >= 2 ? <Line points={trail} color="#f5cf54" lineWidth={2.2} transparent opacity={.9} raycast={() => null} /> : null}
+    <Suspense fallback={null}><FlightDroneModel stateRef={stateRef} motorOutputs={motorOutputs} /></Suspense>
+    <CameraRig stateRef={stateRef} mode={cameraMode} />
+  </>;
+}
+
+class SceneErrorBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(_error: Error, _info: ErrorInfo) { /* Fallback preserves the training path. */ }
+  render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 
 function supportsWebGL() {
@@ -86,8 +142,18 @@ function supportsWebGL() {
   try { const canvas = document.createElement('canvas'); return Boolean(canvas.getContext('webgl') || canvas.getContext('experimental-webgl')); } catch { return false; }
 }
 
-export function FlightScene3D({ stateRef, state, trail, cameraMode, content }: { stateRef: RefObject<FlightState>; state: FlightState; trail: Vector3Tuple[]; cameraMode: FlightCameraMode; content: FlightTrainingContent }) {
+interface FlightScene3DProps {
+  stateRef: RefObject<FlightState>;
+  state: FlightState;
+  trail: Vector3Tuple[];
+  cameraMode: FlightCameraMode;
+  content: FlightTrainingContent;
+  motorOutputs: readonly number[];
+}
+
+export function FlightScene3D({ stateRef, state, trail, cameraMode, content, motorOutputs }: FlightScene3DProps) {
   const webgl = useMemo(supportsWebGL, []);
-  if (!webgl) return <FlightSceneFallback state={state} trail={trail} cameraMode={cameraMode} content={content} />;
-  return <Shell aria-label="可交互的 Quad X 飞行训练场"><Canvas camera={{ position:[7,4.2,8], fov:48 }} dpr={[1,1.5]} shadows><color attach="background" args={['#6d9db3']} /><fog attach="fog" args={['#8fb2bd',18,48]} /><FlightWorld stateRef={stateRef} trail={trail} cameraMode={cameraMode} content={content} /></Canvas></Shell>;
+  const fallback = <FlightSceneFallback state={state} trail={trail} cameraMode={cameraMode} content={content} />;
+  if (!webgl) return fallback;
+  return <SceneErrorBoundary fallback={fallback}><Shell aria-label="学校无人机规范飞行训练场"><Canvas camera={{ position:[8.5,4.8,10], fov:46 }} dpr={[1,1.5]} shadows><color attach="background" args={['#86afbf']} /><fog attach="fog" args={['#a9c2c8',24,62]} /><FlightWorld stateRef={stateRef} trail={trail} cameraMode={cameraMode} content={content} motorOutputs={motorOutputs} /></Canvas></Shell></SceneErrorBoundary>;
 }
