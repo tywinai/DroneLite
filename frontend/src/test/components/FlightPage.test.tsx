@@ -11,6 +11,10 @@ vi.mock('@/services/api', () => ({
   fetchModuleSnapshot: vi.fn(),
 }));
 
+vi.mock('@/components/flight/FlightScene3D', () => ({
+  FlightScene3D: () => <div aria-label="Quad X 飞行训练替代视图" />,
+}));
+
 const flightSnapshot = {
   key: 'flight',
   title: '飞行仿真',
@@ -18,7 +22,32 @@ const flightSnapshot = {
   status: 'ready',
   metrics: [],
   content: {
-    telemetry: { battery: 92, altitude: 0, throttle: 0, yaw: 0, pitch: 0, roll: 0 },
+    version: '2026.07.1',
+    profile: {
+      id: 'basic-quad-x-hover',
+      title: 'Quad X 基础起飞与悬停训练',
+      estimatedMinutes: 12,
+      recommendedMode: 'altitude-hold',
+    },
+    initialState: { battery: 92, position: [0, 0, 0], yawDegrees: 0 },
+    physics: {
+      gravity: 9.81,
+      hoverThrottle: 0.52,
+      maxVerticalAcceleration: 5.5,
+      maxHorizontalAcceleration: 4.2,
+      linearDrag: 0.42,
+      maxTiltDegrees: 24,
+      maxYawRateDegrees: 100,
+    },
+    training: {
+      targetAltitude: 2,
+      altitudeTolerance: 0.18,
+      hoverDurationSeconds: 8,
+      hoverRadius: 1.2,
+      targetYawDegrees: 90,
+      landingRadius: 0.65,
+      maxLandingSpeed: 0.8,
+    },
   },
 };
 
@@ -44,13 +73,13 @@ describe('FlightPage', () => {
     renderPage();
 
     expect(await screen.findByRole('button', { name: '解锁电机' })).toBeInTheDocument();
-    expect(screen.getByText('飞行仿真：完成起飞前检查与悬停训练')).toBeInTheDocument();
+    expect(screen.getByText('Quad X 基础起飞与悬停训练')).toBeInTheDocument();
     const armButton = screen.getByRole('button', { name: '解锁电机' });
     expect(armButton).toBeDisabled();
 
     await user.click(screen.getByLabelText('桨叶安装牢固，起飞区域内无人员和杂物'));
-    await user.click(screen.getByLabelText('飞行模式已切换为定点/姿态稳定模式'));
-    await user.click(screen.getByLabelText('定位、姿态和指南针状态正常'));
+    await user.click(screen.getByLabelText('飞行模式已确认，当前使用教学定高辅助'));
+    await user.click(screen.getByLabelText('姿态、定位和指南针状态正常'));
     await user.click(screen.getByLabelText('油门最低，偏航、俯仰和横滚回中'));
     expect(armButton).toBeEnabled();
 
@@ -61,11 +90,31 @@ describe('FlightPage', () => {
   it('blocks arming and shows a low battery warning', async () => {
     vi.mocked(fetchModuleSnapshot).mockResolvedValueOnce({
       ...flightSnapshot,
-      content: { telemetry: { ...flightSnapshot.content.telemetry, battery: 22 } },
+      content: { ...flightSnapshot.content, initialState: { ...flightSnapshot.content.initialState, battery: 22 } },
     });
     renderPage();
 
     expect(await screen.findByText('电量不足')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '解锁电机' })).toBeDisabled();
+  });
+
+  it('shows a configuration state instead of fabricated training data', async () => {
+    vi.mocked(fetchModuleSnapshot).mockResolvedValueOnce({ ...flightSnapshot, content: { version: 'invalid' } });
+    renderPage();
+
+    expect(await screen.findByText('飞行训练配置不可用')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '解锁电机' })).not.toBeInTheDocument();
+  });
+
+  it('allows retrying a failed module request', async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetchModuleSnapshot)
+      .mockRejectedValueOnce(new Error('飞行配置请求失败'))
+      .mockResolvedValueOnce(flightSnapshot);
+    renderPage();
+
+    expect(await screen.findByText('飞行配置请求失败')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '重新加载' }));
+    expect(await screen.findByRole('button', { name: '解锁电机' })).toBeInTheDocument();
   });
 });

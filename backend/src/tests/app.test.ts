@@ -124,6 +124,17 @@ describe('runtime authentication', () => {
     expect(response.body.data.content.assessment.length).toBeGreaterThanOrEqual(6);
   });
 
+  it('returns the versioned basic flight training configuration', async () => {
+    const accessToken = jwt.sign({ userId: studentRow.id, role: 'student' }, env.jwtSecret, { algorithm: 'HS256', expiresIn: env.jwtExpiresIn });
+    const response = await request(app).get('/api/modules/flight').set('Authorization', `Bearer ${accessToken}`);
+    expect(response.status).toBe(200);
+    expect(response.body.data.content).toMatchObject({
+      version: '2026.07.1',
+      profile: { id: 'basic-quad-x-hover', recommendedMode: 'altitude-hold' },
+      training: { targetAltitude: 2, targetYawDegrees: 90 },
+    });
+  });
+
   it('logs in with database credentials and returns a signed access token', async () => {
     query.mockResolvedValueOnce({ rows: [studentRow] });
 
