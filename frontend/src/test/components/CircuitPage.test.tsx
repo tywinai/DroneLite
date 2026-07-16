@@ -5,6 +5,7 @@ import { ThemeProvider } from '@emotion/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import CircuitPage from '@/pages/CircuitPage';
 import { fetchModuleSnapshot } from '@/services/api';
+import { circuitCourseFixture } from '@/test/fixtures/circuitCourse';
 import { theme } from '@/themes/theme';
 
 vi.mock('@/services/api', () => ({ fetchModuleSnapshot: vi.fn() }));
@@ -15,7 +16,7 @@ vi.mock('reactflow', () => ({
   Controls: () => null,
   Handle: () => null,
   BaseEdge: () => null,
-  BackgroundVariant: { Lines: 'lines' },
+  BackgroundVariant: { Lines: 'lines', Dots: 'dots' },
   ConnectionMode: { Loose: 'loose' },
   ConnectionLineType: { SmoothStep: 'smoothstep' },
   Position: { Left: 'left', Right: 'right' },
@@ -43,20 +44,38 @@ describe('CircuitPage', () => {
       summary: '标准布线训练。',
       status: 'ready',
       metrics: [],
-      content: { components: [] },
+      content: { ...circuitCourseFixture },
     });
   });
 
-  it('supports a keyboard-friendly select-and-connect path', async () => {
+  it('gates wiring on safety checks and explains wrong selections', async () => {
     const user = userEvent.setup();
     renderPage();
 
-    const source = await screen.findByLabelText('辅助连线起始端口');
-    await user.selectOptions(source, 'battery-vbat');
-    await user.selectOptions(screen.getByLabelText('辅助连线匹配端口'), 'pdb-vbat-in');
-    await user.click(screen.getByRole('button', { name: '完成所选连接' }));
+    expect(await screen.findByText('先完成安全隔离')).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: '电路连接训练阶段' })).not.toBeInTheDocument();
 
-    expect(screen.getByText(/连接正确：电池 VBAT\+ -> PDB 配电板 VBAT IN/)).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: /电池断开/ }));
+    await user.click(screen.getByRole('button', { name: '确认安全状态并开始布线' }));
+    expect(screen.getByRole('tab', { name: '主电' })).toBeEnabled();
+    expect(screen.getByRole('tab', { name: '信号' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /上电前检查/ })).toBeDisabled();
+    await user.click(screen.getByRole('tab', { name: '信号' }));
+    await user.click(screen.getByRole('tab', { name: '主电' }));
+
+    const source = screen.getByLabelText('端口选择起始端口');
+    const target = screen.getByLabelText('端口选择目标端口');
+    await user.selectOptions(source, 'source-positive');
+    await user.selectOptions(target, 'load-ground');
+    await user.click(screen.getByRole('button', { name: /验证并连接/ }));
+    expect(screen.getByText('极性错误')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: '课程完成度' })).toHaveAttribute('aria-valuenow', '20');
+
+    await user.selectOptions(source, 'source-positive');
+    await user.selectOptions(target, 'load-positive');
+    await user.click(screen.getByRole('button', { name: /验证并连接/ }));
+    expect(screen.getByText(/连接正确 · 正极连接/)).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: '课程完成度' })).toHaveAttribute('aria-valuenow', '40');
   });
 
   it('shows a query error and retries', async () => {
@@ -64,12 +83,22 @@ describe('CircuitPage', () => {
     vi.mocked(fetchModuleSnapshot)
       .mockRejectedValueOnce(new Error('电路数据不可用'))
       .mockResolvedValueOnce({
-        key: 'circuit', title: '电路连接', summary: '', status: 'ready', metrics: [], content: { components: [] },
+        key: 'circuit', title: '电路连接', summary: '', status: 'ready', metrics: [], content: { ...circuitCourseFixture },
       });
     renderPage();
 
     expect(await screen.findByRole('alert')).toHaveTextContent('电路数据不可用');
     await user.click(screen.getByRole('button', { name: '重新加载' }));
-    expect(await screen.findByText('辅助连线')).toBeInTheDocument();
+    expect(await screen.findByText('四轴无人机电气装配工作台')).toBeInTheDocument();
+  });
+
+  it('shows an explicit configuration error without fabricated fallback data', async () => {
+    vi.mocked(fetchModuleSnapshot).mockResolvedValueOnce({
+      key: 'circuit', title: '电路连接', summary: '', status: 'ready', metrics: [], content: { components: [] },
+    });
+    renderPage();
+
+    expect(await screen.findByText('电路课程配置无效')).toBeInTheDocument();
+    expect(screen.queryByText('四轴无人机电气装配工作台')).not.toBeInTheDocument();
   });
 });

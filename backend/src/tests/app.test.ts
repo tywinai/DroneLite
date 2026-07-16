@@ -124,6 +124,41 @@ describe('runtime authentication', () => {
     expect(response.body.data.content.assessment.length).toBeGreaterThanOrEqual(6);
   });
 
+  it('returns the staged circuit wiring course with separated ESC grounds', async () => {
+    const accessToken = jwt.sign({ userId: studentRow.id, role: 'student' }, env.jwtSecret, {
+      algorithm: 'HS256',
+      expiresIn: env.jwtExpiresIn,
+    });
+    const response = await request(app)
+      .get('/api/modules/circuit')
+      .set('Authorization', `Bearer ${accessToken}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.content).toMatchObject({
+      version: '2026.07.1',
+      profile: {
+        id: 'generic-quad-x-px4-wiring',
+        aircraftType: 'quad-x',
+        referencePlatform: 'px4',
+      },
+    });
+    expect(response.body.data.content.stages).toHaveLength(3);
+    expect(response.body.data.content.groups).toHaveLength(4);
+    expect(response.body.data.content.connections).toHaveLength(31);
+    expect(response.body.data.content.checklists).toHaveLength(7);
+    expect(response.body.data.content.stages.at(-1)).toMatchObject({
+      id: 'final-inspection',
+      connectionIds: ['battery-positive', 'battery-ground'],
+    });
+
+    const esc1 = response.body.data.content.components.find(
+      (component: { id: string }) => component.id === 'esc1'
+    );
+    expect(esc1.ports.map((port: { id: string }) => port.id)).toEqual(
+      expect.arrayContaining(['esc1-power-gnd', 'esc1-signal-gnd'])
+    );
+  });
+
   it('returns the versioned basic flight training configuration', async () => {
     const accessToken = jwt.sign({ userId: studentRow.id, role: 'student' }, env.jwtSecret, { algorithm: 'HS256', expiresIn: env.jwtExpiresIn });
     const response = await request(app).get('/api/modules/flight').set('Authorization', `Bearer ${accessToken}`);
