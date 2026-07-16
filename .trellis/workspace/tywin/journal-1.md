@@ -242,3 +242,37 @@
 ### Next Steps
 
 - None - task complete
+
+
+## Session 8: 高精度飞行模型与高度参照
+
+**Date**: 2026-07-16
+**Task**: 高精度飞行模型与高度参照
+**Branch**: `main`
+
+### Summary
+
+接入真实高精度 OBJ 飞行模型，增加米制高度标尺、动态高度投影与三相机响应式验收。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `49e817e` | (see git log) |
+| `64e80b8` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

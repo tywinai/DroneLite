@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 7
+- **Total Sessions**: 8
 - **Last Active**: 2026-07-16
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~244 | Active |
+| `journal-1.md` | ~278 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 8 | 2026-07-16 | 高精度飞行模型与高度参照 | `49e817e`, `64e80b8` | `main` |
 | 7 | 2026-07-16 | 飞行模型与规范训练场精细化 | `02c2c68`, `a7c082c` | `main` |
 | 6 | 2026-07-16 | 飞行仿真基础训练平台升级 | `f0b6ce2`, `b0c9fb7` | `main` |
 | 5 | 2026-07-15 | 完成 Quad X 程序化教学模型精细化 | `f59458b`, `9d1f461` | `main` |
