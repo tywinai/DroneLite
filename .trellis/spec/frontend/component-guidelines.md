@@ -128,3 +128,25 @@ Flight training scenes follow a stricter separation than ordinary animated
 - Mock the lazy 3D module in page tests and test the pure core independently.
 - A WebGL failure must preserve controls, task feedback, telemetry, and scoring
   through an accessible fallback driven by the same state.
+
+## Reference Models and Programmatic Reconstruction
+
+An authoring model may be used as a visual reference without becoming a
+runtime dependency when its topology, indices, materials, or groups are not
+safe to maintain.
+
+- Do not load a large or malformed OBJ merely because it exists in the repo.
+  Inspect continuations, indices, materials, groups, and browser output first.
+- If generated names such as `object_37` cannot provide stable semantics,
+  prefer a programmatic reconstruction with explicit component ownership over
+  a growing exclusion list of guessed groups.
+- A high-detail flight model should expose recognizable fuselage, arms,
+  motors, propellers, landing gear, camera, battery/GPS details, navigation
+  lights, and a nose-direction marker.
+- Keep rotor stations and visual motor-response functions in one configuration
+  module; rendering may visualize mixer output but must not alter physics.
+- Verify primitive axes visually. `CylinderGeometry` is already Y-aligned; a
+  90-degree X rotation turns a horizontal landing-pad cylinder on its side and
+  can appear as a large dark semicircle obstructing the aircraft.
+- Desktop and mobile use the same model components. Reduce DPR, shadow
+  resolution, or distant environment density instead of removing model detail.
