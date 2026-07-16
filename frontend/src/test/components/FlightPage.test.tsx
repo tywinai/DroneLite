@@ -76,6 +76,15 @@ describe('FlightPage', () => {
     expect(screen.getByText('Quad X 基础起飞与悬停训练')).toBeInTheDocument();
     const armButton = screen.getByRole('button', { name: '解锁电机' });
     expect(armButton).toBeDisabled();
+    expect(screen.getByRole('group', { name: '左摇杆：油门 · 偏航' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+    expect(screen.getByRole('group', { name: '右摇杆：俯仰 · 横滚' })).toHaveAttribute(
+      'aria-disabled',
+      'true'
+    );
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument();
 
     await user.click(screen.getByLabelText('桨叶安装牢固，起飞区域内无人员和杂物'));
     await user.click(screen.getByLabelText('飞行模式已确认，当前使用教学定高辅助'));
@@ -85,12 +94,35 @@ describe('FlightPage', () => {
 
     await user.click(armButton);
     expect(screen.getAllByText('已解锁').length).toBeGreaterThan(0);
+    expect(screen.getByRole('group', { name: '左摇杆：油门 · 偏航' })).toHaveAttribute(
+      'aria-disabled',
+      'false'
+    );
+    expect(screen.getByRole('button', { name: 'Space 姿态回中' })).toBeEnabled();
+  });
+
+  it('shows keyboard feedback without changing input from the assist-mode select', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByRole('button', { name: '解锁电机' });
+    await user.keyboard('{w>}');
+    expect(screen.getByLabelText('W 键已按下')).toBeInTheDocument();
+    await user.keyboard('{/w}');
+
+    const assistMode = screen.getByRole('combobox', { name: '飞行辅助模式' });
+    await user.click(assistMode);
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByLabelText('↓ 键未按下')).toBeInTheDocument();
   });
 
   it('blocks arming and shows a low battery warning', async () => {
     vi.mocked(fetchModuleSnapshot).mockResolvedValueOnce({
       ...flightSnapshot,
-      content: { ...flightSnapshot.content, initialState: { ...flightSnapshot.content.initialState, battery: 22 } },
+      content: {
+        ...flightSnapshot.content,
+        initialState: { ...flightSnapshot.content.initialState, battery: 22 },
+      },
     });
     renderPage();
 
@@ -99,7 +131,10 @@ describe('FlightPage', () => {
   });
 
   it('shows a configuration state instead of fabricated training data', async () => {
-    vi.mocked(fetchModuleSnapshot).mockResolvedValueOnce({ ...flightSnapshot, content: { version: 'invalid' } });
+    vi.mocked(fetchModuleSnapshot).mockResolvedValueOnce({
+      ...flightSnapshot,
+      content: { version: 'invalid' },
+    });
     renderPage();
 
     expect(await screen.findByText('飞行训练配置不可用')).toBeInTheDocument();

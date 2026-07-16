@@ -129,6 +129,46 @@ Flight training scenes follow a stricter separation than ordinary animated
 - A WebGL failure must preserve controls, task feedback, telemetry, and scoring
   through an accessible fallback driven by the same state.
 
+## Pointer-first Flight Controls
+
+Flight pages use one normalized `FlightControlInput` for keyboard, Gamepad,
+training commands, and the `VirtualFlightControls` pointer surface. The
+component contract is:
+
+```tsx
+interface VirtualFlightControlsProps {
+  input: FlightControlInput;
+  disabled: boolean;
+  activeKeys: ReadonlySet<string>;
+  onInputChange: (patch: Partial<FlightControlInput>) => void;
+}
+```
+
+- Mode 2 maps the left stick to `throttle` (vertical, `0..1`) and `yaw`
+  (horizontal, `-1..1`); the right stick maps vertical to `pitch` and
+  horizontal to `roll`.
+- Keep one active `pointerId` per stick and use Pointer Capture. On
+  `pointerup`, `pointercancel`, `lostpointercapture`, or window blur, release
+  the pointer exactly once: left releases only `yaw`, while right releases
+  both `pitch` and `roll`; throttle remains held.
+- Apply `touch-action: none` only to the stick track. The surrounding page must
+  remain scrollable, and each stick must expose `aria-disabled` plus a
+  keyboard/button path (`activeKeys` and Space center command).
+- Render knob positions from `input`, never from component-local axis state, so
+  Gamepad and training transitions cannot drift from the visual control.
+- Keep progress and stage navigation in a compact horizontal stage rail. On
+  narrow screens only the rail may scroll; it must not widen the page or push
+  the primary flight workspace below the first viewport.
+
+Required assertions cover pointer coordinate clamping, left throttle hold /
+yaw release, right attitude release, independent pointer IDs, keyboard focus
+inside form controls, active key feedback, disabled state, and a 390px viewport
+without page overflow.
+
+Good: `onInputChange({ yaw: 0 })` on left-stick release and a knob derived from
+`leftStickPosition(input)`. Bad: resetting the full input object on release or
+keeping a second axis state inside the component.
+
 ## Reference Models and Programmatic Reconstruction
 
 An authoring model may be used as a visual reference without becoming a
