@@ -138,8 +138,10 @@ safe to maintain.
 - Do not load a large or malformed OBJ merely because it exists in the repo.
   Inspect continuations, indices, materials, groups, and browser output first.
 - If generated names such as `object_37` cannot provide stable semantics,
-  prefer a programmatic reconstruction with explicit component ownership over
-  a growing exclusion list of guessed groups.
+  prefer a programmatic reconstruction for selectable or labeled teaching
+  parts. Anonymous groups are acceptable for a render-only whole-aircraft
+  shell when interaction and motor feedback are owned by explicit overlay
+  components instead of guessed source groups.
 - A high-detail flight model should expose recognizable fuselage, arms,
   motors, propellers, landing gear, camera, battery/GPS details, navigation
   lights, and a nose-direction marker.
@@ -150,3 +152,58 @@ safe to maintain.
   can appear as a large dark semicircle obstructing the aircraft.
 - Desktop and mobile use the same model components. Reduce DPR, shadow
   resolution, or distant environment density instead of removing model detail.
+
+### Runtime OBJ Visual Models
+
+Use a runtime OBJ only after recording its vertex/face/group counts, material
+references, parsed bounds, parse result, and browser screenshots. Rhino line
+continuations can make line-oriented shell statistics report incomplete bounds;
+the final calibration bounds must come from the same Three.js parser used at
+runtime.
+
+The render contract is:
+
+```tsx
+const source = useLoader(OBJLoader, modelUrl);
+const instance = useMemo(() => {
+  const clone = source.clone(true);
+  clone.traverse((child) => {
+    if (child instanceof Mesh) child.material = sharedMaterial;
+  });
+  return clone;
+}, [sharedMaterial, source]);
+
+<group rotation={calibration.sourceRotation} scale={calibration.sourceUnitScale}>
+  <primitive object={instance} dispose={null} />
+</group>
+```
+
+- Clone before replacing materials or transforms because `useLoader` caches
+  the source object. Set `dispose={null}` on the primitive so an unmount does
+  not dispose cached geometry used by a later mount; dispose locally-created
+  shared materials in an effect cleanup.
+- Keep source bounds, unit scale, axis rotation, ground offset, rotor stations,
+  and direction markers in one tested calibration module. A flight-state
+  altitude of zero must map to the model's lowest point at ground level.
+- OBJ/scene load failure must reach the existing scene error boundary and
+  preserve the state-driven fallback. Do not catch the error with an empty
+  model that silently removes the aircraft.
+- Vertical ruler labels collapse onto one screen point in a top-down camera.
+  Hide the fixed vertical ruler in that mode and keep a single current-altitude
+  readout plus ground projection instead.
+
+Required verification:
+
+- Unit tests assert world dimensions after axis mapping, rotor symmetry, and
+  altitude-tick generation.
+- Production build emits the OBJ as an independent asset rather than embedding
+  it in the application JavaScript chunk.
+- Browser checks cover the source asset response, nonblank canvas pixels,
+  ground and airborne states, every camera mode, mobile overflow, console
+  errors, and the WebGL fallback.
+
+Good: a validated render-only OBJ with shared material and explicit rotor/
+direction overlays. Base: a programmatic model when no maintainable source
+asset exists. Bad: guessing anonymous group numbers for interaction semantics,
+mutating the cached loader object, or accepting a nonblank canvas without
+checking model scale and camera framing.
