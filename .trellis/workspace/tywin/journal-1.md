@@ -174,3 +174,37 @@
 ### Next Steps
 
 - None - task complete
+
+
+## Session 6: 飞行仿真基础训练平台升级
+
+**Date**: 2026-07-16
+**Task**: 飞行仿真基础训练平台升级
+**Branch**: `main`
+
+### Summary
+
+完成版本化飞行训练配置、固定步长轻量动力学、多输入适配、三维训练场、标准训练状态机、遥测评分与响应式页面；前端检查和前后端构建通过，后端端口测试与浏览器联调受当前沙箱监听限制。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `f0b6ce2` | (see git log) |
+| `b0c9fb7` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
