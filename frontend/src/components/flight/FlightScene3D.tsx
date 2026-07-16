@@ -6,6 +6,7 @@ import { Quaternion, Vector3 } from 'three';
 import type { FlightCameraMode, FlightTrainingContent, Vector3Tuple } from './model';
 import type { FlightState } from './simulation';
 import { FlightSceneFallback } from './FlightSceneFallback';
+import { AltitudeReference } from './scene/AltitudeReference';
 import { FlightDroneModel } from './scene/FlightDroneModel';
 
 const Shell = styled.div`
@@ -25,17 +26,17 @@ function CameraRig({ stateRef, mode }: { stateRef: RefObject<FlightState>; mode:
     if (mode === 'follow') {
       camera.up.set(0, 1, 0);
       orientation.set(...state.quaternion);
-      desired.set(0, 2.7, 6.2).applyQuaternion(orientation).add(target);
+      desired.set(0, 2.05, 4.8).applyQuaternion(orientation).add(target);
       camera.position.lerp(desired, 1 - Math.exp(-3.4 * delta));
       camera.lookAt(target.x, target.y + .35, target.z);
     } else if (mode === 'pilot') {
       camera.up.set(0, 1, 0);
-      desired.set(8.5, 4.8, 10);
+      desired.set(5.8, 3.5, 7.2);
       camera.position.lerp(desired, 1 - Math.exp(-4.5 * delta));
       camera.lookAt(target.x, target.y + .3, target.z);
     } else {
       camera.up.set(0, 0, -1);
-      desired.set(target.x, target.y + 9, target.z + .001);
+      desired.set(target.x, target.y + 6.5, target.z + .001);
       camera.position.lerp(desired, 1 - Math.exp(-5 * delta));
       camera.lookAt(target.x, 0, target.z);
     }
@@ -115,15 +116,15 @@ function TrainingBase({ content }: { content: FlightTrainingContent }) {
     <mesh rotation={[-Math.PI/2,0,0]} position={[0,.075,0]}><ringGeometry args={[content.training.hoverRadius-.045,content.training.hoverRadius+.045,64]} /><meshBasicMaterial color="#f3d35c" transparent opacity={.92} /></mesh>
     <mesh rotation={[-Math.PI/2,0,0]} position={[0,.08,0]}><ringGeometry args={[content.training.landingRadius*.45,content.training.landingRadius,64]} /><meshBasicMaterial color="#f7faf8" transparent opacity={.86} /></mesh>
     <mesh position={[0,content.training.targetAltitude,0]} rotation={[Math.PI/2,0,0]}><torusGeometry args={[content.training.hoverRadius,.035,12,64]} /><meshBasicMaterial color="#71d1f0" transparent opacity={.82} /></mesh>
-    <mesh position={[0,content.training.targetAltitude/2,0]}><cylinderGeometry args={[.018,.018,content.training.targetAltitude,8]} /><meshBasicMaterial color="#71d1f0" transparent opacity={.48} /></mesh>
   </>;
 }
 
-function FlightWorld({ stateRef, trail, cameraMode, content, motorOutputs }: { stateRef: RefObject<FlightState>; trail: Vector3Tuple[]; cameraMode: FlightCameraMode; content: FlightTrainingContent; motorOutputs: readonly number[] }) {
+function FlightWorld({ stateRef, state, trail, cameraMode, content, motorOutputs }: { stateRef: RefObject<FlightState>; state: FlightState; trail: Vector3Tuple[]; cameraMode: FlightCameraMode; content: FlightTrainingContent; motorOutputs: readonly number[] }) {
   return <>
     <ambientLight intensity={.58} /><hemisphereLight args={['#d9eef4','#304b31',1.25]} />
     <directionalLight position={[7,12,6]} intensity={2.35} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-camera-left={-18} shadow-camera-right={18} shadow-camera-top={18} shadow-camera-bottom={-18} />
     <TrainingBase content={content} />
+    <AltitudeReference aircraftPosition={state.position} targetAltitude={content.training.targetAltitude} cameraMode={cameraMode} />
     {trail.length >= 2 ? <Line points={trail} color="#f5cf54" lineWidth={2.2} transparent opacity={.9} raycast={() => null} /> : null}
     <Suspense fallback={null}><FlightDroneModel stateRef={stateRef} motorOutputs={motorOutputs} /></Suspense>
     <CameraRig stateRef={stateRef} mode={cameraMode} />
@@ -155,5 +156,5 @@ export function FlightScene3D({ stateRef, state, trail, cameraMode, content, mot
   const webgl = useMemo(supportsWebGL, []);
   const fallback = <FlightSceneFallback state={state} trail={trail} cameraMode={cameraMode} content={content} />;
   if (!webgl) return fallback;
-  return <SceneErrorBoundary fallback={fallback}><Shell aria-label="学校无人机规范飞行训练场"><Canvas camera={{ position:[8.5,4.8,10], fov:46 }} dpr={[1,1.5]} shadows><color attach="background" args={['#86afbf']} /><fog attach="fog" args={['#a9c2c8',24,62]} /><FlightWorld stateRef={stateRef} trail={trail} cameraMode={cameraMode} content={content} motorOutputs={motorOutputs} /></Canvas></Shell></SceneErrorBoundary>;
+  return <SceneErrorBoundary fallback={fallback}><Shell aria-label="学校无人机规范飞行训练场"><Canvas camera={{ position:[5.8,3.5,7.2], fov:46 }} dpr={[1,1.5]} shadows><color attach="background" args={['#86afbf']} /><fog attach="fog" args={['#a9c2c8',24,62]} /><FlightWorld stateRef={stateRef} state={state} trail={trail} cameraMode={cameraMode} content={content} motorOutputs={motorOutputs} /></Canvas></Shell></SceneErrorBoundary>;
 }
