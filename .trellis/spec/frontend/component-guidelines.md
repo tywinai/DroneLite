@@ -111,3 +111,20 @@ materials, and preserve the scene as an independently lazy-loaded chunk.
 Selection feedback should retain spatial context: highlight the selected part,
 keep related parts readable, lightly dim unrelated parts, and reserve stronger
 dimming for explicit system-isolation mode.
+
+## Fixed-step Flight Training Pages
+
+Flight training scenes follow a stricter separation than ordinary animated
+3D pages:
+
+- Keep dynamics and training transitions in pure TypeScript functions with no
+  DOM, React, or Three.js dependency.
+- Run physics with an accumulator and fixed step; throttle React telemetry and
+  trail snapshots separately.
+- Normalize touch, keyboard, and Gamepad input into one control shape before it
+  reaches the simulation.
+- The R3F scene reads state refs/snapshots and may change camera presentation,
+  but it must never own arming, scoring, stage progression, or dynamics.
+- Mock the lazy 3D module in page tests and test the pure core independently.
+- A WebGL failure must preserve controls, task feedback, telemetry, and scoring
+  through an accessible fallback driven by the same state.
