@@ -22,6 +22,7 @@ This directory contains guidelines for backend development. Fill in each file wi
 | [Runtime Authentication Contract](./runtime-auth-contract.md) | PostgreSQL startup, JWT API, and browser session boundary | Active |
 | [Structure Course Content](./structure-course-content.md) | Versioned Quad X course payload and validation boundary | Active |
 | [Circuit Course Content](./circuit-course-content.md) | Versioned Quad X wiring workflow, system groups, and safety gates | Active |
+| [Fault Course Content](./fault-course-content.md) | Versioned Quad X fault lab systems, probes, remedies, and scenarios | Active |
 | [Flight Training Content](./flight-training-content.md) | Versioned lightweight flight-training configuration contract | Active |
 
 ---

@@ -1,4 +1,5 @@
 import { circuitCourse } from './circuitCourse.js';
+import { faultCourse } from './faultCourse.js';
 import { structureCourse } from './structureCourse.js';
 
 export interface ModuleSnapshot {
@@ -93,29 +94,14 @@ export const moduleSnapshots: Record<string, ModuleSnapshot> = {
   fault: {
     key: 'fault',
     title: '故障诊断',
-    summary: '飞控不上电案例的测点采集和根因定位。',
+    summary: '覆盖供电、动力、传感、通信与装配遗留的版本化排故案例库。',
     status: 'ready',
     metrics: [
-      { label: '案例难度', value: '中级' },
-      { label: '故障类型', value: '供电异常' },
-      { label: '重点线索', value: '5V 稳压丢失' },
+      { label: '案例数量', value: faultCourse.scenarios.length },
+      { label: '故障域', value: 5 },
+      { label: '目标时长', value: `${faultCourse.profile.estimatedMinutes} min` },
     ],
-    content: {
-      findings: {
-        battery: '11.4 V，电池端正常。',
-        input: '主电输入 11.3 V，进入电源模块前正常。',
-        regulator: '稳压输出 0.0 V，控制链路未得到 5V。',
-        esc: 'ESC 供电存在，但飞控无 5V 输出。',
-        usb: 'USB 接入后飞控可枚举，说明核心板不一定损坏。',
-      },
-      causes: [
-        { id: 'battery-pack', label: '电池损坏或压降严重' },
-        { id: 'power-module', label: '电源模块稳压级失效' },
-        { id: 'controller', label: '飞控板本体损坏' },
-        { id: 'receiver', label: '接收机短路拖垮 5V 总线' },
-      ],
-      correctCause: 'power-module',
-    },
+    content: faultCourse,
   },
   flight: {
     key: 'flight',

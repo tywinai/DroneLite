@@ -16,17 +16,14 @@ import {
   WorkPanel,
   WorkspaceLayout,
 } from '@/components/workbench';
+import {
+  buildProbeIndex,
+  getDefaultScenario,
+  parseFaultCourse,
+  type FaultProbe,
+  type FaultScenario,
+} from '@/components/fault/model';
 import { fetchModuleSnapshot } from '@/services/api';
-
-interface CauseOption {
-  id: string;
-  label: string;
-}
-
-interface MeasurementMeta {
-  label: string;
-  instruction: string;
-}
 
 const Page = styled(Stack)`
   gap: ${({ theme }) => theme.spacing[4]};
@@ -117,63 +114,54 @@ const CauseOption = styled.label<{ selected: boolean }>`
   }
 `;
 
-const measurementMeta: Record<string, MeasurementMeta> = {
-  battery: {
-    label: '电池输出端',
-    instruction: '使用直流电压档，测量电池主电源接口。',
-  },
-  input: {
-    label: '电源模块输入端',
-    instruction: '沿主供电链路测量电源模块输入端。',
-  },
-  regulator: {
-    label: '电源模块 5V 输出端',
-    instruction: '切换到低压直流档，测量稳压输出。',
-  },
-  esc: {
-    label: '电调供电端',
-    instruction: '确认动力支路是否得到主电源供电。',
-  },
-  usb: {
-    label: 'USB 替代供电',
-    instruction: '断开桨叶后接入 USB，观察飞控是否被识别。',
-  },
-};
-
-function readFindings(value: unknown): Record<string, string> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return {};
+function getProbeInstruction(probe: FaultProbe): string {
+  switch (probe.kind) {
+    case 'voltage-dc':
+      return '使用直流电压档，测量该供电测点。';
+    case 'usb-enum':
+      return '断开桨叶后接入 USB，观察飞控是否被识别。';
+    case 'continuity':
+      return '使用通断档检查该信号或供电通路。';
+    case 'prearm-flag':
+      return '查看地面站预飞/解锁相关状态标志。';
+    case 'motor-spin':
+      return '在拆桨安全条件下观察电机转向与转动。';
+    case 'rf-link':
+      return '检查遥控或图传链路状态。';
+    case 'sensor-status':
+      return '查看传感器健康或校准状态。';
+    default:
+      return '按课程要求执行该测点测量。';
   }
-
-  return Object.fromEntries(
-    Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === 'string')
-  );
 }
 
-function isCauseOption(value: unknown): value is CauseOption {
-  if (!value || typeof value !== 'object') {
-    return false;
+function getHint(checkedCount: number, requiredCount: number, ladder: string[]): string {
+  if (ladder.length === 0) {
+    if (checkedCount === 0) {
+      return '先从电源入口开始，沿供电链路由上游向下游测量。';
+    }
+    if (checkedCount < requiredCount) {
+      return '继续补充关键测点证据，不要只凭单个读数下结论。';
+    }
+    return '证据已基本齐全。逐项核对哪个候选原因能够同时解释全部测量结果。';
   }
 
-  const option = value as Partial<CauseOption>;
-  return typeof option.id === 'string' && typeof option.label === 'string';
-}
-
-function readCauses(value: unknown): CauseOption[] {
-  return Array.isArray(value) ? value.filter(isCauseOption) : [];
-}
-
-function getHint(checkedCount: number, requiredCount: number): string {
-  if (checkedCount === 0) {
-    return '先从电源入口开始，沿供电链路由上游向下游测量。';
-  }
-  if (checkedCount < 2) {
-    return '记录当前读数，并比较相邻测点是否出现明显变化。';
+  if (checkedCount <= 0) {
+    return ladder[0];
   }
   if (checkedCount < requiredCount) {
-    return '继续补充上游、下游和替代供电路径的证据，不要只凭单个读数下结论。';
+    const index = Math.min(checkedCount, ladder.length - 1);
+    return ladder[index];
   }
-  return '证据已基本齐全。逐项核对哪个候选原因能够同时解释全部测量结果。';
+  return ladder[ladder.length - 1];
+}
+
+function resolveMeasurementText(scenario: FaultScenario, probeId: string): string {
+  const reference = scenario.referenceMeasurements?.[probeId];
+  if (reference) {
+    return reference;
+  }
+  return '该测点读数待仿真内核计算。当前案例尚未提供参考测量值。';
 }
 
 export default function FaultPage() {
@@ -181,14 +169,45 @@ export default function FaultPage() {
     queryKey: ['module', 'fault'],
     queryFn: () => fetchModuleSnapshot('fault'),
   });
-  const findings = useMemo(
-    () => readFindings(data?.content.findings),
-    [data?.content.findings]
+
+  const course = useMemo(
+    () => (data ? parseFaultCourse(data.content) : null),
+    [data]
   );
-  const causes = useMemo(() => readCauses(data?.content.causes), [data?.content.causes]);
-  const answer = typeof data?.content.correctCause === 'string' ? data.content.correctCause : '';
-  const measurementEntries = useMemo(() => Object.entries(findings), [findings]);
-  const requiredEvidenceCount = Math.min(4, measurementEntries.length);
+  const scenario = useMemo(
+    () => (course ? getDefaultScenario(course) : undefined),
+    [course]
+  );
+  const probeIndex = useMemo(
+    () => (course ? buildProbeIndex(course) : new Map<string, FaultProbe>()),
+    [course]
+  );
+
+  const measurementEntries = useMemo(() => {
+    if (!scenario) {
+      return [] as Array<{ id: string; probe: FaultProbe; result: string }>;
+    }
+    return scenario.visibleProbeIds.flatMap((id) => {
+      const probe = probeIndex.get(id);
+      if (!probe) {
+        return [];
+      }
+      return [
+        {
+          id,
+          probe,
+          result: resolveMeasurementText(scenario, id),
+        },
+      ];
+    });
+  }, [probeIndex, scenario]);
+
+  const causes = scenario?.causeOptions ?? [];
+  const answer = scenario?.correctCauseIds[0] ?? '';
+  const requiredEvidenceCount = scenario
+    ? Math.min(scenario.requiredProbeIds.length || 4, measurementEntries.length)
+    : 0;
+
   const [checked, setChecked] = useState<string[]>([]);
   const [selectedCause, setSelectedCause] = useState('');
   const [submitted, setSubmitted] = useState(false);
@@ -199,6 +218,8 @@ export default function FaultPage() {
   const result = submitted ? (selectedCause === answer ? 'correct' : 'wrong') : null;
   const canSubmit =
     Boolean(selectedCause) && checked.length >= requiredEvidenceCount && requiredEvidenceCount > 0;
+  const parseFailed = Boolean(data) && !course;
+  const hasCase = Boolean(course && scenario && measurementEntries.length > 0 && causes.length > 0 && answer);
 
   const measure = (id: string) => {
     setChecked((current) => (current.includes(id) ? current : [...current, id]));
@@ -211,12 +232,20 @@ export default function FaultPage() {
     setSubmitted(false);
   };
 
+  const title = scenario
+    ? `故障诊断：${scenario.title}`
+    : '故障诊断：建立飞控不上电的证据链';
+
   return (
     <Page>
       <TrainingHeader
         eyebrow="实训模块 / 故障诊断"
-        title="故障诊断：建立飞控不上电的证据链"
-        meta="观察现象 · 测量供电链路 · 依据证据判断原因"
+        title={title}
+        meta={
+          scenario
+            ? `${scenario.summary} · 观察现象 · 测量取证 · 依据证据判断原因`
+            : '观察现象 · 测量供电链路 · 依据证据判断原因'
+        }
         status={
           <StatusBadge tone={isFetching && data ? 'info' : result === 'correct' ? 'success' : 'neutral'}>
             {isFetching && data
@@ -226,12 +255,16 @@ export default function FaultPage() {
                 : `已测 ${checked.length}/${measurementEntries.length}`}
           </StatusBadge>
         }
-        progress={!isLoading && !isError && measurementEntries.length > 0 ? {
-          ariaLabel: '诊断进度',
-          label: `当前：${result === 'correct' ? '诊断完成' : '证据测量'}`,
-          value: progress,
-          detail: `已测 ${checked.length}/${measurementEntries.length} · ${progress}%`,
-        } : undefined}
+        progress={
+          !isLoading && !isError && !parseFailed && measurementEntries.length > 0
+            ? {
+                ariaLabel: '诊断进度',
+                label: `当前：${result === 'correct' ? '诊断完成' : '证据测量'}`,
+                value: progress,
+                detail: `已测 ${checked.length}/${measurementEntries.length} · ${progress}%`,
+              }
+            : undefined
+        }
       />
 
       {isLoading ? <LoadingState label="正在加载故障诊断案例" /> : null}
@@ -241,14 +274,20 @@ export default function FaultPage() {
           onRetry={() => void refetch()}
         />
       ) : null}
-      {!isLoading && !isError && (measurementEntries.length === 0 || causes.length === 0 || !answer) ? (
+      {!isLoading && !isError && parseFailed ? (
+        <EmptyState
+          title="故障课程配置无效"
+          description="服务端返回的 faultCourse 缺少关键字段或引用关系错误，请修复内容后重新加载。"
+        />
+      ) : null}
+      {!isLoading && !isError && !parseFailed && !hasCase ? (
         <EmptyState
           title="诊断案例尚未配置"
           description="当前案例缺少测点或候选原因，请稍后重新加载。"
         />
       ) : null}
 
-      {!isLoading && !isError && measurementEntries.length > 0 && causes.length > 0 && answer ? (
+      {!isLoading && !isError && hasCase && scenario ? (
         <>
           <WorkspaceLayout asideWidth="360px">
             <Stack gap={4}>
@@ -258,9 +297,9 @@ export default function FaultPage() {
                   <p>案例开始时只提供现场现象，测量值需要由你逐项获取。</p>
                 </PanelHeading>
                 <SymptomList>
-                  <li>无人机接入主电源后，飞控指示灯不亮。</li>
-                  <li>系统无法完成解锁，遥控器没有明显响应。</li>
-                  <li>电调可以听到上电提示音，但飞控没有启动迹象。</li>
+                  {scenario.symptoms.map((symptom) => (
+                    <li key={symptom}>{symptom}</li>
+                  ))}
                 </SymptomList>
               </WorkPanel>
 
@@ -270,12 +309,8 @@ export default function FaultPage() {
                   <p>每次测量会揭示一个读数。建议按电源入口到控制端的顺序排查。</p>
                 </PanelHeading>
                 <MeasureGrid>
-                  {measurementEntries.map(([id, finding]) => {
+                  {measurementEntries.map(({ id, probe, result: finding }) => {
                     const tested = checked.includes(id);
-                    const meta = measurementMeta[id] ?? {
-                      label: id,
-                      instruction: '按课程要求执行该测点测量。',
-                    };
                     return (
                       <MeasureButton
                         key={id}
@@ -286,13 +321,13 @@ export default function FaultPage() {
                         onClick={() => measure(id)}
                       >
                         <Inline style={{ justifyContent: 'space-between' }}>
-                          <strong>{meta.label}</strong>
+                          <strong>{probe.label}</strong>
                           <StatusBadge tone={tested ? 'success' : 'neutral'}>
                             {tested ? '已记录' : '待测量'}
                           </StatusBadge>
                         </Inline>
                         <div style={{ marginTop: 8, fontSize: 13, lineHeight: 1.6 }}>
-                          {tested ? '点击可复核读数' : meta.instruction}
+                          {tested ? '点击可复核读数' : getProbeInstruction(probe)}
                         </div>
                         {tested ? (
                           <MeasurementResult id={`measurement-${id}`} role="status">
@@ -340,14 +375,14 @@ export default function FaultPage() {
               </WorkPanel>
 
               <FeedbackBanner tone="info" title="推理提示">
-                {getHint(checked.length, requiredEvidenceCount)}
+                {getHint(checked.length, requiredEvidenceCount, scenario.hintLadder)}
               </FeedbackBanner>
             </Stack>
           </WorkspaceLayout>
 
           {result === 'correct' ? (
             <FeedbackBanner tone="success" title="诊断正确">
-              你已用主电输入、稳压输出和替代供电结果完成排除。下一步可进入维修方案讨论。
+              你已用关键测点证据完成排除。下一步可进入维修方案讨论。
             </FeedbackBanner>
           ) : null}
           {result === 'wrong' ? (

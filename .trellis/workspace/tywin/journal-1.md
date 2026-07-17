@@ -408,3 +408,37 @@
 ### Next Steps
 
 - None - task complete
+
+
+## Session 13: 装配实训 Three.js 精细化 3D 工作台
+
+**Date**: 2026-07-17
+**Task**: 装配实训 Three.js 精细化 3D 工作台
+**Branch**: `main`
+
+### Summary
+
+将装配实训从 2D 蓝图工位升级为 Three.js 精细化 3D 工作台：新增 assembly 场景层（step→scene 映射、全息目标、零件 drop-in 动画、WebGL 门禁与 fallback），复用结构模块 PartRenderer 按真实机位累积成整机；保留选物料→点击目标位/安装到当前工位的工艺校验；更新 component-guidelines 记录装配 3D 约定。AssemblyPage 测试与前端 build 均通过。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `e6b8de0` | (see git log) |
+| `fac3640` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

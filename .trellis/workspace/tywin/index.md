@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 12
+- **Total Sessions**: 13
 - **Last Active**: 2026-07-17
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~410 | Active |
+| `journal-1.md` | ~444 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 13 | 2026-07-17 | 装配实训 Three.js 精细化 3D 工作台 | `e6b8de0`, `fac3640` | `main` |
 | 12 | 2026-07-17 | 电路连接整机自由布线与硬件化重绘 | `4b53016` | `main` |
 | 11 | 2026-07-17 | 统一五个实训模块紧凑顶栏 | `0a0af80` | `main` |
 | 10 | 2026-07-17 | 完成电路连接自由布线工作台重构 | `9a50f75` | `main` |

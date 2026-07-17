@@ -159,6 +159,58 @@ describe('runtime authentication', () => {
     );
   });
 
+  it('returns the versioned fault course library with gold power-module case', async () => {
+    const accessToken = jwt.sign({ userId: studentRow.id, role: 'student' }, env.jwtSecret, {
+      algorithm: 'HS256',
+      expiresIn: env.jwtExpiresIn,
+    });
+    const response = await request(app)
+      .get('/api/modules/fault')
+      .set('Authorization', `Bearer ${accessToken}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.content).toMatchObject({
+      version: '2026.07.1',
+      profile: {
+        id: 'generic-quad-x-fault-lab',
+        aircraftType: 'quad-x',
+        referencePlatform: 'px4',
+        passScore: 80,
+      },
+    });
+    expect(response.body.data.content.scenarios).toHaveLength(10);
+    expect(response.body.data.content.instruments.map((item: { id: string }) => item.id)).toEqual(
+      expect.arrayContaining(['dmm-vdc', 'dmm-cont', 'usb-host', 'prearm-view'])
+    );
+
+    const domains = new Set(
+      response.body.data.content.scenarios.map((scenario: { domain: string }) => scenario.domain)
+    );
+    expect([...domains].sort()).toEqual(['assembly', 'comms', 'power', 'propulsion', 'sensor']);
+
+    const gold = response.body.data.content.scenarios.find(
+      (scenario: { id: string }) => scenario.id === 'power-module-5v-loss'
+    );
+    expect(gold).toMatchObject({
+      domain: 'power',
+      correctCauseIds: ['power-module'],
+      correctRemedyIds: ['replace-power-module'],
+    });
+    expect(gold.referenceMeasurements['probe.power-module.5v-out']).toContain('0.0 V');
+    expect(gold.visibleProbeIds).toEqual(
+      expect.arrayContaining([
+        'probe.battery.main',
+        'probe.power-module.input',
+        'probe.power-module.5v-out',
+        'probe.esc1.vbat',
+        'probe.fc.usb',
+      ])
+    );
+    expect(response.body.data.metrics).toEqual(
+      expect.arrayContaining([{ label: '案例数量', value: 10 }])
+    );
+  });
+
   it('returns the versioned basic flight training configuration', async () => {
     const accessToken = jwt.sign({ userId: studentRow.id, role: 'student' }, env.jwtSecret, { algorithm: 'HS256', expiresIn: env.jwtExpiresIn });
     const response = await request(app).get('/api/modules/flight').set('Authorization', `Bearer ${accessToken}`);
