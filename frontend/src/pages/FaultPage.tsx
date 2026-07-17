@@ -37,6 +37,13 @@ import { ScenarioPicker } from '@/components/fault/ScenarioPicker';
 import { SystemDiagram2D } from '@/components/fault/SystemDiagram2D';
 import { FaultSceneFallback } from '@/components/fault/FaultSceneFallback';
 import { MultimeterPanel } from '@/components/fault/MultimeterPanel';
+import {
+  hintsEnabled,
+  isEvidenceSufficient,
+  requiredProbeThreshold,
+  scoreSession,
+  type TrainingMode,
+} from '@/components/fault/scoring';
 import { fetchModuleSnapshot } from '@/services/api';
 
 const FaultScene3D = lazy(() =>
@@ -137,6 +144,18 @@ const EvidenceList = styled.ul`
   }
 `;
 
+const ModeToggle = styled(Inline)`
+  gap: ${({ theme }) => theme.spacing[2]};
+`;
+
+const ScoreGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: ${({ theme }) => theme.spacing[2]};
+  font-size: 13px;
+  line-height: 1.5;
+`;
+
 function getHint(measuredCount: number, requiredCount: number, ladder: string[]): string {
   if (ladder.length === 0) {
     if (measuredCount === 0) return '先从电源入口开始，沿供电链路由上游向下游测量。';
@@ -181,6 +200,8 @@ export default function FaultPage() {
   const [verified, setVerified] = useState(false);
   const [verifyFeedback, setVerifyFeedback] = useState<string | null>(null);
   const [lastResult, setLastResult] = useState<MeasurementResult | null>(null);
+  const [mode, setMode] = useState<TrainingMode>('practice');
+  const [hintsUsed, setHintsUsed] = useState(0);
 
   const scenario: FaultScenario | undefined = useMemo(() => {
     if (!course || !scenarioId) return undefined;
@@ -197,10 +218,42 @@ export default function FaultPage() {
     [evidence]
   );
 
+  const requiredProbes = useMemo(
+    () => (scenario ? requiredProbeThreshold(scenario, mode) : []),
+    [mode, scenario]
+  );
+
   const requiredMet = useMemo(() => {
     if (!scenario) return false;
-    return scenario.requiredProbeIds.every((id) => measuredProbeIds.includes(id));
-  }, [measuredProbeIds, scenario]);
+    return isEvidenceSufficient(scenario, mode, measuredProbeIds);
+  }, [measuredProbeIds, mode, scenario]);
+
+  const showHints = scenario ? hintsEnabled(scenario, mode) : true;
+
+  const score = useMemo(() => {
+    if (!course || !scenario) return null;
+    return scoreSession({
+      mode,
+      scenario,
+      passScore: course.profile.passScore,
+      measuredProbeIds,
+      submittedCauseId: selectedCauseId || null,
+      causeSubmitted,
+      appliedRemedies: world?.appliedRemedies ?? [],
+      verified,
+      hintsUsed,
+    });
+  }, [
+    causeSubmitted,
+    course,
+    hintsUsed,
+    measuredProbeIds,
+    mode,
+    scenario,
+    selectedCauseId,
+    verified,
+    world?.appliedRemedies,
+  ]);
 
   const selectedProbe = selectedProbeId && course ? getProbe(course, selectedProbeId) ?? null : null;
 
@@ -217,7 +270,7 @@ export default function FaultPage() {
 
   const parseFailed = Boolean(data) && !course;
 
-  const startScenario = (id: string) => {
+  const startScenario = (id: string, nextMode: TrainingMode = mode) => {
     if (!course) return;
     const session = createSession(course, id);
     setScenarioId(id);
@@ -233,11 +286,23 @@ export default function FaultPage() {
     setCauseFeedback(null);
     setVerified(false);
     setVerifyFeedback(null);
+    setMode(nextMode);
+    setHintsUsed(0);
   };
 
   const resetCase = () => {
     if (!course || !scenarioId) return;
-    startScenario(scenarioId);
+    startScenario(scenarioId, mode);
+  };
+
+  const switchMode = (nextMode: TrainingMode) => {
+    if (nextMode === mode) return;
+    if (scenarioId) {
+      startScenario(scenarioId, nextMode);
+      return;
+    }
+    setMode(nextMode);
+    setHintsUsed(0);
   };
 
   const backToLibrary = () => {
@@ -248,6 +313,7 @@ export default function FaultPage() {
     setVerified(false);
     setCauseFeedback(null);
     setVerifyFeedback(null);
+    setHintsUsed(0);
   };
 
   const handleSelectProbe = (probeId: string) => {
@@ -331,7 +397,7 @@ export default function FaultPage() {
         title={title}
         meta={
           scenario
-            ? `${scenario.summary} · 观察 → 假设 → 测量 → 定位 → 修复 → 验证`
+            ? `${scenario.summary} · ${mode === 'exam' ? '考核' : '练习'} · 观察 → 假设 → 测量 → 定位 → 修复 → 验证`
             : '选择案例 · 建立证据链 · 完成闭环验证'
         }
         status={
@@ -390,13 +456,31 @@ export default function FaultPage() {
 
       {!isLoading && !isError && course && scenario && world ? (
         <>
-          <Inline wrap style={{ gap: 8 }}>
+          <Inline wrap style={{ gap: 8, alignItems: 'center' }}>
             <Button type="button" variant="secondary" onClick={backToLibrary}>
               返回案例库
             </Button>
             <Button type="button" variant="secondary" onClick={resetCase}>
               重置本案例
             </Button>
+            <ModeToggle wrap aria-label="训练模式">
+              <TabButton
+                type="button"
+                active={mode === 'practice'}
+                aria-pressed={mode === 'practice'}
+                onClick={() => switchMode('practice')}
+              >
+                练习模式
+              </TabButton>
+              <TabButton
+                type="button"
+                active={mode === 'exam'}
+                aria-pressed={mode === 'exam'}
+                onClick={() => switchMode('exam')}
+              >
+                考核模式
+              </TabButton>
+            </ModeToggle>
           </Inline>
 
           <WorkspaceLayout asideWidth="360px">
@@ -534,9 +618,11 @@ export default function FaultPage() {
                 <PanelHeading>
                   <h3>4. 根因定位</h3>
                   <p>
-                    需测完关键测点（{scenario.requiredProbeIds.length}）后才能提交。当前已覆盖{' '}
-                    {scenario.requiredProbeIds.filter((id) => measuredProbeIds.includes(id)).length}/
-                    {scenario.requiredProbeIds.length}。
+                    需测完关键测点（{requiredProbes.length}
+                    {mode === 'exam' ? '，考核门槛' : ''}
+                    ）后才能提交。当前已覆盖{' '}
+                    {requiredProbes.filter((id) => measuredProbeIds.includes(id)).length}/
+                    {requiredProbes.length}。
                   </p>
                 </PanelHeading>
                 <OptionList>
@@ -613,9 +699,57 @@ export default function FaultPage() {
                 </Button>
               </WorkPanel>
 
-              <FeedbackBanner tone="info" title="推理提示">
-                {getHint(measuredProbeIds.length, scenario.requiredProbeIds.length, scenario.hintLadder)}
-              </FeedbackBanner>
+              {showHints ? (
+                <div>
+                  <FeedbackBanner tone="info" title="推理提示">
+                    {getHint(measuredProbeIds.length, requiredProbes.length, scenario.hintLadder)}
+                  </FeedbackBanner>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    style={{ marginTop: 8 }}
+                    aria-label="记录已查看提示"
+                    onClick={() => setHintsUsed((count) => count + 1)}
+                  >
+                    我已阅读提示（考核将扣分）
+                  </Button>
+                </div>
+              ) : (
+                <FeedbackBanner tone="warning" title="考核模式">
+                  已关闭分阶段提示。请独立完成测点取证、根因判断与验证。
+                </FeedbackBanner>
+              )}
+
+              {score && (causeSubmitted || verified) ? (
+                <WorkPanel>
+                  <PanelHeading>
+                    <h3>过程评分</h3>
+                    <p>
+                      通过线 {course.profile.passScore} 分 · 当前{' '}
+                      <strong>{score.total}</strong> 分 ·{' '}
+                      {score.passed ? '已通过' : '未通过'}
+                    </p>
+                  </PanelHeading>
+                  <ScoreGrid>
+                    <div>根因 {score.cause}/40</div>
+                    <div>
+                      测点 {score.probes}/{mode === 'exam' ? 30 : 25}
+                    </div>
+                    <div>处置 {score.remedy}/20</div>
+                    <div>验证 {score.verify}/15</div>
+                    {score.penalties > 0 ? <div>扣分 −{score.penalties}</div> : null}
+                  </ScoreGrid>
+                  {score.details.length > 0 ? (
+                    <SymptomList style={{ marginTop: 12 }}>
+                      {score.details.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </SymptomList>
+                  ) : (
+                    <p style={{ margin: '12px 0 0', fontSize: 13 }}>证据链完整，过程分达标。</p>
+                  )}
+                </WorkPanel>
+              ) : null}
             </Stack>
           </WorkspaceLayout>
 
