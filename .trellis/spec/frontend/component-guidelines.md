@@ -170,6 +170,15 @@ Selection feedback should retain spatial context: highlight the selected part,
 keep related parts readable, lightly dim unrelated parts, and reserve stronger
 dimming for explicit system-isolation mode.
 
+Assembly training reuses the structure scene part library
+(`components/structure/scene/PartRenderer`) rather than inventing a second
+geometry set. Keep assembly-specific mapping under
+`components/assembly/model.ts` (step → primitive/position/scale/explodedOffset),
+render installed parts as solid geometry and pending targets as holographic
+ghosts, and route ghost clicks through the same `attemptInstallation` /
+slot-validation path as the page controls. WebGL-less environments must still
+complete “select part → install current slot” via `AssemblySceneFallback`.
+
 ## Fixed-step Flight Training Pages
 
 Flight training scenes follow a stricter separation than ordinary animated
