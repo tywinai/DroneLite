@@ -375,3 +375,36 @@
 ### Next Steps
 
 - None - task complete
+
+
+## Session 12: 电路连接整机自由布线与硬件化重绘
+
+**Date**: 2026-07-17
+**Task**: 电路连接整机自由布线与硬件化重绘
+**Branch**: `main`
+
+### Summary
+
+将电路连接页的四个子系统标签从切换独立画布降级为聚焦筛选，画布始终呈现整机全部器件与连接，新增“全部系统”视图；聚焦某系统时其余连接淡化但仍可跨系统接线。器件按硬件类型重绘（PCB 焊盘、ESC 缩管电容、飞控外壳、LiPo、带天线的 RX/GPS），线缆改为双层绝缘电缆并按线规分粗细。连接校验逻辑与数据契约未改动，构建与 CircuitPage 测试均通过。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `4b53016` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

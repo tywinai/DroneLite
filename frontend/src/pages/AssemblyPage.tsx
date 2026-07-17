@@ -2,20 +2,6 @@ import { useMemo, useState } from 'react';
 import styled from '@emotion/styled';
 import { useQuery } from '@tanstack/react-query';
 import {
-  closestCenter,
-  DndContext,
-  DragEndEvent,
-  DragOverlay,
-  KeyboardSensor,
-  PointerSensor,
-  useDraggable,
-  useDroppable,
-  useSensor,
-  useSensors,
-} from '@dnd-kit/core';
-import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import {
   Button,
   ErrorState,
   Inline,
@@ -25,6 +11,8 @@ import {
   StatusBadge,
 } from '@/components/ui/primitives';
 import { FeedbackBanner, TrainingHeader, WorkPanel, WorkspaceLayout } from '@/components/workbench';
+import { AssemblyScene3D } from '@/components/assembly/AssemblyScene3D';
+import { stepSlotGroups } from '@/components/assembly/model';
 import { fetchModuleSnapshot } from '@/services/api';
 
 interface PartDefinition {
@@ -42,14 +30,6 @@ interface AssemblyStep {
   partId: string;
   instruction: string;
   inspection: string;
-}
-
-interface SlotDefinition {
-  id: string;
-  title: string;
-  top: string;
-  left: string;
-  size?: 'sm' | 'md' | 'lg';
 }
 
 type Feedback = {
@@ -87,7 +67,7 @@ const InventoryGrid = styled.div`
   gap: ${({ theme }) => theme.spacing[3]};
 `;
 
-const PartCard = styled.button<{ dragging?: boolean; placed?: boolean; selected?: boolean }>`
+const PartCard = styled.button<{ placed?: boolean; selected?: boolean }>`
   min-width: 0;
   min-height: 132px;
   padding: ${({ theme }) => theme.spacing[3]};
@@ -102,12 +82,10 @@ const PartCard = styled.button<{ dragging?: boolean; placed?: boolean; selected?
         ? theme.colors.accentSubtle
         : theme.colors.surface};
   color: ${({ theme }) => theme.colors.text};
-  opacity: ${({ dragging, placed }) => (dragging ? 0.5 : placed ? 0.68 : 1)};
-  cursor: ${({ placed }) => (placed ? 'not-allowed' : 'grab')};
+  opacity: ${({ placed }) => (placed ? 0.68 : 1)};
+  cursor: ${({ placed }) => (placed ? 'not-allowed' : 'pointer')};
   text-align: left;
-  touch-action: none;
   user-select: none;
-  box-shadow: ${({ theme, dragging }) => (dragging ? theme.shadows.overlay : 'none')};
   transition:
     background-color ${({ theme }) => theme.transitions.fast},
     border-color ${({ theme }) => theme.transitions.fast},
@@ -156,112 +134,6 @@ const SectionText = styled.p`
   color: ${({ theme }) => theme.colors.textMuted};
   font-size: 13px;
   line-height: 1.6;
-`;
-
-const Blueprint = styled.div`
-  min-height: clamp(460px, 54vw, 620px);
-  overflow: hidden;
-  border: 1px solid rgba(225, 236, 243, 0.16);
-  border-radius: ${({ theme }) => theme.radii.md};
-  background:
-    linear-gradient(rgba(129, 171, 202, 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(129, 171, 202, 0.07) 1px, transparent 1px),
-    linear-gradient(135deg, #091826 0%, #10253a 58%, #19344a 100%);
-  background-size:
-    24px 24px,
-    24px 24px,
-    auto;
-`;
-
-const DroneStage = styled.div`
-  position: relative;
-  width: 100%;
-  min-height: clamp(460px, 54vw, 620px);
-`;
-
-const Arm = styled.div<{ rotate: string }>`
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: min(58vw, 280px);
-  height: 10px;
-  transform: translate(-50%, -50%) rotate(${({ rotate }) => rotate});
-  border-radius: ${({ theme }) => theme.radii.full};
-  background: linear-gradient(90deg, rgba(230, 239, 245, 0.88), rgba(92, 148, 193, 0.82));
-  opacity: 0.84;
-`;
-
-const CorePlate = styled.div<{ installed: boolean }>`
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: clamp(94px, 22vw, 120px);
-  height: clamp(94px, 22vw, 120px);
-  transform: translate(-50%, -50%);
-  border: 2px solid ${({ installed }) => (installed ? '#6d96b5' : 'rgba(168, 196, 220, 0.32)')};
-  border-radius: ${({ theme }) => theme.radii.lg};
-  background: ${({ installed }) =>
-    installed ? 'rgba(219, 230, 237, 0.94)' : 'rgba(120, 148, 171, 0.2)'};
-`;
-
-const DropSlotShell = styled.button<{
-  top: string;
-  left: string;
-  size: 'sm' | 'md' | 'lg';
-  active: boolean;
-  filled: boolean;
-}>`
-  position: absolute;
-  top: ${({ top }) => top};
-  left: ${({ left }) => left};
-  width: ${({ size }) =>
-    size === 'lg'
-      ? 'clamp(108px, 28vw, 154px)'
-      : size === 'md'
-        ? 'clamp(96px, 24vw, 126px)'
-        : 'clamp(78px, 20vw, 104px)'};
-  min-height: ${({ size }) => (size === 'lg' ? '92px' : size === 'md' ? '78px' : '68px')};
-  padding: ${({ theme }) => theme.spacing[2]};
-  transform: translate(-50%, -50%);
-  border: 1px dashed
-    ${({ active, filled }) =>
-      filled
-        ? 'rgba(55, 163, 114, 0.5)'
-        : active
-          ? 'rgba(244, 208, 139, 0.9)'
-          : 'rgba(218, 233, 244, 0.38)'};
-  border-radius: ${({ theme }) => theme.radii.sm};
-  background: ${({ active, filled }) =>
-    filled
-      ? 'rgba(228, 244, 236, 0.94)'
-      : active
-        ? 'rgba(244, 208, 139, 0.17)'
-        : 'rgba(228, 238, 245, 0.12)'};
-  color: ${({ filled }) => (filled ? '#234c3a' : '#eef4f7')};
-  cursor: ${({ filled }) => (filled ? 'default' : 'pointer')};
-  text-align: left;
-  transition:
-    border-color ${({ theme }) => theme.transitions.fast},
-    background-color ${({ theme }) => theme.transitions.fast};
-
-  &:hover:not(:disabled) {
-    border-color: rgba(244, 208, 139, 0.9);
-    background: rgba(244, 208, 139, 0.17);
-  }
-`;
-
-const SlotTitle = styled.span`
-  display: block;
-  font-size: 10px;
-  font-weight: 750;
-  letter-spacing: 0.02em;
-`;
-
-const SlotHint = styled.span`
-  display: block;
-  margin-top: ${({ theme }) => theme.spacing[1]};
-  font-size: 11px;
-  line-height: 1.4;
 `;
 
 const StepList = styled.ol`
@@ -448,34 +320,6 @@ const fallbackSteps: AssemblyStep[] = [
   },
 ];
 
-const stageSlots: SlotDefinition[] = [
-  { id: 'frame', title: '机架中心', top: '50%', left: '50%', size: 'lg' },
-  { id: 'pdb', title: '下层电源位', top: '70%', left: '36%', size: 'md' },
-  { id: 'power', title: '电源模块位', top: '70%', left: '56%', size: 'md' },
-  { id: 'controller', title: '飞控中心位', top: '50%', left: '50%', size: 'md' },
-  { id: 'receiver', title: 'RC 侧挂位', top: '46%', left: '73%', size: 'sm' },
-  { id: 'gps', title: '上层桅杆位', top: '18%', left: '50%', size: 'sm' },
-  { id: 'motors-front-left', title: 'M3 前左', top: '20%', left: '23%', size: 'sm' },
-  { id: 'motors-front-right', title: 'M1 前右', top: '20%', left: '77%', size: 'sm' },
-  { id: 'motors-rear-left', title: 'M2 后左', top: '80%', left: '23%', size: 'sm' },
-  { id: 'motors-rear-right', title: 'M4 后右', top: '80%', left: '77%', size: 'sm' },
-  { id: 'esc-front-left', title: 'ESC3', top: '32%', left: '30%', size: 'sm' },
-  { id: 'esc-front-right', title: 'ESC1', top: '32%', left: '70%', size: 'sm' },
-  { id: 'esc-rear-left', title: 'ESC2', top: '68%', left: '30%', size: 'sm' },
-  { id: 'esc-rear-right', title: 'ESC4', top: '68%', left: '70%', size: 'sm' },
-];
-
-const stepSlotGroups: Record<string, string[]> = {
-  frame: ['frame'],
-  pdb: ['pdb'],
-  motors: ['motors-front-left', 'motors-front-right', 'motors-rear-left', 'motors-rear-right'],
-  esc: ['esc-front-left', 'esc-front-right', 'esc-rear-left', 'esc-rear-right'],
-  controller: ['controller'],
-  power: ['power'],
-  receiver: ['receiver'],
-  gps: ['gps'],
-};
-
 function readParts(value: unknown): PartDefinition[] | null {
   if (!Array.isArray(value) || value.length === 0) {
     return null;
@@ -516,7 +360,7 @@ function readSteps(value: unknown): AssemblyStep[] | null {
   return valid ? value : null;
 }
 
-function DraggablePart({
+function InventoryPart({
   part,
   placed,
   selected,
@@ -527,23 +371,12 @@ function DraggablePart({
   selected: boolean;
   onSelect: (partId: string) => void;
 }) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
-    id: part.id,
-    disabled: placed,
-    data: { type: 'part', partId: part.id },
-  });
-
   return (
     <PartCard
-      ref={setNodeRef}
       type="button"
-      dragging={isDragging}
       placed={placed}
       selected={selected}
       disabled={placed}
-      style={{ transform: CSS.Translate.toString(transform) }}
-      {...attributes}
-      {...listeners}
       aria-pressed={selected}
       onClick={() => onSelect(part.id)}
     >
@@ -552,44 +385,6 @@ function DraggablePart({
       <PartMeta>{part.spec}</PartMeta>
       <PartMeta>{placed ? '已安装到工位' : selected ? '已选择，可点击安装位' : part.note}</PartMeta>
     </PartCard>
-  );
-}
-
-function DropSlot({
-  slot,
-  active,
-  filled,
-  installedLabel,
-  onSelect,
-}: {
-  slot: SlotDefinition;
-  active: boolean;
-  filled: boolean;
-  installedLabel?: string;
-  onSelect: (slotId: string) => void;
-}) {
-  const { setNodeRef, isOver } = useDroppable({
-    id: slot.id,
-    data: { type: 'slot', slotId: slot.id },
-  });
-  const highlighted = active || isOver;
-
-  return (
-    <DropSlotShell
-      ref={setNodeRef}
-      type="button"
-      top={slot.top}
-      left={slot.left}
-      size={slot.size ?? 'sm'}
-      active={highlighted}
-      filled={filled}
-      disabled={filled}
-      aria-label={`${slot.title}安装位${active ? '，当前步骤目标' : ''}${filled ? `，已安装${installedLabel ?? ''}` : ''}`}
-      onClick={() => onSelect(slot.id)}
-    >
-      <SlotTitle>{slot.title}</SlotTitle>
-      <SlotHint>{installedLabel ?? (active ? '当前目标，点击安装' : '可选择安装')}</SlotHint>
-    </DropSlotShell>
   );
 }
 
@@ -603,16 +398,11 @@ const AssemblyPage = () => {
   const rawSteps = readSteps(data?.content.steps);
   const inventory = rawParts ?? fallbackParts;
   const flowSteps = rawSteps ?? fallbackSteps;
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
-  );
 
   const [placedByStep, setPlacedByStep] = useState<Record<string, string>>({});
-  const [activePartId, setActivePartId] = useState<string | null>(null);
   const [selectedPartId, setSelectedPartId] = useState<string | null>(null);
   const [logs, setLogs] = useState<string[]>([
-    '工位已就绪。可拖拽物料，也可先选择物料再点击安装位。',
+    '工位已就绪。先选择物料，再点击 3D 目标位或“安装到当前工位”。',
   ]);
   const [feedback, setFeedback] = useState<Feedback>({
     tone: 'info',
@@ -626,21 +416,6 @@ const AssemblyPage = () => {
   const isFinished = completedStepIds.length === flowSteps.length;
   const usedPartIds = useMemo(() => new Set(Object.values(placedByStep)), [placedByStep]);
   const selectedPart = inventory.find((item) => item.id === selectedPartId) ?? null;
-  const activePart = inventory.find((item) => item.id === activePartId) ?? null;
-
-  const slotLabels = useMemo(() => {
-    const mapping = new Map<string, string>();
-    flowSteps.forEach((step) => {
-      const part = inventory.find((item) => item.id === placedByStep[step.id]);
-      if (!part) {
-        return;
-      }
-      stepSlotGroups[step.id].forEach((slotId) => mapping.set(slotId, part.name));
-    });
-    return mapping;
-  }, [flowSteps, inventory, placedByStep]);
-
-  const activeSlots = currentStep ? new Set(stepSlotGroups[currentStep.id]) : new Set<string>();
 
   const appendLog = (entry: string) => {
     setLogs((previous) => [entry, ...previous].slice(0, 8));
@@ -687,23 +462,6 @@ const AssemblyPage = () => {
     });
   };
 
-  const handleDragEnd = (event: DragEndEvent) => {
-    setActivePartId(null);
-    const partId = String(event.active.id);
-    const slotId = event.over?.id ? String(event.over.id) : null;
-
-    if (!slotId) {
-      setFeedback({
-        tone: 'warning',
-        title: '尚未安装',
-        message: '请把物料放入一个明确的安装位。',
-      });
-      return;
-    }
-
-    attemptInstallation(partId, slotId);
-  };
-
   const selectPart = (partId: string) => {
     const part = inventory.find((item) => item.id === partId);
     if (!part || usedPartIds.has(partId)) {
@@ -715,7 +473,7 @@ const AssemblyPage = () => {
       tone: 'info',
       title: `已选择${part.name}`,
       message: currentStep
-        ? `现在点击“${currentStep.slot}”对应安装位，或执行当前步骤。`
+        ? `现在点击“${currentStep.slot}”目标位，或执行当前步骤。`
         : '全部装配工序已完成。',
     });
   };
@@ -746,7 +504,6 @@ const AssemblyPage = () => {
     }
 
     setPlacedByStep({});
-    setActivePartId(null);
     setSelectedPartId(null);
     setLogs(['工位已复位。请从固定机架开始重新装配。']);
     setFeedback({
@@ -775,7 +532,7 @@ const AssemblyPage = () => {
       <TrainingHeader
         eyebrow="实训课程 / 装配实训"
         title="四轴无人机标准装配"
-        meta="标准工序 · 拖拽物料或点击安装位 · 逐项检查"
+        meta="标准工序 · 3D 精细装配 · 选择物料后点击目标位"
         status={headerStatus}
         actions={
           <Button
@@ -813,115 +570,80 @@ const AssemblyPage = () => {
             {feedback.message}
           </FeedbackBanner>
 
-          <DndContext
-            sensors={sensors}
-            collisionDetection={closestCenter}
-            onDragStart={(event) => setActivePartId(String(event.active.id))}
-            onDragCancel={() => setActivePartId(null)}
-            onDragEnd={handleDragEnd}
-          >
-            <AssemblyWorkspace asideWidth="360px">
-              <Stack data-area="aside" gap={4}>
-                <WorkPanel>
-                  <Stack gap={3}>
-                    <Inline wrap style={{ justifyContent: 'space-between' }}>
-                      <SectionTitle>
-                        {isFinished ? '全部工序完成' : `当前：${currentStep?.title}`}
-                      </SectionTitle>
-                      <StatusBadge tone={isFinished ? 'success' : 'info'}>
-                        {isFinished ? '质检通过' : currentStep?.slot}
-                      </StatusBadge>
-                    </Inline>
-                    <SectionText>
-                      {isFinished ? '所有部件已按标准工序安装完成。' : currentStep?.instruction}
-                    </SectionText>
-                    <div>
-                      <strong>已选物料：</strong>
-                      <span>{selectedPart?.name ?? '未选择'}</span>
-                    </div>
-                    <Button
-                      type="button"
-                      onClick={executeCurrentStep}
-                      disabled={!selectedPartId || isFinished}
-                    >
-                      安装到当前工位
-                    </Button>
-                  </Stack>
-                </WorkPanel>
-
-                <WorkPanel aria-labelledby="inventory-title">
-                  <Stack gap={3}>
-                    <div>
-                      <SectionTitle id="inventory-title">物料区</SectionTitle>
-                      <SectionText>选择物料后点击工位；也可使用鼠标、触摸或键盘拖放。</SectionText>
-                    </div>
-                    <InventoryGrid>
-                      {inventory.map((part) => (
-                        <DraggablePart
-                          key={part.id}
-                          part={part}
-                          placed={usedPartIds.has(part.id)}
-                          selected={selectedPartId === part.id}
-                          onSelect={selectPart}
-                        />
-                      ))}
-                    </InventoryGrid>
-                  </Stack>
-                </WorkPanel>
-              </Stack>
-
-              <WorkPanel data-area="main" surface="inverse" aria-labelledby="assembly-stage-title">
-                <Stack gap={4}>
+          <AssemblyWorkspace asideWidth="360px">
+            <Stack data-area="aside" gap={4}>
+              <WorkPanel>
+                <Stack gap={3}>
                   <Inline wrap style={{ justifyContent: 'space-between' }}>
-                    <div>
-                      <SectionTitle id="assembly-stage-title">装配工位</SectionTitle>
-                      <SectionText style={{ color: 'rgba(243, 247, 249, 0.72)' }}>
-                        当前目标会高亮。点击其他工位会得到具体的工位校验反馈。
-                      </SectionText>
-                    </div>
-                    <StatusBadge tone={isFinished ? 'success' : 'warning'}>
-                      {isFinished ? '装配完成' : '工艺校验中'}
+                    <SectionTitle>
+                      {isFinished ? '全部工序完成' : `当前：${currentStep?.title}`}
+                    </SectionTitle>
+                    <StatusBadge tone={isFinished ? 'success' : 'info'}>
+                      {isFinished ? '质检通过' : currentStep?.slot}
                     </StatusBadge>
                   </Inline>
-
-                  <Blueprint>
-                    <DroneStage>
-                      <Arm rotate="0deg" />
-                      <Arm rotate="90deg" />
-                      <Arm rotate="45deg" />
-                      <Arm rotate="-45deg" />
-                      <CorePlate installed={Boolean(placedByStep.frame)} />
-
-                      {stageSlots.map((slot) => (
-                        <DropSlot
-                          key={slot.id}
-                          slot={slot}
-                          active={activeSlots.has(slot.id)}
-                          filled={slotLabels.has(slot.id)}
-                          installedLabel={slotLabels.get(slot.id)}
-                          onSelect={selectSlot}
-                        />
-                      ))}
-                    </DroneStage>
-                  </Blueprint>
-
-                  <Progress label="工艺完成度" value={progress} />
+                  <SectionText>
+                    {isFinished ? '所有部件已按标准工序安装完成。' : currentStep?.instruction}
+                  </SectionText>
+                  <div>
+                    <strong>已选物料：</strong>
+                    <span>{selectedPart?.name ?? '未选择'}</span>
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={executeCurrentStep}
+                    disabled={!selectedPartId || isFinished}
+                  >
+                    安装到当前工位
+                  </Button>
                 </Stack>
               </WorkPanel>
 
-              <DragOverlay>
-                {activePart ? (
-                  <div style={{ width: 190 }}>
-                    <PartCard type="button" dragging tabIndex={-1}>
-                      <PartCode>{activePart.icon}</PartCode>
-                      <PartName>{activePart.name}</PartName>
-                      <PartMeta>{activePart.spec}</PartMeta>
-                    </PartCard>
+              <WorkPanel aria-labelledby="inventory-title">
+                <Stack gap={3}>
+                  <div>
+                    <SectionTitle id="inventory-title">物料区</SectionTitle>
+                    <SectionText>选择物料后，点击 3D 目标位或“安装到当前工位”。</SectionText>
                   </div>
-                ) : null}
-              </DragOverlay>
-            </AssemblyWorkspace>
-          </DndContext>
+                  <InventoryGrid>
+                    {inventory.map((part) => (
+                      <InventoryPart
+                        key={part.id}
+                        part={part}
+                        placed={usedPartIds.has(part.id)}
+                        selected={selectedPartId === part.id}
+                        onSelect={selectPart}
+                      />
+                    ))}
+                  </InventoryGrid>
+                </Stack>
+              </WorkPanel>
+            </Stack>
+
+            <WorkPanel data-area="main" surface="inverse" aria-labelledby="assembly-stage-title">
+              <Stack gap={4}>
+                <Inline wrap style={{ justifyContent: 'space-between' }}>
+                  <div>
+                    <SectionTitle id="assembly-stage-title">装配工位</SectionTitle>
+                    <SectionText style={{ color: 'rgba(243, 247, 249, 0.72)' }}>
+                      当前工序目标以全息高亮显示。可旋转查看，点击目标位完成安装。
+                    </SectionText>
+                  </div>
+                  <StatusBadge tone={isFinished ? 'success' : 'warning'}>
+                    {isFinished ? '装配完成' : '工艺校验中'}
+                  </StatusBadge>
+                </Inline>
+
+                <AssemblyScene3D
+                  placedByStep={placedByStep}
+                  currentStepId={currentStep?.id ?? null}
+                  onSelectSlot={selectSlot}
+                />
+
+                <Progress label="工艺完成度" value={progress} />
+              </Stack>
+            </WorkPanel>
+          </AssemblyWorkspace>
 
           <DetailGrid>
             <WorkPanel aria-labelledby="steps-title">
