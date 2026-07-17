@@ -98,14 +98,14 @@ const AsideSection = styled.section`
 
 const GroupTabs = styled.div`
   display: grid;
-  grid-template-columns: repeat(4, minmax(120px, 1fr));
+  grid-template-columns: repeat(5, minmax(96px, 1fr));
   gap: ${({ theme }) => theme.spacing[2]};
   margin-top: ${({ theme }) => theme.spacing[2]};
   overflow-x: auto;
   padding-bottom: 2px;
 
   @media (max-width: 720px) {
-    grid-template-columns: repeat(4, 132px);
+    grid-template-columns: repeat(5, 116px);
   }
 `;
 
@@ -285,38 +285,196 @@ const OrientationMarker = styled.div`
   pointer-events: none;
 `;
 
-const NodeShell = styled.div`
-  width: 246px;
-  overflow: hidden;
-  border: 1px solid rgba(229, 239, 244, 0.22);
-  border-radius: 8px;
-  background: #142b3a;
-  color: #f3f7f9;
-  box-shadow: 0 10px 24px rgba(20, 43, 58, 0.16);
+type DeviceKind = 'pdb' | 'esc' | 'fc' | 'power' | 'battery' | 'receiver' | 'gps';
+
+const deviceKind = (id: string): DeviceKind => {
+  if (id === 'pdb') return 'pdb';
+  if (id === 'controller') return 'fc';
+  if (id === 'power-module') return 'power';
+  if (id === 'battery') return 'battery';
+  if (id === 'receiver') return 'receiver';
+  if (id === 'gps') return 'gps';
+  if (id.startsWith('esc')) return 'esc';
+  return 'fc';
+};
+
+// 每种硬件的外观特征：底色、边框、丝印文字色，以及右上角的类型徽标。
+const chassisStyle: Record<DeviceKind, { bg: string; border: string; text: string; sub: string; tag: string; tagBg: string; terminal: 'pad' | 'lead' | 'plug' }> = {
+  pdb: {
+    bg: 'linear-gradient(155deg, #10402f 0%, #0c3325 100%)',
+    border: '#1c6b4d',
+    text: '#e8f6ee',
+    sub: 'rgba(210, 240, 224, 0.62)',
+    tag: 'PDB',
+    tagBg: 'rgba(200, 137, 47, 0.9)',
+    terminal: 'pad',
+  },
+  esc: {
+    bg: 'linear-gradient(160deg, #1b1d22 0%, #101216 100%)',
+    border: '#3a3f47',
+    text: '#eef1f4',
+    sub: 'rgba(226, 232, 238, 0.55)',
+    tag: 'ESC',
+    tagBg: 'rgba(209, 73, 79, 0.9)',
+    terminal: 'lead',
+  },
+  fc: {
+    bg: 'linear-gradient(160deg, #262d37 0%, #1a1f27 100%)',
+    border: '#454e5b',
+    text: '#f2f6fa',
+    sub: 'rgba(226, 234, 242, 0.6)',
+    tag: 'FC',
+    tagBg: 'rgba(45, 113, 188, 0.92)',
+    terminal: 'plug',
+  },
+  power: {
+    bg: 'linear-gradient(160deg, #123a3c 0%, #0d2c2e 100%)',
+    border: '#1f6f72',
+    text: '#e8f7f7',
+    sub: 'rgba(206, 240, 240, 0.6)',
+    tag: 'PM',
+    tagBg: 'rgba(220, 123, 50, 0.9)',
+    terminal: 'plug',
+  },
+  battery: {
+    bg: 'linear-gradient(160deg, #1d2a5a 0%, #141d40 100%)',
+    border: '#2e3f86',
+    text: '#eef2ff',
+    sub: 'rgba(214, 224, 255, 0.62)',
+    tag: 'LiPo',
+    tagBg: 'rgba(209, 73, 79, 0.9)',
+    terminal: 'plug',
+  },
+  receiver: {
+    bg: 'linear-gradient(160deg, #22262d 0%, #171a20 100%)',
+    border: '#3d434d',
+    text: '#eef1f5',
+    sub: 'rgba(224, 230, 238, 0.55)',
+    tag: 'RX',
+    tagBg: 'rgba(122, 99, 168, 0.92)',
+    terminal: 'plug',
+  },
+  gps: {
+    bg: 'radial-gradient(120% 120% at 50% 0%, #2a3340 0%, #171d26 72%)',
+    border: '#434d5b',
+    text: '#f0f4f8',
+    sub: 'rgba(224, 232, 240, 0.58)',
+    tag: 'GPS',
+    tagBg: 'rgba(20, 133, 138, 0.92)',
+    terminal: 'plug',
+  },
+};
+
+const Chassis = styled.div<{ $kind: DeviceKind }>`
+  position: relative;
+  width: 232px;
+  color: ${({ $kind }) => chassisStyle[$kind].text};
+  background: ${({ $kind }) => chassisStyle[$kind].bg};
+  border: 1.5px solid ${({ $kind }) => chassisStyle[$kind].border};
+  border-radius: ${({ $kind }) => ($kind === 'gps' ? '20px 20px 12px 12px' : $kind === 'esc' ? '14px' : '10px')};
+  box-shadow: 0 14px 30px rgba(9, 20, 28, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+
+  /* PCB 类器件的板材质感网点 */
+  ${({ $kind }) =>
+    $kind === 'pdb' || $kind === 'power'
+      ? 'background-image: radial-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(155deg, #10402f 0%, #0c3325 100%); background-size: 12px 12px, 100% 100%;'
+      : ''}
 `;
 
-const NodeHead = styled.div`
-  padding: 12px 14px;
-  border-bottom: 1px solid rgba(229, 239, 244, 0.14);
+// 板卡四角的安装螺孔
+const ScrewHole = styled.span<{ $pos: 'tl' | 'tr' | 'bl' | 'br' }>`
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.4), rgba(0, 0, 0, 0.55) 70%);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.4);
+  ${({ $pos }) => ($pos === 'tl' || $pos === 'bl' ? 'left: 7px;' : 'right: 7px;')}
+  ${({ $pos }) => ($pos === 'tl' || $pos === 'tr' ? 'top: 7px;' : 'bottom: 7px;')}
+`;
+
+// ESC 上的电解电容
+const Capacitor = styled.span`
+  position: absolute;
+  top: -9px;
+  right: 16px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 30%, #4a505a, #23272e 68%);
+  border: 1px solid #2a2f36;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 6px;
+    border-radius: 50%;
+    border-top: 2px solid rgba(255, 255, 255, 0.5);
+  }
+`;
+
+// 接收机 / GPS 的天线
+const Antenna = styled.span`
+  position: absolute;
+  top: -22px;
+  right: 18px;
+  width: 3px;
+  height: 24px;
+  border-radius: 3px;
+  background: linear-gradient(#8b93a0, #4b515b);
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: -5px;
+    left: -2px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #cdd4dd;
+  }
+`;
+
+const ChassisHead = styled.div<{ $kind: DeviceKind }>`
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 13px 9px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
 
   strong {
     display: block;
-    font-size: 14px;
+    font-size: 13.5px;
+    letter-spacing: 0.2px;
   }
 
   span {
     display: block;
-    margin-top: 4px;
-    color: rgba(238, 246, 249, 0.68);
-    font-size: 10px;
-    line-height: 1.45;
+    margin-top: 3px;
+    color: ${({ $kind }) => chassisStyle[$kind].sub};
+    font-size: 9.5px;
+    line-height: 1.4;
   }
+`;
+
+const TypeTag = styled.span<{ $kind: DeviceKind }>`
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: ${({ $kind }) => chassisStyle[$kind].tagBg};
+  color: #fff;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  line-height: 1.5;
 `;
 
 const PortGrid = styled.div`
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 8px;
+  gap: 7px;
   padding: 10px;
 `;
 
@@ -326,36 +484,61 @@ const PortColumn = styled.div`
   gap: 6px;
 `;
 
-const PortRow = styled.div<{ $side: 'left' | 'right'; $active: boolean; $target: boolean; $used: boolean }>`
+const PortRow = styled.div<{ $side: 'left' | 'right'; $active: boolean; $target: boolean; $used: boolean; $dim: boolean }>`
   position: relative;
-  min-height: 36px;
+  min-height: 34px;
   display: flex;
   align-items: center;
   justify-content: ${({ $side }) => ($side === 'left' ? 'flex-start' : 'flex-end')};
   gap: 6px;
-  padding: 7px 9px;
+  padding: 6px 8px;
   border: 1px solid
     ${({ $active, $target }) =>
-      $active ? 'rgba(247, 201, 103, 0.74)' : $target ? 'rgba(89, 207, 146, 0.74)' : 'rgba(255, 255, 255, 0.1)'};
+      $active ? 'rgba(247, 201, 103, 0.78)' : $target ? 'rgba(89, 207, 146, 0.78)' : 'rgba(255, 255, 255, 0.09)'};
   border-radius: 6px;
   background: ${({ $active, $target }) =>
-    $active ? 'rgba(247, 201, 103, 0.14)' : $target ? 'rgba(89, 207, 146, 0.14)' : 'rgba(255, 255, 255, 0.04)'};
-  opacity: ${({ $used }) => ($used ? 0.58 : 1)};
+    $active ? 'rgba(247, 201, 103, 0.16)' : $target ? 'rgba(89, 207, 146, 0.16)' : 'rgba(0, 0, 0, 0.22)'};
+  opacity: ${({ $used, $dim }) => ($dim ? 0.32 : $used ? 0.55 : 1)};
+  transition: opacity 0.15s ease, border-color 0.15s ease, background 0.15s ease;
   font-size: 11px;
   font-weight: 650;
 `;
 
-const PortDot = styled.span<{ $tone: string }>`
-  width: 10px;
-  height: 10px;
+// 端子外观：pad=PCB 焊盘（方铜片），lead=ESC 镀锡线头，plug=接插件端子
+const Terminal = styled.span<{ $tone: string; $shape: 'pad' | 'lead' | 'plug' }>`
   flex: 0 0 auto;
-  border: 1px solid rgba(255, 255, 255, 0.58);
-  border-radius: ${({ theme }) => theme.radii.full};
-  background: ${({ $tone }) => $tone};
+  ${({ $shape, $tone }) => {
+    if ($shape === 'pad') {
+      return `
+        width: 12px;
+        height: 12px;
+        border-radius: 2px;
+        background: ${$tone};
+        box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.28);
+      `;
+    }
+    if ($shape === 'lead') {
+      return `
+        width: 16px;
+        height: 8px;
+        border-radius: 4px;
+        background: linear-gradient(90deg, ${$tone} 60%, #d7dde3 60%);
+        box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
+      `;
+    }
+    return `
+      width: 11px;
+      height: 13px;
+      border-radius: 3px;
+      background: ${$tone};
+      border: 1px solid rgba(0, 0, 0, 0.4);
+      box-shadow: inset 0 -3px 2px rgba(0, 0, 0, 0.28), inset 0 2px 1px rgba(255, 255, 255, 0.35);
+    `;
+  }}
 `;
 
 const Pin = styled.span`
-  min-width: 24px;
+  min-width: 22px;
   padding: 2px 4px;
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.1);
@@ -439,7 +622,7 @@ const LegendGrid = styled.div`
 const LegendItem = styled.div`
   min-width: 0;
   display: grid;
-  grid-template-columns: 12px minmax(0, 1fr);
+  grid-template-columns: 14px minmax(0, 1fr);
   align-items: center;
   gap: ${({ theme }) => theme.spacing[2]};
   padding: ${({ theme }) => theme.spacing[2]};
@@ -456,6 +639,15 @@ const LegendItem = styled.div`
   small {
     color: ${({ theme }) => theme.colors.textMuted};
   }
+`;
+
+// 图例色块做成一段线缆横截面：深色绝缘皮包裹彩色线芯。
+const WireSwatch = styled.span<{ $tone: string }>`
+  width: 14px;
+  height: 8px;
+  border-radius: 4px;
+  background: ${({ $tone }) => $tone};
+  box-shadow: 0 0 0 2px #0c1a24, inset 0 1px 0 rgba(255, 255, 255, 0.4);
 `;
 
 const CompletionGrid = styled.div`
@@ -486,6 +678,7 @@ interface WiringNodeData {
   activeSourcePortId: string | null;
   validTargetIds: ReadonlySet<string>;
   usedPortIds: ReadonlySet<string>;
+  focusPortIds: ReadonlySet<string> | null;
 }
 
 const handleId = (portId: string) => `port:${portId}`;
@@ -500,21 +693,24 @@ function balancePorts(ports: CircuitPort[]) {
 const WiringNode = ({ data }: NodeProps<WiringNodeData>) => {
   const leftPorts = data.ports.filter(({ side }) => side === 'left');
   const rightPorts = data.ports.filter(({ side }) => side === 'right');
+  const kind = deviceKind(data.component.id);
+  const shape = chassisStyle[kind].terminal;
 
   const renderPort = (port: CircuitPort) => {
     const active = data.activeSourcePortId === port.id;
     const target = data.validTargetIds.has(port.id);
     const used = data.usedPortIds.has(port.id);
-    const dot = <PortDot $tone={wireColors[port.type]} aria-hidden="true" />;
+    const dim = Boolean(data.focusPortIds && !data.focusPortIds.has(port.id) && !active && !target);
+    const terminal = <Terminal $tone={wireColors[port.type]} $shape={shape} aria-hidden="true" />;
     return (
-      <PortRow key={port.id} $side={port.side} $active={active} $target={target} $used={used}>
+      <PortRow key={port.id} $side={port.side} $active={active} $target={target} $used={used} $dim={dim}>
         {port.side === 'left' ? (
           <Handle id={handleId(port.id)} type="source" position={Position.Left} style={{ width: 20, height: 20, left: -10, background: wireColors[port.type], border: '2px solid #fff' }} />
         ) : null}
-        {port.side === 'left' ? dot : null}
+        {port.side === 'left' ? terminal : null}
         <span>{port.label}</span>
         <Pin>{port.pin}</Pin>
-        {port.side === 'right' ? dot : null}
+        {port.side === 'right' ? terminal : null}
         {port.side === 'right' ? (
           <Handle id={handleId(port.id)} type="source" position={Position.Right} style={{ width: 20, height: 20, right: -10, background: wireColors[port.type], border: '2px solid #fff' }} />
         ) : null}
@@ -523,55 +719,88 @@ const WiringNode = ({ data }: NodeProps<WiringNodeData>) => {
   };
 
   return (
-    <NodeShell>
-      <NodeHead>
-        <strong>{data.component.name}</strong>
-        <span>{data.component.location}</span>
-      </NodeHead>
+    <Chassis $kind={kind}>
+      <ScrewHole $pos="tl" aria-hidden="true" />
+      <ScrewHole $pos="tr" aria-hidden="true" />
+      <ScrewHole $pos="bl" aria-hidden="true" />
+      <ScrewHole $pos="br" aria-hidden="true" />
+      {kind === 'esc' ? <Capacitor aria-hidden="true" /> : null}
+      {kind === 'receiver' || kind === 'gps' ? <Antenna aria-hidden="true" /> : null}
+      <ChassisHead $kind={kind}>
+        <div>
+          <strong>{data.component.name}</strong>
+          <span>{data.component.location}</span>
+        </div>
+        <TypeTag $kind={kind}>{chassisStyle[kind].tag}</TypeTag>
+      </ChassisHead>
       <PortGrid>
         <PortColumn>{leftPorts.map(renderPort)}</PortColumn>
         <PortColumn>{rightPorts.map(renderPort)}</PortColumn>
       </PortGrid>
-    </NodeShell>
+    </Chassis>
   );
 };
 
+// 不同线型的实际线规：动力线最粗，信号/数据线最细。
+const wireGauge: Record<CircuitPortType, number> = {
+  vbat: 9,
+  'power-ground': 9,
+  'regulated-5v': 5,
+  'signal-ground': 4,
+  pwm: 4,
+  'uart-tx': 3.5,
+  'uart-rx': 3.5,
+  'i2c-sda': 3.5,
+  'i2c-scl': 3.5,
+};
+
+// 线缆用双层描边模拟：深色绝缘外皮打底，上面叠一层带颜色的线芯高光。
 const CircuitEdge = ({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, style, data }: EdgeProps) => {
   const lane = typeof data?.lane === 'number' ? data.lane : 0;
+  const wireType = (data?.wireType as CircuitPortType | undefined) ?? 'pwm';
+  const dim = Boolean(data?.dim);
+  const core = (style?.stroke as string) ?? wireColors[wireType];
+  const gauge = wireGauge[wireType] ?? 4;
+  const width = dim ? Math.max(2, gauge * 0.6) : gauge;
   const [path] = getSmoothStepPath({
     sourceX,
-    sourceY: sourceY + lane * 10,
+    sourceY: sourceY + lane * 12,
     targetX,
-    targetY: targetY + lane * 10,
+    targetY: targetY + lane * 12,
     sourcePosition,
     targetPosition,
-    borderRadius: 16,
-    offset: 24 + Math.abs(lane) * 12,
+    borderRadius: 18,
+    offset: 26 + Math.abs(lane) * 14,
   });
-  return <BaseEdge id={id} path={path} style={style} />;
+  const opacity = dim ? 0.26 : 1;
+  return (
+    <g style={{ opacity }}>
+      {/* 绝缘外皮 */}
+      <path d={path} fill="none" stroke="#0c1a24" strokeWidth={width + 3} strokeLinecap="round" strokeLinejoin="round" />
+      {/* 彩色线芯 */}
+      <BaseEdge id={id} path={path} style={{ ...style, stroke: core, strokeWidth: width, opacity: 1 }} />
+      {/* 顶部高光，制造圆柱线缆的立体感 */}
+      <path d={path} fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth={Math.max(1, width * 0.28)} strokeLinecap="round" strokeLinejoin="round" transform="translate(0,-1)" />
+    </g>
+  );
 };
 
 const nodeTypes = { wiringNode: WiringNode };
 const edgeTypes = { circuitEdge: CircuitEdge };
 
 const stagePositions: Record<string, Record<string, { x: number; y: number }>> = {
-  'power-distribution': {
-    esc3: { x: 20, y: 20 },
-    esc2: { x: 20, y: 390 },
-    pdb: { x: 390, y: 150 },
-    'power-module': { x: 780, y: 20 },
-    esc1: { x: 780, y: 220 },
-    esc4: { x: 780, y: 420 },
+  // 统一整机布线台：所有设备同时在场，按机头朝上的物理布局摆放。
+  wiring: {
+    gps: { x: 660, y: 0 },
+    esc3: { x: 40, y: 150 },
+    esc1: { x: 1260, y: 150 },
+    controller: { x: 640, y: 210 },
+    'power-module': { x: 250, y: 590 },
+    receiver: { x: 1080, y: 610 },
+    pdb: { x: 640, y: 760 },
+    esc2: { x: 40, y: 900 },
+    esc4: { x: 1260, y: 900 },
   },
-  'controller-power': { 'power-module': { x: 100, y: 180 }, controller: { x: 590, y: 180 } },
-  'actuator-signals': {
-    esc3: { x: 20, y: 20 },
-    esc2: { x: 20, y: 380 },
-    controller: { x: 390, y: 140 },
-    esc1: { x: 790, y: 20 },
-    esc4: { x: 790, y: 380 },
-  },
-  avionics: { gps: { x: 80, y: 40 }, controller: { x: 420, y: 180 }, receiver: { x: 800, y: 390 } },
   'final-inspection': { battery: { x: 100, y: 210 }, pdb: { x: 600, y: 210 } },
 };
 
@@ -580,7 +809,8 @@ function buildStageNodes(
   view: Pick<CircuitStage | CircuitConnectionGroup, 'id' | 'componentIds' | 'connectionIds'>,
   activeSourcePortId: string | null,
   validTargetIds: ReadonlySet<string>,
-  usedPortIds: ReadonlySet<string>
+  usedPortIds: ReadonlySet<string>,
+  focusPortIds: ReadonlySet<string> | null
 ): Node<WiringNodeData>[] {
   const index = buildCircuitIndex(course);
   const stagePortIds = getConnectionPortIds(course, view.connectionIds);
@@ -588,14 +818,14 @@ function buildStageNodes(
     const component = index.components.get(componentId);
     if (!component) return [];
     const ports = balancePorts(component.ports.filter(({ id }) => stagePortIds.has(id)));
-    const fallbackPosition = { x: (componentIndex % 3) * 330 + 40, y: Math.floor(componentIndex / 3) * 300 + 60 };
+    const fallbackPosition = { x: (componentIndex % 3) * 360 + 40, y: Math.floor(componentIndex / 3) * 360 + 60 };
     return [{
       id: component.id,
       type: 'wiringNode',
       position: stagePositions[view.id]?.[component.id] ?? fallbackPosition,
       draggable: true,
       selectable: false,
-      data: { component, ports, activeSourcePortId, validTargetIds, usedPortIds },
+      data: { component, ports, activeSourcePortId, validTargetIds, usedPortIds, focusPortIds },
     }];
   });
 }
@@ -603,7 +833,8 @@ function buildStageNodes(
 function buildStageEdges(
   course: CircuitCourseContent,
   view: Pick<CircuitStage | CircuitConnectionGroup, 'connectionIds'>,
-  connectedRuleIds: readonly string[]
+  connectedRuleIds: readonly string[],
+  focusConnectionIds: ReadonlySet<string> | null
 ): Edge[] {
   const index = buildCircuitIndex(course);
   const pairCounts = new Map<string, number>();
@@ -618,6 +849,7 @@ function buildStageEdges(
     pairCounts.set(nodePair, count + 1);
     const lane = count === 0 ? 0 : Math.ceil(count / 2) * (count % 2 === 1 ? 1 : -1);
     const signal = !['vbat', 'regulated-5v', 'power-ground', 'signal-ground'].includes(rule.wireType);
+    const dim = focusConnectionIds !== null && !focusConnectionIds.has(rule.id);
     return [{
       id: rule.id,
       source: source.component.id,
@@ -625,10 +857,10 @@ function buildStageEdges(
       sourceHandle: handleId(rule.fromPortId),
       targetHandle: handleId(rule.toPortId),
       type: 'circuitEdge',
-      className: signal ? 'signal-flow' : undefined,
-      data: { lane, wireType: rule.wireType },
-      style: { stroke: wireColors[rule.wireType], strokeWidth: 3, opacity: 0.94 },
-      zIndex: 2 + Math.abs(lane),
+      className: signal && !dim ? 'signal-flow' : undefined,
+      data: { lane, wireType: rule.wireType, dim },
+      style: { stroke: wireColors[rule.wireType] },
+      zIndex: dim ? 1 : 2 + Math.abs(lane),
     }];
   });
 }
@@ -642,7 +874,8 @@ function CircuitTraining({ course, isFetching }: { course: CircuitCourseContent;
   const wiringStage = course.stages.find(({ id }) => id === 'wiring') ?? course.stages[1];
   const inspectionStage = course.stages.find(({ id }) => id === 'final-inspection') ?? course.stages.at(-1)!;
   const [mode, setMode] = useState<CircuitMode>('safety');
-  const [activeGroupIndex, setActiveGroupIndex] = useState(0);
+  // -1 表示“全部系统”，不聚焦任何子系统；>=0 时聚焦对应 group。
+  const [activeGroupIndex, setActiveGroupIndex] = useState(-1);
   const [connectedRuleIds, setConnectedRuleIds] = useState<string[]>([]);
   const [checkedChecklistIds, setCheckedChecklistIds] = useState<string[]>([]);
   const [activeSourcePortId, setActiveSourcePortId] = useState<string | null>(null);
@@ -657,14 +890,32 @@ function CircuitTraining({ course, isFetching }: { course: CircuitCourseContent;
   const connectedSet = useMemo(() => new Set(connectedRuleIds), [connectedRuleIds]);
   const checkedSet = useMemo(() => new Set(checkedChecklistIds), [checkedChecklistIds]);
   const activeStage = mode === 'safety' ? safetyStage : mode === 'wiring' ? wiringStage : inspectionStage;
-  const activeGroup = course.groups[activeGroupIndex] ?? course.groups[0];
-  const activeView = mode === 'wiring' ? activeGroup : activeStage;
+  // 整机布线台：画布始终由完整的布线阶段驱动，所有设备与连接同时在场。
+  const activeView = activeStage;
+  // 子系统标签只作为聚焦筛选，不再切断电路；activeGroupIndex 为 -1 表示“全部系统”。
+  const focusGroup = mode === 'wiring' && activeGroupIndex >= 0 ? course.groups[activeGroupIndex] ?? null : null;
+  const focusConnectionIds = useMemo(
+    () => (focusGroup ? new Set(focusGroup.connectionIds) : null),
+    [focusGroup]
+  );
+  const focusPortIds = useMemo(
+    () => (focusGroup ? getConnectionPortIds(course, focusGroup.connectionIds) : null),
+    [course, focusGroup]
+  );
   const activeRules = useMemo(
     () => activeView.connectionIds.flatMap((id) => {
       const rule = index.connections.get(id);
       return rule ? [rule] : [];
     }),
     [activeView, index]
+  );
+  // 右侧任务清单在聚焦某系统时只列该系统任务，否则列出全部。
+  const taskRules = useMemo(
+    () => (focusGroup ? focusGroup.connectionIds : activeView.connectionIds).flatMap((id) => {
+      const rule = index.connections.get(id);
+      return rule ? [rule] : [];
+    }),
+    [activeView, focusGroup, index]
   );
   const activeChecklist = useMemo(
     () => activeStage.checklistIds.flatMap((id) => {
@@ -697,11 +948,14 @@ function CircuitTraining({ course, isFetching }: { course: CircuitCourseContent;
     }));
   }, [activeRules, activeSourcePortId, checklistReady, connectedSet, usedPortIds]);
   const baseNodes = useMemo(
-    () => buildStageNodes(course, activeView, activeSourcePortId, validTargetIds, usedPortIds),
-    [activeSourcePortId, activeView, course, usedPortIds, validTargetIds]
+    () => buildStageNodes(course, activeView, activeSourcePortId, validTargetIds, usedPortIds, focusPortIds),
+    [activeSourcePortId, activeView, course, focusPortIds, usedPortIds, validTargetIds]
   );
   const [layoutNodes, setLayoutNodes] = useState<Node<WiringNodeData>[]>(baseNodes);
-  const edges = useMemo(() => buildStageEdges(course, activeView, connectedRuleIds), [activeView, connectedRuleIds, course]);
+  const edges = useMemo(
+    () => buildStageEdges(course, activeView, connectedRuleIds, focusConnectionIds),
+    [activeView, connectedRuleIds, course, focusConnectionIds]
+  );
 
   useEffect(() => {
     setLayoutNodes(baseNodes);
@@ -729,12 +983,14 @@ function CircuitTraining({ course, isFetching }: { course: CircuitCourseContent;
   const phaseProgressLabel = activeStage.connectionIds.length > 0
     ? `${activeStage.connectionIds.filter((id) => connectedSet.has(id)).length}/${activeStage.connectionIds.length} 条连接`
     : `${activeStage.checklistIds.filter((id) => checkedSet.has(id)).length}/${activeStage.checklistIds.length} 项检查`;
-  const viewProgressLabel = `${activeView.connectionIds.filter((id) => connectedSet.has(id)).length}/${activeView.connectionIds.length}`;
+  const focusConnectionList = focusGroup ? focusGroup.connectionIds : activeView.connectionIds;
+  const viewProgressLabel = `${focusConnectionList.filter((id) => connectedSet.has(id)).length}/${focusConnectionList.length}`;
 
   const changeMode = (nextMode: CircuitMode) => {
     if (nextMode === 'wiring' && !safetyComplete) return;
     if (nextMode === 'inspection' && !wiringComplete) return;
     setMode(nextMode);
+    if (nextMode === 'wiring') setActiveGroupIndex(-1);
     setActiveSourcePortId(null);
     setSourcePortId('');
     setTargetPortId('');
@@ -743,12 +999,16 @@ function CircuitTraining({ course, isFetching }: { course: CircuitCourseContent;
   };
 
   const selectGroup = (indexValue: number) => {
-    const group = course.groups[indexValue];
     setActiveGroupIndex(indexValue);
     setActiveSourcePortId(null);
     setSourcePortId('');
     setTargetPortId('');
-    setFeedback({ tone: 'info', title: group.title, explanation: `${group.objective} 可随时切换到其他系统继续布线。` });
+    if (indexValue < 0) {
+      setFeedback({ tone: 'info', title: '全部系统', explanation: '画布显示整机全部连接，可在任意系统之间自由布线。' });
+      return;
+    }
+    const group = course.groups[indexValue];
+    setFeedback({ tone: 'info', title: `聚焦 · ${group.title}`, explanation: `${group.objective} 其他系统已淡化但仍可随时接线。` });
   };
 
   const attemptConnection = (from: string, to: string) => {
@@ -800,7 +1060,7 @@ function CircuitTraining({ course, isFetching }: { course: CircuitCourseContent;
     setConnectedRuleIds([]);
     setCheckedChecklistIds([]);
     setMode('safety');
-    setActiveGroupIndex(0);
+    setActiveGroupIndex(-1);
     setSourcePortId('');
     setTargetPortId('');
     setFeedback({ tone: 'warning', title: '训练已重新开始', explanation: '先完成断电、拆桨和工位检查。' });
@@ -811,7 +1071,7 @@ function CircuitTraining({ course, isFetching }: { course: CircuitCourseContent;
       <TrainingHeader
         eyebrow="实训模块 / 电路连接"
         title="四轴无人机电气装配工作台"
-        meta="断电无桨 · 四系统自由布线 · 最终上电检查"
+        meta="断电无桨 · 整机自由布线 · 最终上电检查"
         status={
           <Inline wrap>
             {courseComplete ? <StatusBadge tone="success">上电前检查通过</StatusBadge> : null}
@@ -821,7 +1081,7 @@ function CircuitTraining({ course, isFetching }: { course: CircuitCourseContent;
         }
         progress={{
           ariaLabel: '电路训练进度',
-          label: `当前：${mode === 'wiring' ? activeGroup.shortTitle : activeStage.shortTitle}`,
+          label: `当前：${mode === 'wiring' ? (focusGroup ? focusGroup.shortTitle : '整机布线') : activeStage.shortTitle}`,
           value: progress,
           detail: `${phaseProgressLabel} · 总进度 ${progress}%`,
         }}
@@ -832,11 +1092,11 @@ function CircuitTraining({ course, isFetching }: { course: CircuitCourseContent;
           <TaskHeader>
             <div>
               <SectionTitle>
-                {mode === 'wiring' ? activeGroup.title : activeStage.title}
+                {mode === 'wiring' ? (focusGroup ? `${activeStage.title} · 聚焦${focusGroup.shortTitle}` : activeStage.title) : activeStage.title}
               </SectionTitle>
               <SectionText>
-                <strong>{activeStage.id === 'wiring' ? '当前系统：' : '本阶段目标：'}</strong>
-                {activeStage.id === 'wiring' ? activeGroup.objective : activeStage.objective}
+                <strong>{activeStage.id === 'wiring' ? (focusGroup ? '聚焦系统：' : '整机目标：') : '本阶段目标：'}</strong>
+                {activeStage.id === 'wiring' ? (focusGroup ? focusGroup.objective : activeStage.objective) : activeStage.objective}
               </SectionText>
             </div>
             <Inline wrap>
@@ -854,7 +1114,16 @@ function CircuitTraining({ course, isFetching }: { course: CircuitCourseContent;
 
           {mode === 'wiring' ? (
             <div>
-              <GroupTabs role="tablist" aria-label="画布范围">
+              <GroupTabs role="tablist" aria-label="聚焦子系统">
+                <GroupButton
+                  type="button"
+                  role="tab"
+                  aria-selected={activeGroupIndex < 0}
+                  $active={activeGroupIndex < 0}
+                  onClick={() => selectGroup(-1)}
+                >
+                  <PlugsConnected size={15} />全部
+                </GroupButton>
                 {course.groups.map((group, indexValue) => {
                   const active = indexValue === activeGroupIndex;
                   return (
@@ -987,13 +1256,13 @@ function CircuitTraining({ course, isFetching }: { course: CircuitCourseContent;
           <AsideSection>
             <SectionHeader>
               <div>
-                <SectionTitle>{activeStage.id === 'wiring' ? `${activeGroup.title}任务` : '本阶段任务'}</SectionTitle>
-                <SectionText>{activeStage.id === 'wiring' ? `当前系统 ${viewProgressLabel}，可随时切换其他系统。` : '安全与最终检查是接电操作的强制门禁。'}</SectionText>
+                <SectionTitle>{activeStage.id === 'wiring' ? (focusGroup ? `${focusGroup.title}任务` : '整机布线任务') : '本阶段任务'}</SectionTitle>
+                <SectionText>{activeStage.id === 'wiring' ? (focusGroup ? `${focusGroup.shortTitle}系统 ${viewProgressLabel}，其他系统仍可随时接线。` : `整机 ${viewProgressLabel} 条连接，可按任意顺序自由布线。`) : '安全与最终检查是接电操作的强制门禁。'}</SectionText>
               </div>
             </SectionHeader>
-            {activeRules.length > 0 ? (
+            {taskRules.length > 0 ? (
               <TaskList>
-                {activeRules.map((rule) => (
+                {taskRules.map((rule) => (
                   <TaskRow key={rule.id}>
                     <TaskState $done={connectedSet.has(rule.id)}>{connectedSet.has(rule.id) ? <Check size={14} weight="bold" /> : <PlugsConnected size={14} />}</TaskState>
                     <div><strong>{rule.instruction}</strong><div style={{ color: '#5e7180', marginTop: 3 }}>{rule.verification}</div></div>
@@ -1049,7 +1318,7 @@ function CircuitTraining({ course, isFetching }: { course: CircuitCourseContent;
               <LegendGrid>
                 {activeLegend.map((item) => (
                   <LegendItem key={item.type}>
-                    <PortDot $tone={wireColors[item.type]} />
+                    <WireSwatch $tone={wireColors[item.type]} />
                     <span><strong>{item.label}</strong><small>{item.symbol}</small></span>
                   </LegendItem>
                 ))}
