@@ -60,36 +60,84 @@ interface EvidenceEntry {
 }
 
 const Page = styled(Stack)`
-  gap: ${({ theme }) => theme.spacing[4]};
+  gap: ${({ theme }) => theme.spacing[3]};
+`;
+
+const ToolbarRow = styled(Inline)`
+  gap: ${({ theme }) => theme.spacing[2]};
+  align-items: center;
+`;
+
+const MainColumn = styled(Stack)`
+  gap: ${({ theme }) => theme.spacing[3]};
+  min-width: 0;
+`;
+
+const StagePanel = styled(WorkPanel)`
+  display: flex;
+  flex-direction: column;
+  gap: ${({ theme }) => theme.spacing[3]};
+  min-width: 0;
+`;
+
+const StageViewport = styled.div`
+  height: clamp(360px, 48vh, 560px);
+  min-height: 360px;
+  border-radius: ${({ theme }) => theme.radii.md};
+  overflow: hidden;
+`;
+
+const EvidenceStrip = styled.div`
+  display: grid;
+  gap: ${({ theme }) => theme.spacing[2]};
+`;
+
+const EvidenceScroller = styled.div`
+  max-height: 140px;
+  overflow: auto;
+  display: grid;
+  gap: ${({ theme }) => theme.spacing[2]};
+`;
+
+const FlowColumn = styled(Stack)`
+  gap: ${({ theme }) => theme.spacing[3]};
+  max-height: calc(48vh + 280px);
+  overflow: auto;
+  padding-right: 2px;
+  min-width: 0;
+
+  @media (max-width: 1100px) {
+    max-height: none;
+    overflow: visible;
+  }
 `;
 
 const PanelHeading = styled.div`
-  margin-bottom: ${({ theme }) => theme.spacing[3]};
+  margin-bottom: ${({ theme }) => theme.spacing[2]};
 
   h2,
   h3 {
     margin: 0;
-    font-size: 17px;
+    font-size: 15px;
   }
 
   p {
     margin: ${({ theme }) => theme.spacing[1]} 0 0;
     color: ${({ theme }) => theme.colors.textMuted};
-    font-size: 13px;
-    line-height: 1.6;
+    font-size: 12px;
+    line-height: 1.55;
   }
 `;
 
 const SymptomList = styled.ul`
   margin: 0;
-  padding-left: 20px;
-  font-size: 14px;
-  line-height: 1.9;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.7;
 `;
 
 const ViewTabs = styled(Inline)`
   gap: ${({ theme }) => theme.spacing[2]};
-  margin-bottom: ${({ theme }) => theme.spacing[3]};
 `;
 
 const TabButton = styled.button<{ active: boolean }>`
@@ -112,8 +160,8 @@ const OptionRow = styled.label<{ selected: boolean }>`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing[3]};
-  min-height: 48px;
-  padding: ${({ theme }) => theme.spacing[3]};
+  min-height: 44px;
+  padding: ${({ theme }) => theme.spacing[2]} ${({ theme }) => theme.spacing[3]};
   border: 1px solid
     ${({ theme, selected }) => (selected ? theme.colors.accent : theme.colors.border)};
   border-radius: ${({ theme }) => theme.radii.sm};
@@ -141,6 +189,7 @@ const EvidenceList = styled.ul`
     font-family: ${({ theme }) => theme.typography.mono};
     font-size: 12px;
     line-height: 1.5;
+    background: ${({ theme }) => theme.colors.surface};
   }
 `;
 
@@ -154,6 +203,14 @@ const ScoreGrid = styled.div`
   gap: ${({ theme }) => theme.spacing[2]};
   font-size: 13px;
   line-height: 1.5;
+`;
+
+const CompactWorkspace = styled(WorkspaceLayout)`
+  align-items: start;
+
+  @media (max-width: 1100px) {
+    grid-template-columns: 1fr;
+  }
 `;
 
 function getHint(measuredCount: number, requiredCount: number, ladder: string[]): string {
@@ -456,7 +513,7 @@ export default function FaultPage() {
 
       {!isLoading && !isError && course && scenario && world ? (
         <>
-          <Inline wrap style={{ gap: 8, alignItems: 'center' }}>
+          <ToolbarRow wrap>
             <Button type="button" variant="secondary" onClick={backToLibrary}>
               返回案例库
             </Button>
@@ -481,14 +538,127 @@ export default function FaultPage() {
                 考核模式
               </TabButton>
             </ModeToggle>
-          </Inline>
+          </ToolbarRow>
 
-          <WorkspaceLayout asideWidth="360px">
-            <Stack gap={4}>
+          <CompactWorkspace asideWidth="340px">
+            <MainColumn>
+              <StagePanel>
+                <Inline wrap style={{ justifyContent: 'space-between', width: '100%' }}>
+                  <div>
+                    <strong style={{ fontSize: 15 }}>诊断工作台</strong>
+                    <div style={{ marginTop: 4, fontSize: 12, opacity: 0.72 }}>
+                      主舞台选测点 · 底部万用表测量 · 右侧完成推理闭环
+                    </div>
+                  </div>
+                  <ViewTabs wrap>
+                    {(
+                      [
+                        ['diagram', '系统框图'],
+                        ['scene', '3D 机身'],
+                        ['list', '测点列表'],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <TabButton
+                        key={id}
+                        type="button"
+                        active={view === id}
+                        aria-pressed={view === id}
+                        onClick={() => setView(id)}
+                      >
+                        {label}
+                      </TabButton>
+                    ))}
+                  </ViewTabs>
+                </Inline>
+
+                <StageViewport>
+                  {view === 'diagram' ? (
+                    <SystemDiagram2D
+                      course={course}
+                      scenario={scenario}
+                      selectedProbeId={selectedProbeId}
+                      measuredProbeIds={measuredProbeIds}
+                      onSelectProbe={handleSelectProbe}
+                    />
+                  ) : null}
+                  {view === 'list' ? (
+                    <div style={{ height: '100%', overflow: 'auto', padding: 8 }}>
+                      <FaultSceneFallback
+                        course={course}
+                        scenario={scenario}
+                        selectedProbeId={selectedProbeId}
+                        measuredProbeIds={measuredProbeIds}
+                        onSelectProbe={handleSelectProbe}
+                      />
+                    </div>
+                  ) : null}
+                  {view === 'scene' ? (
+                    <Suspense fallback={<LoadingState label="正在加载 3D 场景" />}>
+                      <FaultScene3D
+                        course={course}
+                        scenario={scenario}
+                        selectedProbeId={selectedProbeId}
+                        measuredProbeIds={measuredProbeIds}
+                        onSelectProbe={handleSelectProbe}
+                      />
+                    </Suspense>
+                  ) : null}
+                </StageViewport>
+
+                <MultimeterPanel
+                  course={course}
+                  probe={selectedProbe}
+                  instrumentId={instrumentId}
+                  onInstrumentChange={(id) => {
+                    setInstrumentId(id);
+                    setLastResult(null);
+                  }}
+                  onMeasure={handleMeasure}
+                  lastResult={lastResult}
+                />
+              </StagePanel>
+
+              <WorkPanel>
+                <EvidenceStrip>
+                  <PanelHeading>
+                    <h2>证据本</h2>
+                    <p>
+                      已记录 {evidence.length} 条。提交前需覆盖关键测点 {requiredProbes.length} 个
+                      {mode === 'exam' ? '（考核门槛）' : ''}。
+                    </p>
+                  </PanelHeading>
+                  {evidence.length === 0 ? (
+                    <p style={{ margin: 0, fontSize: 13, opacity: 0.75 }}>
+                      尚未测量。在框图/3D/列表选择测点后，用万用表执行测量。
+                    </p>
+                  ) : (
+                    <EvidenceScroller>
+                      <EvidenceList>
+                        {evidence.map((entry) => {
+                          const probe = probeIndex.get(entry.probeId);
+                          return (
+                            <li key={`${entry.probeId}-${entry.at}`}>
+                              <div>{probe?.label ?? entry.probeId}</div>
+                              <div>
+                                {entry.result.ok
+                                  ? entry.result.valueText
+                                  : entry.result.warning ?? entry.result.valueText}
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </EvidenceList>
+                    </EvidenceScroller>
+                  )}
+                </EvidenceStrip>
+              </WorkPanel>
+            </MainColumn>
+
+            <FlowColumn>
               <WorkPanel surface="inverse">
                 <PanelHeading>
-                  <h2>1. 可观察现象</h2>
-                  <p>仅展示现场现象，不预暴露测点读数。</p>
+                  <h3>1. 现象</h3>
+                  <p>仅现场可观察信息</p>
                 </PanelHeading>
                 <SymptomList>
                   {scenario.symptoms.map((symptom) => (
@@ -499,106 +669,8 @@ export default function FaultPage() {
 
               <WorkPanel>
                 <PanelHeading>
-                  <h2>3. 测点与仪表</h2>
-                  <p>在系统图 / 3D / 列表中选择测点，再用虚拟仪表测量。</p>
-                </PanelHeading>
-                <ViewTabs wrap>
-                  {(
-                    [
-                      ['diagram', '系统框图'],
-                      ['scene', '3D 机身'],
-                      ['list', '测点列表'],
-                    ] as const
-                  ).map(([id, label]) => (
-                    <TabButton
-                      key={id}
-                      type="button"
-                      active={view === id}
-                      aria-pressed={view === id}
-                      onClick={() => setView(id)}
-                    >
-                      {label}
-                    </TabButton>
-                  ))}
-                </ViewTabs>
-
-                {view === 'diagram' ? (
-                  <SystemDiagram2D
-                    course={course}
-                    scenario={scenario}
-                    selectedProbeId={selectedProbeId}
-                    measuredProbeIds={measuredProbeIds}
-                    onSelectProbe={handleSelectProbe}
-                  />
-                ) : null}
-                {view === 'list' ? (
-                  <FaultSceneFallback
-                    course={course}
-                    scenario={scenario}
-                    selectedProbeId={selectedProbeId}
-                    measuredProbeIds={measuredProbeIds}
-                    onSelectProbe={handleSelectProbe}
-                  />
-                ) : null}
-                {view === 'scene' ? (
-                  <Suspense fallback={<LoadingState label="正在加载 3D 场景" />}>
-                    <FaultScene3D
-                      course={course}
-                      scenario={scenario}
-                      selectedProbeId={selectedProbeId}
-                      measuredProbeIds={measuredProbeIds}
-                      onSelectProbe={handleSelectProbe}
-                    />
-                  </Suspense>
-                ) : null}
-
-                <div style={{ marginTop: 16 }}>
-                  <MultimeterPanel
-                    course={course}
-                    probe={selectedProbe}
-                    instrumentId={instrumentId}
-                    onInstrumentChange={(id) => {
-                      setInstrumentId(id);
-                      setLastResult(null);
-                    }}
-                    onMeasure={handleMeasure}
-                    lastResult={lastResult}
-                  />
-                </div>
-              </WorkPanel>
-
-              <WorkPanel>
-                <PanelHeading>
-                  <h2>证据本</h2>
-                  <p>已记录 {evidence.length} 条测量。提交根因前需覆盖全部关键测点。</p>
-                </PanelHeading>
-                {evidence.length === 0 ? (
-                  <p style={{ margin: 0, fontSize: 13, opacity: 0.75 }}>尚未测量。请选择测点并点击“测量”。</p>
-                ) : (
-                  <EvidenceList>
-                    {evidence.map((entry) => {
-                      const probe = probeIndex.get(entry.probeId);
-                      return (
-                        <li key={`${entry.probeId}-${entry.at}`}>
-                          <div>{probe?.label ?? entry.probeId}</div>
-                          <div>
-                            {entry.result.ok
-                              ? entry.result.valueText
-                              : entry.result.warning ?? entry.result.valueText}
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </EvidenceList>
-                )}
-              </WorkPanel>
-            </Stack>
-
-            <Stack gap={4}>
-              <WorkPanel>
-                <PanelHeading>
                   <h3>2. 假设</h3>
-                  <p>可多选，帮助整理排查方向（不直接判分）。</p>
+                  <p>可多选，不直接判分</p>
                 </PanelHeading>
                 <OptionList>
                   {scenario.hypothesisOptions.map((option) => (
@@ -616,13 +688,10 @@ export default function FaultPage() {
 
               <WorkPanel>
                 <PanelHeading>
-                  <h3>4. 根因定位</h3>
+                  <h3>3. 根因</h3>
                   <p>
-                    需测完关键测点（{requiredProbes.length}
-                    {mode === 'exam' ? '，考核门槛' : ''}
-                    ）后才能提交。当前已覆盖{' '}
-                    {requiredProbes.filter((id) => measuredProbeIds.includes(id)).length}/
-                    {requiredProbes.length}。
+                    关键测点 {requiredProbes.filter((id) => measuredProbeIds.includes(id)).length}/
+                    {requiredProbes.length}
                   </p>
                 </PanelHeading>
                 <OptionList>
@@ -644,7 +713,7 @@ export default function FaultPage() {
                     </OptionRow>
                   ))}
                 </OptionList>
-                <Inline wrap style={{ marginTop: 16 }}>
+                <Inline wrap style={{ marginTop: 12 }}>
                   <Button
                     type="button"
                     disabled={!selectedCauseId || !requiredMet}
@@ -657,8 +726,8 @@ export default function FaultPage() {
 
               <WorkPanel>
                 <PanelHeading>
-                  <h3>5. 维修处置</h3>
-                  <p>提交根因后可执行处置；处置会改变仿真世界状态。</p>
+                  <h3>4. 处置与验证</h3>
+                  <p>提交根因后可维修并复测</p>
                 </PanelHeading>
                 <Inline wrap style={{ gap: 8 }}>
                   {scenario.allowedRemedyIds.map((remedyId) => {
@@ -678,25 +747,20 @@ export default function FaultPage() {
                   })}
                 </Inline>
                 {world.appliedRemedies.length > 0 ? (
-                  <p style={{ margin: '12px 0 0', fontSize: 13 }}>
+                  <p style={{ margin: '10px 0 0', fontSize: 12 }}>
                     已执行：{world.appliedRemedies.join('、')}
                   </p>
                 ) : null}
-              </WorkPanel>
-
-              <WorkPanel>
-                <PanelHeading>
-                  <h3>6. 复测验证</h3>
-                  <p>处置后验证故障是否清除、关键测点是否恢复。</p>
-                </PanelHeading>
-                <Button
-                  type="button"
-                  disabled={!causeSubmitted || world.appliedRemedies.length === 0}
-                  onClick={handleVerify}
-                  aria-label="执行验证"
-                >
-                  执行验证
-                </Button>
+                <div style={{ marginTop: 12 }}>
+                  <Button
+                    type="button"
+                    disabled={!causeSubmitted || world.appliedRemedies.length === 0}
+                    onClick={handleVerify}
+                    aria-label="执行验证"
+                  >
+                    执行验证
+                  </Button>
+                </div>
               </WorkPanel>
 
               {showHints ? (
@@ -725,8 +789,7 @@ export default function FaultPage() {
                   <PanelHeading>
                     <h3>过程评分</h3>
                     <p>
-                      通过线 {course.profile.passScore} 分 · 当前{' '}
-                      <strong>{score.total}</strong> 分 ·{' '}
+                      通过线 {course.profile.passScore} 分 · 当前 <strong>{score.total}</strong> 分 ·{' '}
                       {score.passed ? '已通过' : '未通过'}
                     </p>
                   </PanelHeading>
@@ -750,8 +813,8 @@ export default function FaultPage() {
                   )}
                 </WorkPanel>
               ) : null}
-            </Stack>
-          </WorkspaceLayout>
+            </FlowColumn>
+          </CompactWorkspace>
 
           {causeSubmitted && causeFeedback ? (
             <FeedbackBanner

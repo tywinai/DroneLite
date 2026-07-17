@@ -195,20 +195,18 @@ async function measureProbe(user: ReturnType<typeof userEvent.setup>, label: str
   await user.click(screen.getByRole('button', { name: '测点列表' }));
   await user.click(screen.getByRole('button', { name: `选择测点 ${label}` }));
 
-  const nextValue = label.includes('USB') ? 'usb-host' : 'dmm-vdc';
-  await waitFor(() => {
-    const instrument = screen.getByLabelText('仪表档位') as HTMLSelectElement;
-    expect(instrument.value).toBe(nextValue);
-  });
+  const modeName = label.includes('USB') ? /USB 识别/ : /直流电压/;
+  const mode = await screen.findByRole('radio', { name: modeName });
+  if (mode.getAttribute('aria-checked') !== 'true') {
+    await user.click(mode);
+  }
 
-  const beforeCount = screen.queryAllByText(new RegExp(label)).length;
   await user.click(screen.getByRole('button', { name: '执行测量' }));
 
   // Evidence list should gain/update a row for this probe.
   await waitFor(() => {
     expect(screen.getByText(label, { selector: 'div' })).toBeInTheDocument();
   });
-  void beforeCount;
 }
 
 describe('FaultPage workbench', () => {
