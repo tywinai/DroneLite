@@ -1,26 +1,106 @@
 import styled from '@emotion/styled';
-import { StatusBadge } from '@/components/ui/primitives';
 import type { CourseStage } from './model';
 
 const Nav = styled.nav`
-  width: 100%; max-width: 100%; min-width: 0;
-  display: grid;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  display: flex;
   gap: ${({ theme }) => theme.spacing[2]};
-  @media (max-width: 1100px) { display: flex; overflow-x: auto; padding-bottom: 4px; }
-`;
-const Stage = styled.button<{ $active: boolean }>`
-  min-height: 64px; padding: 10px 12px; border: 1px solid ${({ theme, $active }) => $active ? theme.colors.accent : theme.colors.border};
-  border-radius: ${({ theme }) => theme.radii.sm}; background: ${({ theme, $active }) => $active ? theme.colors.accentSubtle : theme.colors.surface};
-  color: ${({ theme }) => theme.colors.text}; text-align: left; cursor: pointer;
-  &:disabled { cursor: not-allowed; opacity: .52; }
-  @media (max-width: 1100px) { min-width: 180px; flex: 0 0 180px; }
+  overflow-x: auto;
+  padding-bottom: 3px;
+  scrollbar-width: thin;
+  scrollbar-color: ${({ theme }) => `${theme.colors.borderStrong} transparent`};
 `;
 
-export function CourseStageNav({ stages, activeId, completedIds, maxUnlockedIndex, onSelect }: {
-  stages: CourseStage[]; activeId: string; completedIds: Set<string>; maxUnlockedIndex: number; onSelect: (id: string) => void;
+const Stage = styled.button<{ $active: boolean }>`
+  min-width: 148px;
+  min-height: 48px;
+  flex: 1 0 148px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.spacing[2]};
+  padding: 7px 10px;
+  border: 1px solid
+    ${({ theme, $active }) => ($active ? theme.colors.accent : theme.colors.border)};
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: ${({ theme, $active }) =>
+    $active ? theme.colors.accentSubtle : theme.colors.surface};
+  color: ${({ theme }) => theme.colors.text};
+  text-align: left;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.52;
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.focusRing};
+    outline-offset: 2px;
+  }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    min-width: 132px;
+    flex-basis: 132px;
+  }
+`;
+
+const StageName = styled.strong`
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+`;
+
+const StageState = styled.span<{ $active: boolean; $completed: boolean }>`
+  flex: 0 0 auto;
+  color: ${({ theme, $active, $completed }) =>
+    $completed ? theme.colors.success : $active ? theme.colors.accent : theme.colors.textMuted};
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+`;
+
+export function CourseStageNav({
+  stages,
+  activeId,
+  completedIds,
+  maxUnlockedIndex,
+  onSelect,
+}: {
+  stages: CourseStage[];
+  activeId: string;
+  completedIds: Set<string>;
+  maxUnlockedIndex: number;
+  onSelect: (id: string) => void;
 }) {
-  return <Nav aria-label="课程阶段">{stages.map((stage, index) => <Stage key={stage.id} type="button" $active={stage.id === activeId} disabled={index > maxUnlockedIndex} aria-current={stage.id === activeId ? 'step' : undefined} onClick={() => onSelect(stage.id)}>
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><strong>{index + 1}. {stage.shortTitle}</strong><StatusBadge tone={completedIds.has(stage.id) ? 'success' : stage.id === activeId ? 'info' : 'neutral'}>{completedIds.has(stage.id) ? '已完成' : `${stage.estimatedMinutes} 分钟`}</StatusBadge></div>
-    <div style={{ marginTop: 6, fontSize: 12 }}>{stage.objective}</div>
-  </Stage>)}</Nav>;
+  return (
+    <Nav aria-label="课程阶段">
+      {stages.map((stage, index) => {
+        const active = stage.id === activeId;
+        const completed = completedIds.has(stage.id);
+        const locked = index > maxUnlockedIndex;
+        const state = completed ? '完成' : locked ? '锁定' : active ? '当前' : `${stage.estimatedMinutes}分钟`;
+
+        return (
+          <Stage
+            key={stage.id}
+            type="button"
+            $active={active}
+            disabled={locked}
+            aria-current={active ? 'step' : undefined}
+            aria-label={`${index + 1}. ${stage.shortTitle}，${state}`}
+            onClick={() => onSelect(stage.id)}
+          >
+            <StageName>{index + 1}. {stage.shortTitle}</StageName>
+            <StageState $active={active} $completed={completed}>{state}</StageState>
+          </Stage>
+        );
+      })}
+    </Nav>
+  );
 }

@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react';
+import { useContext, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import styled from '@emotion/styled';
 import { Inline, Panel, Stack, StatusBadge } from '@/components/ui/primitives';
+import { TrainingHeaderPortalContext } from '@/components/Layout/TrainingHeaderPortal';
 
 const Header = styled.header`
   display: flex;
@@ -60,6 +62,228 @@ export function PageHeader({
       </Inline>
     </Header>
   );
+}
+
+const TrainingHeaderRoot = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: ${({ theme }) => theme.spacing[2]} ${({ theme }) => theme.spacing[4]};
+  padding-bottom: ${({ theme }) => theme.spacing[3]};
+  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+
+  [data-training-header-slot] & {
+    grid-template-columns: minmax(300px, 1fr) minmax(190px, 300px) auto;
+    align-items: center;
+    gap: ${({ theme }) => theme.spacing[1]} ${({ theme }) => theme.spacing[3]};
+    padding-bottom: 0;
+    border-bottom: 0;
+
+    @media (max-width: 1050px) {
+      grid-template-columns: minmax(220px, 1fr) minmax(150px, 220px) auto;
+    }
+
+    @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+`;
+
+const TrainingIdentity = styled.div`
+  min-width: 0;
+
+  [data-training-header-slot] & > div:first-of-type {
+    display: none;
+  }
+`;
+
+const TrainingTitleRow = styled.div`
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: ${({ theme }) => theme.spacing[2]};
+  margin-top: ${({ theme }) => theme.spacing[1]};
+  flex-wrap: wrap;
+
+  [data-training-header-slot] & {
+    display: grid;
+    align-items: start;
+    gap: 1px;
+    margin-top: 0;
+  }
+`;
+
+const TrainingTitle = styled.h1`
+  margin: 0;
+  font-size: 24px;
+  line-height: 1.25;
+
+  [data-training-header-slot] & {
+    overflow: hidden;
+    font-size: 18px;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+`;
+
+const TrainingMeta = styled.div`
+  color: ${({ theme }) => theme.colors.textMuted};
+  font-size: 13px;
+  line-height: 1.4;
+
+  [data-training-header-slot] & {
+    overflow: hidden;
+    font-size: 12px;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+`;
+
+const TrainingControls = styled.div`
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: ${({ theme }) => theme.spacing[2]};
+  flex-wrap: wrap;
+
+  [data-training-header-slot] & {
+    grid-column: 3;
+    grid-row: 1;
+    flex-wrap: nowrap;
+
+    button {
+      min-height: 36px;
+      padding-inline: ${({ theme }) => theme.spacing[3]};
+      font-size: 13px;
+    }
+  }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    width: 100%;
+    justify-content: flex-start;
+
+    [data-training-header-slot] & {
+      grid-column: 1;
+      grid-row: auto;
+      flex-wrap: wrap;
+
+      button {
+        min-height: 44px;
+        flex: 1;
+      }
+    }
+  }
+`;
+
+const TrainingProgress = styled.div`
+  grid-column: 1 / -1;
+  display: grid;
+  min-width: 0;
+  gap: ${({ theme }) => theme.spacing[1]};
+
+  [data-training-header-slot] & {
+    grid-column: 2;
+    grid-row: 1;
+    gap: 2px;
+
+    @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+      grid-column: 1;
+      grid-row: auto;
+    }
+  }
+`;
+
+const TrainingProgressText = styled.div`
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.spacing[3]};
+  color: ${({ theme }) => theme.colors.textMuted};
+  font-size: 12px;
+
+  strong {
+    color: ${({ theme }) => theme.colors.text};
+    text-align: right;
+  }
+`;
+
+const TrainingProgressTrack = styled.div`
+  height: 5px;
+  overflow: hidden;
+  border-radius: ${({ theme }) => theme.radii.full};
+  background: ${({ theme }) => theme.colors.surfaceSubtle};
+`;
+
+const TrainingProgressValue = styled.div<{ $value: number }>`
+  width: ${({ $value }) => `${Math.max(0, Math.min(100, $value))}%`};
+  height: 100%;
+  border-radius: inherit;
+  background: ${({ theme }) => theme.colors.accent};
+  transition: width ${({ theme }) => theme.transitions.normal};
+`;
+
+export function TrainingHeader({
+  eyebrow,
+  title,
+  meta,
+  status,
+  actions,
+  progress,
+}: {
+  eyebrow: string;
+  title: string;
+  meta: ReactNode;
+  status?: ReactNode;
+  actions?: ReactNode;
+  progress?: { ariaLabel: string; label: ReactNode; value: number; detail?: ReactNode };
+}) {
+  const portalTarget = useContext(TrainingHeaderPortalContext);
+  const normalizedProgress = progress
+    ? Math.max(0, Math.min(100, progress.value))
+    : 0;
+
+  const content = (
+    <TrainingHeaderRoot>
+      <TrainingIdentity>
+        <Breadcrumb>{eyebrow}</Breadcrumb>
+        <TrainingTitleRow>
+          <TrainingTitle id="page-title" tabIndex={-1}>{title}</TrainingTitle>
+          <TrainingMeta>{meta}</TrainingMeta>
+        </TrainingTitleRow>
+      </TrainingIdentity>
+      {status || actions ? <TrainingControls>{status}{actions}</TrainingControls> : null}
+      {progress ? (
+        <TrainingProgress
+          role="progressbar"
+          aria-label={progress.ariaLabel}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={normalizedProgress}
+        >
+          <TrainingProgressText>
+            <span>{progress.label}</span>
+            <strong>{progress.detail ?? `${normalizedProgress}%`}</strong>
+          </TrainingProgressText>
+          <TrainingProgressTrack>
+            <TrainingProgressValue $value={normalizedProgress} />
+          </TrainingProgressTrack>
+        </TrainingProgress>
+      ) : null}
+    </TrainingHeaderRoot>
+  );
+
+  if (portalTarget === undefined) {
+    return content;
+  }
+
+  return portalTarget ? createPortal(content, portalTarget) : null;
 }
 
 export const WorkspaceLayout = styled.div<{ asideWidth?: string }>`

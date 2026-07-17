@@ -20,12 +20,11 @@ import {
   ErrorState,
   Inline,
   LoadingState,
-  Metric,
   Progress,
   Stack,
   StatusBadge,
 } from '@/components/ui/primitives';
-import { FeedbackBanner, PageHeader, WorkPanel, WorkspaceLayout } from '@/components/workbench';
+import { FeedbackBanner, TrainingHeader, WorkPanel, WorkspaceLayout } from '@/components/workbench';
 import { fetchModuleSnapshot } from '@/services/api';
 
 interface PartDefinition {
@@ -61,21 +60,7 @@ type Feedback = {
 
 const Page = styled.div`
   display: grid;
-  gap: ${({ theme }) => theme.spacing[5]};
-`;
-
-const MetricsPanel = styled(WorkPanel)`
-  padding-block: ${({ theme }) => theme.spacing[2]};
-`;
-
-const MetricGrid = styled.div`
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: ${({ theme }) => theme.spacing[4]};
-
-  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 `;
 
 const AssemblyWorkspace = styled(WorkspaceLayout)`
@@ -787,10 +772,10 @@ const AssemblyPage = () => {
 
   return (
     <Page>
-      <PageHeader
+      <TrainingHeader
         eyebrow="实训课程 / 装配实训"
         title="四轴无人机标准装配"
-        description="按机架、供电、动力、控制和导航顺序完成装配。可拖拽物料，也可先选择物料再点击安装位。"
+        meta="标准工序 · 拖拽物料或点击安装位 · 逐项检查"
         status={headerStatus}
         actions={
           <Button
@@ -802,6 +787,12 @@ const AssemblyPage = () => {
             重置进度
           </Button>
         }
+        progress={!isLoading && !isError ? {
+          ariaLabel: '装配进度',
+          label: `当前：${isFinished ? '装配完成' : (currentStep?.title ?? '待开始')}`,
+          value: progress,
+          detail: `${completedStepIds.length}/${flowSteps.length} 工序 · ${progress}%`,
+        } : undefined}
       />
 
       {isLoading ? <LoadingState label="正在加载装配课程" /> : null}
@@ -818,27 +809,6 @@ const AssemblyPage = () => {
 
       {!isLoading && !isError ? (
         <>
-          <MetricsPanel>
-            <MetricGrid>
-              <Metric>
-                <strong>{flowSteps.length}</strong>
-                <span>工艺步骤</span>
-              </Metric>
-              <Metric>
-                <strong>{completedStepIds.length}</strong>
-                <span>已完成</span>
-              </Metric>
-              <Metric>
-                <strong>{isFinished ? '完工' : (currentStep?.title ?? '待开始')}</strong>
-                <span>当前工序</span>
-              </Metric>
-              <Metric>
-                <strong>{progress}%</strong>
-                <span>完成度</span>
-              </Metric>
-            </MetricGrid>
-          </MetricsPanel>
-
           <FeedbackBanner tone={feedback.tone} title={feedback.title}>
             {feedback.message}
           </FeedbackBanner>

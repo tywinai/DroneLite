@@ -52,6 +52,7 @@ describe('AssemblyPage', () => {
     renderPage();
 
     expect(await screen.findByRole('heading', { name: '四轴无人机标准装配' })).toBeInTheDocument();
+    expect(await screen.findByRole('progressbar', { name: '装配进度' })).toHaveAttribute('aria-valuenow', '0');
     expect(await screen.findByRole('heading', { name: '物料区' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '装配工位' })).toBeInTheDocument();
     expect(screen.queryByText(/dnd-kit|UI 重构|占位|后续接入/)).not.toBeInTheDocument();
@@ -68,6 +69,10 @@ describe('AssemblyPage', () => {
 
     expect(screen.getByText('固定机架已完成')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '当前：安装配电板' })).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: '装配进度' })).toHaveAttribute(
+      'aria-valuenow',
+      '13'
+    );
     expect(screen.getByRole('progressbar', { name: '工艺完成度' })).toHaveAttribute(
       'aria-valuenow',
       '13'

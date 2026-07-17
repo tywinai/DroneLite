@@ -54,9 +54,11 @@ describe('CircuitPage', () => {
 
     expect(await screen.findByText('先完成安全隔离')).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: '电路连接训练阶段' })).not.toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: '电路训练进度' })).toHaveAttribute('aria-valuenow', '0');
 
     await user.click(screen.getByRole('checkbox', { name: /电池断开/ }));
     await user.click(screen.getByRole('button', { name: '确认安全状态并开始布线' }));
+    expect(screen.getByRole('progressbar', { name: '电路训练进度' })).toHaveAttribute('aria-valuenow', '20');
     expect(screen.getByRole('tab', { name: '主电' })).toBeEnabled();
     expect(screen.getByRole('tab', { name: '信号' })).toBeEnabled();
     expect(screen.getByRole('button', { name: /上电前检查/ })).toBeDisabled();

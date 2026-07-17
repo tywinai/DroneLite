@@ -12,7 +12,7 @@ import {
   Stack,
   StatusBadge,
 } from '@/components/ui/primitives';
-import { FeedbackBanner, PageHeader, WorkPanel, WorkspaceLayout } from '@/components/workbench';
+import { FeedbackBanner, TrainingHeader, WorkPanel, WorkspaceLayout } from '@/components/workbench';
 import { fetchModuleSnapshot } from '@/services/api';
 import {
   parseFlightTrainingContent,
@@ -38,7 +38,7 @@ const FlightScene3D = lazy(() =>
 type ManualCheckKey = 'propellers' | 'mode' | 'sensors' | 'controls';
 
 const Page = styled(Stack)`
-  gap: ${({ theme }) => theme.spacing[4]};
+  gap: ${({ theme }) => theme.spacing[3]};
   min-width: 0;
 `;
 const Heading = styled.div`
@@ -60,8 +60,6 @@ const Heading = styled.div`
   }
 `;
 const StageOverview = styled.section`
-  display: grid;
-  gap: ${({ theme }) => theme.spacing[2]};
   min-width: 0;
 `;
 const StageGrid = styled.div`
@@ -280,10 +278,10 @@ function TrainingWorkspace({ content }: { content: FlightTrainingContent }) {
 
   return (
     <Page>
-      <PageHeader
+      <TrainingHeader
         eyebrow="实训模块 / 飞行仿真"
         title="Quad X 基础起飞与悬停训练"
-        description={`${content.profile.estimatedMinutes} 分钟完成检查、起飞、2 米悬停、偏航与精准降落。`}
+        meta={`${content.profile.estimatedMinutes} 分钟 · 检查、起飞、2 米悬停、偏航与精准降落`}
         status={
           <Inline wrap>
             <StatusBadge tone={stage === 'completed' ? 'success' : armed ? 'warning' : 'info'}>
@@ -294,9 +292,14 @@ function TrainingWorkspace({ content }: { content: FlightTrainingContent }) {
             </StatusBadge>
           </Inline>
         }
+        progress={{
+          ariaLabel: '飞行训练进度',
+          label: `当前：${stageLabels[stage]}`,
+          value: progress,
+          detail: `${completedStages.size}/${stageOrder.length} 阶段 · ${progress}%`,
+        }}
       />
       <StageOverview aria-label="训练阶段概览">
-        <Progress label="本次训练进度" value={progress} />
         <StageGrid>
           {stageOrder.map((item, index) => (
             <StageCard key={item} $active={stage === item} $done={completedStages.has(item)}>

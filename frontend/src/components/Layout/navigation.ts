@@ -80,3 +80,7 @@ export const routeTitles: Record<string, { title: string; subtitle: string }> = 
   '/flight': { title: '飞行仿真', subtitle: '姿态、动力与任务控制' },
   '/learning': { title: '学习中心', subtitle: '进度总览与复盘建议' },
 };
+
+const trainingRoutePaths = new Set(['/structure', '/components', '/circuit', '/assembly', '/fault', '/flight']);
+
+export const isTrainingRoute = (pathname: string) => trainingRoutePaths.has(pathname);

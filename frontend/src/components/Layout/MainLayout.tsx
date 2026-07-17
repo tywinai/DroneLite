@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
 import styled from '@emotion/styled';
 import Sidebar from './Sidebar';
 import Header from './Header';
+import { TrainingHeaderPortalContext } from './TrainingHeaderPortal';
+import { isTrainingRoute } from './navigation';
 import { useStore } from '@/store';
 
-const Shell = styled.div<{ collapsed: boolean }>`
+const Shell = styled.div<{ collapsed: boolean; $training: boolean }>`
   min-height: 100dvh;
   display: grid;
   grid-template-areas:
@@ -14,7 +16,7 @@ const Shell = styled.div<{ collapsed: boolean }>`
   grid-template-columns: ${({ theme, collapsed }) =>
       collapsed ? theme.sizes.sidebarCollapsed : theme.sizes.sidebarExpanded}
     minmax(0, 1fr);
-  grid-template-rows: ${({ theme }) => theme.sizes.topbar} minmax(0, 1fr);
+  grid-template-rows: ${({ theme, $training }) => ($training ? theme.sizes.trainingTopbar : theme.sizes.topbar)} minmax(0, 1fr);
   background: ${({ theme }) => theme.colors.canvas};
 
   @media (min-width: ${({ theme }) => theme.breakpoints.mobile}) and (max-width: 1199px) {
@@ -26,6 +28,7 @@ const Shell = styled.div<{ collapsed: boolean }>`
       'header'
       'main';
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
   }
 `;
 
@@ -78,9 +81,11 @@ const SkipLink = styled.a`
 `;
 
 const MainLayout = () => {
+  const location = useLocation();
   const sidebarCollapsed = useStore((state) => state.sidebarCollapsed);
   const toggleSidebar = useStore((state) => state.toggleSidebar);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [trainingHeaderTarget, setTrainingHeaderTarget] = useState<HTMLElement | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const sidebarRef = useRef<HTMLElement>(null);
 
@@ -127,25 +132,30 @@ const MainLayout = () => {
   }, [mobileNavOpen]);
 
   const closeMobileNav = () => setMobileNavOpen(false);
+  const training = isTrainingRoute(location.pathname);
 
   return (
-    <Shell collapsed={sidebarCollapsed}>
-      <SkipLink href="#main-content">跳到主要内容</SkipLink>
-      <Header
-        sidebarCollapsed={sidebarCollapsed}
-        mobileNavOpen={mobileNavOpen}
-        onToggleSidebar={toggleSidebar}
-        onOpenMobileNav={() => setMobileNavOpen(true)}
-        menuButtonRef={menuButtonRef}
-      />
-      <Sidebar ref={sidebarRef} collapsed={sidebarCollapsed} mobileOpen={mobileNavOpen} onNavigate={closeMobileNav} />
-      <Backdrop open={mobileNavOpen} onClick={closeMobileNav} aria-label="关闭主导航" />
-      <Main id="main-content" tabIndex={-1}>
-        <Content>
-          <Outlet />
-        </Content>
-      </Main>
-    </Shell>
+    <TrainingHeaderPortalContext.Provider value={trainingHeaderTarget}>
+      <Shell collapsed={sidebarCollapsed} $training={training}>
+        <SkipLink href="#main-content">跳到主要内容</SkipLink>
+        <Header
+          sidebarCollapsed={sidebarCollapsed}
+          mobileNavOpen={mobileNavOpen}
+          training={training}
+          onToggleSidebar={toggleSidebar}
+          onOpenMobileNav={() => setMobileNavOpen(true)}
+          menuButtonRef={menuButtonRef}
+          trainingHeaderRef={setTrainingHeaderTarget}
+        />
+        <Sidebar ref={sidebarRef} collapsed={sidebarCollapsed} mobileOpen={mobileNavOpen} training={training} onNavigate={closeMobileNav} />
+        <Backdrop open={mobileNavOpen} onClick={closeMobileNav} aria-label="关闭主导航" />
+        <Main id="main-content" tabIndex={-1}>
+          <Content>
+            <Outlet />
+          </Content>
+        </Main>
+      </Shell>
+    </TrainingHeaderPortalContext.Provider>
   );
 };
 

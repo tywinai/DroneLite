@@ -74,6 +74,7 @@ describe('FlightPage', () => {
 
     expect(await screen.findByRole('button', { name: '解锁电机' })).toBeInTheDocument();
     expect(screen.getByText('Quad X 基础起飞与悬停训练')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: '飞行训练进度' })).toHaveAttribute('aria-valuenow', '0');
     const armButton = screen.getByRole('button', { name: '解锁电机' });
     expect(armButton).toBeDisabled();
     expect(screen.getByRole('group', { name: '左摇杆：油门 · 偏航' })).toHaveAttribute(

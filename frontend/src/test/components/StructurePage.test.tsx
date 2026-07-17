@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@emotion/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -36,9 +36,17 @@ describe('StructurePage', () => {
     expect(screen.getByText(/桌面进行电机方向或输出检查时默认拆除桨叶/)).toBeInTheDocument();
     expect(await screen.findByLabelText('Quad X 结构教学替代视图')).toBeInTheDocument();
     expect(screen.getByText('M1 前右')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: '课程完成进度' })).toHaveAttribute('aria-valuenow', '0');
+
+    const stageNav = screen.getByRole('navigation', { name: '课程阶段' });
+    expect(within(stageNav).getByRole('button', { name: '1. 导学，当前' })).toHaveAttribute('aria-current', 'step');
+    expect(within(stageNav).getByRole('button', { name: '2. 方位，锁定' })).toBeDisabled();
 
     await user.click(screen.getByRole('button', { name: '完成本阶段并继续' }));
     expect(screen.getByText('机体方位与 Quad X 构型')).toBeInTheDocument();
+    expect(within(stageNav).getByRole('button', { name: '1. 导学，完成' })).toBeEnabled();
+    expect(within(stageNav).getByRole('button', { name: '2. 方位，当前' })).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByRole('progressbar', { name: '课程完成进度' })).toHaveAttribute('aria-valuenow', '17');
     await user.click(screen.getByRole('button', { name: '以飞控/机体机头箭头作为前向基准' }));
     expect(screen.getByText(/当前 PX4 参考：前右 M1/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '完成本阶段并继续' })).toBeEnabled();
@@ -47,9 +55,15 @@ describe('StructurePage', () => {
   it('offers free exploration without pretending it changes course progress', async () => {
     const user = userEvent.setup();
     renderPage();
-    await user.click(await screen.findByRole('button', { name: '自由探索' }));
+    const guidedMode = await screen.findByRole('button', { name: '引导课程' });
+    const exploreMode = screen.getByRole('button', { name: '自由探索' });
+    expect(guidedMode).toHaveAttribute('aria-pressed', 'true');
+    await user.click(exploreMode);
+    expect(exploreMode).toHaveAttribute('aria-pressed', 'true');
+    expect(guidedMode).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByText('自由探索模式')).toBeInTheDocument();
-    expect(screen.getByText(/不会自动完成课程阶段/)).toBeInTheDocument();
+    expect(screen.getByText(/不改变引导课程进度/)).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: '课程阶段' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /动力系统/ })).toBeInTheDocument();
   });
 

@@ -57,6 +57,7 @@ describe('FaultPage', () => {
     expect(await screen.findByText('可观察现象')).toBeInTheDocument();
     expect(screen.getByText('故障诊断：建立飞控不上电的证据链')).toBeInTheDocument();
     expect(screen.getByText('无人机接入主电源后，飞控指示灯不亮。')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: '诊断进度' })).toHaveAttribute('aria-valuenow', '0');
     expect(screen.queryByText('11.4 V，电池端正常。')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /提交诊断/ })).toBeDisabled();
 
@@ -65,6 +66,7 @@ describe('FaultPage', () => {
     await user.click(screen.getByRole('button', { name: /电源模块输入端/ }));
     await user.click(screen.getByRole('button', { name: /电源模块 5V 输出端/ }));
     await user.click(screen.getByRole('button', { name: /电调供电端/ }));
+    expect(screen.getByRole('progressbar', { name: '诊断进度' })).toHaveAttribute('aria-valuenow', '80');
 
     await user.click(screen.getByLabelText('电源模块稳压级失效'));
     expect(screen.getByRole('button', { name: /提交诊断/ })).toBeEnabled();

@@ -44,6 +44,7 @@ export const theme = {
   },
   sizes: {
     topbar: '64px',
+    trainingTopbar: '72px',
     sidebarExpanded: '240px',
     sidebarCollapsed: '72px',
     contentMax: '1680px',

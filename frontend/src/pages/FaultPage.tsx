@@ -7,13 +7,12 @@ import {
   ErrorState,
   Inline,
   LoadingState,
-  Progress,
   Stack,
   StatusBadge,
 } from '@/components/ui/primitives';
 import {
   FeedbackBanner,
-  PageHeader,
+  TrainingHeader,
   WorkPanel,
   WorkspaceLayout,
 } from '@/components/workbench';
@@ -30,7 +29,7 @@ interface MeasurementMeta {
 }
 
 const Page = styled(Stack)`
-  gap: ${({ theme }) => theme.spacing[5]};
+  gap: ${({ theme }) => theme.spacing[4]};
 `;
 
 const PanelHeading = styled.div`
@@ -214,9 +213,10 @@ export default function FaultPage() {
 
   return (
     <Page>
-      <PageHeader
+      <TrainingHeader
+        eyebrow="实训模块 / 故障诊断"
         title="故障诊断：建立飞控不上电的证据链"
-        description="先观察现象，再按供电链路完成测量，最后依据记录选择最符合证据的故障原因。"
+        meta="观察现象 · 测量供电链路 · 依据证据判断原因"
         status={
           <StatusBadge tone={isFetching && data ? 'info' : result === 'correct' ? 'success' : 'neutral'}>
             {isFetching && data
@@ -226,6 +226,12 @@ export default function FaultPage() {
                 : `已测 ${checked.length}/${measurementEntries.length}`}
           </StatusBadge>
         }
+        progress={!isLoading && !isError && measurementEntries.length > 0 ? {
+          ariaLabel: '诊断进度',
+          label: `当前：${result === 'correct' ? '诊断完成' : '证据测量'}`,
+          value: progress,
+          detail: `已测 ${checked.length}/${measurementEntries.length} · ${progress}%`,
+        } : undefined}
       />
 
       {isLoading ? <LoadingState label="正在加载故障诊断案例" /> : null}
@@ -263,8 +269,7 @@ export default function FaultPage() {
                   <h2>测量记录</h2>
                   <p>每次测量会揭示一个读数。建议按电源入口到控制端的顺序排查。</p>
                 </PanelHeading>
-                <Progress label="测点覆盖" value={progress} />
-                <MeasureGrid style={{ marginTop: 16 }}>
+                <MeasureGrid>
                   {measurementEntries.map(([id, finding]) => {
                     const tested = checked.includes(id);
                     const meta = measurementMeta[id] ?? {

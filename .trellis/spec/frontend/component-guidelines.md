@@ -86,6 +86,64 @@ desktop collapsed preference; the tablet rail is always compact.
 - Do not use a `className` callback on an Emotion-styled `NavLink`; style the
   generated `aria-current="page"` state instead.
 
+## Training Workbench Chrome
+
+All five routed training modules use `TrainingHeader`; `PageHeader` remains for
+ordinary pages such as task overview, login, and learning records. Inside
+`MainLayout`, `TrainingHeader` portals into the application header slot so the
+route title and course title never form two stacked identity blocks. Without a
+portal provider it renders in place, which keeps isolated page tests and reuse
+safe. Course identity, mode switching, status, progress, and stage navigation
+are controls around the workspace, not the primary content.
+
+```tsx
+<TrainingHeader
+  eyebrow="实训模块 / 电路连接"
+  title="四轴无人机电气装配工作台"
+  meta="断电无桨 · 四系统自由布线 · 最终上电检查"
+  status={<StatusBadge>PX4 Quad X 参考</StatusBadge>}
+  progress={{
+    ariaLabel: '电路训练进度',
+    label: '当前：主电',
+    value: 8,
+    detail: '0/29 条连接 · 总进度 8%',
+  }}
+/>
+<CourseStageNav aria-label="课程阶段" />
+<Workspace />
+```
+
+- `TrainingHeader` receives display-ready React nodes and numbers; it never
+  reads course data or owns training state. Progress requires a stable
+  `ariaLabel` independent from the changing visible stage label.
+- Desktop training routes use the `72px` merged shell row: identity, progress,
+  compact actions, and account controls share one line. Header action buttons
+  may use `36px` height there; mobile restores the standard `44px` touch target
+  and allows content to wrap below the navigation/account row.
+- Inside the desktop identity column, render the course title at `18px` on the
+  first line and concise metadata at `12px` on the second line. Keep both lines
+  ellipsis-safe so long module names do not push progress or account controls.
+- At `1440x1000`, the merged header plus any stage rail should stay near or
+  below `150px` so the workspace begins in the first viewport.
+- Training-route shell row height and desktop sidebar sticky offset must read
+  the same `theme.sizes.trainingTopbar` token. Mobile uses an auto-height,
+  non-sticky header and the drawer remains fixed to the full viewport.
+- Remove duplicate summaries after migration: assembly metrics belong in the
+  header progress, flight/fault do not need a second top-level progress bar,
+  and circuit uses one compact task context row above the canvas.
+- Stage buttons expose short title plus a textual `当前`, `完成`, or `锁定`
+  state. Use `aria-current="step"` for the active stage and `disabled` for
+  locked stages; status must not depend on color.
+- On narrow screens, only the stage rail uses horizontal overflow. The page
+  body must remain viewport-width, while mode controls wrap or share the row.
+- Tests assert progress values, `aria-pressed` mode state, stage lock/current/
+  completion transitions, and a `390x844` browser view without page overflow.
+
+Good: one merged `72px` desktop toolbar plus an optional stage rail. Base: an
+auto-height mobile summary with a horizontally scrolling rail. Bad: separate
+application and course identity blocks, a second progress section, or a
+permanent stage sidebar that narrows the model.
+
 ## Data-driven 3D Training Pages
 
 Interactive 3D scenes are progressively enhanced, not the only learning path.

@@ -46,7 +46,7 @@ import {
   type CircuitStage,
 } from '@/components/circuit/model';
 import { Button, EmptyState, ErrorState, Inline, LoadingState, Panel, Progress, Stack, StatusBadge } from '@/components/ui/primitives';
-import { FeedbackBanner, PageHeader } from '@/components/workbench';
+import { FeedbackBanner, TrainingHeader } from '@/components/workbench';
 import { fetchModuleSnapshot } from '@/services/api';
 
 const wireColors: Record<CircuitPortType, string> = {
@@ -64,7 +64,7 @@ const wireColors: Record<CircuitPortType, string> = {
 const PageShell = styled.div`
   display: grid;
   min-width: 0;
-  gap: ${({ theme }) => theme.spacing[4]};
+  gap: ${({ theme }) => theme.spacing[3]};
 `;
 
 const WiringLayout = styled.div`
@@ -139,6 +139,20 @@ const SectionHeader = styled.div`
   margin-bottom: ${({ theme }) => theme.spacing[3]};
 `;
 
+const TaskHeader = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.spacing[3]};
+  padding-bottom: ${({ theme }) => theme.spacing[2]};
+  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+`;
+
 const SectionTitle = styled.h2`
   margin: 0;
   font-size: 17px;
@@ -150,19 +164,6 @@ const SectionText = styled.p`
   color: ${({ theme }) => theme.colors.textMuted};
   font-size: 13px;
   line-height: 1.6;
-`;
-
-const StageObjective = styled.div`
-  padding: ${({ theme }) => theme.spacing[3]} 0;
-  border-top: 1px solid ${({ theme }) => theme.colors.border};
-  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
-  color: ${({ theme }) => theme.colors.textMuted};
-  font-size: 14px;
-  line-height: 1.65;
-
-  strong {
-    color: ${({ theme }) => theme.colors.text};
-  }
 `;
 
 const Checklist = styled.div`
@@ -807,27 +808,36 @@ function CircuitTraining({ course, isFetching }: { course: CircuitCourseContent;
 
   return (
     <PageShell>
-      <PageHeader
+      <TrainingHeader
         eyebrow="实训模块 / 电路连接"
         title="四轴无人机电气装配工作台"
-        description="先建立断电、无桨的安全工位，再按实际装配需要自由切换四个系统完成布线；全部连接检查完成后，最后接入动力电池。"
+        meta="断电无桨 · 四系统自由布线 · 最终上电检查"
         status={
           <Inline wrap>
-            <StatusBadge tone={courseComplete ? 'success' : 'info'}>{courseComplete ? '上电前检查通过' : `总进度 ${progress}%`}</StatusBadge>
+            {courseComplete ? <StatusBadge tone="success">上电前检查通过</StatusBadge> : null}
             <StatusBadge tone="warning">PX4 Quad X 参考</StatusBadge>
             {isFetching ? <StatusBadge>同步中</StatusBadge> : null}
           </Inline>
         }
+        progress={{
+          ariaLabel: '电路训练进度',
+          label: `当前：${mode === 'wiring' ? activeGroup.shortTitle : activeStage.shortTitle}`,
+          value: progress,
+          detail: `${phaseProgressLabel} · 总进度 ${progress}%`,
+        }}
       />
 
       <WiringLayout>
         <CanvasTool>
-          <SectionHeader>
+          <TaskHeader>
             <div>
               <SectionTitle>
                 {mode === 'wiring' ? activeGroup.title : activeStage.title}
               </SectionTitle>
-              <SectionText>{activeStage.instruction}</SectionText>
+              <SectionText>
+                <strong>{activeStage.id === 'wiring' ? '当前系统：' : '本阶段目标：'}</strong>
+                {activeStage.id === 'wiring' ? activeGroup.objective : activeStage.objective}
+              </SectionText>
             </div>
             <Inline wrap>
               <StatusBadge tone={stageComplete ? 'success' : 'neutral'}>{stageComplete ? '已完成' : phaseProgressLabel}</StatusBadge>
@@ -840,15 +850,10 @@ function CircuitTraining({ course, isFetching }: { course: CircuitCourseContent;
                 <Button type="button" variant="secondary" onClick={() => changeMode('wiring')}>返回布线</Button>
               ) : null}
             </Inline>
-          </SectionHeader>
-          <StageObjective>
-            <strong>{activeStage.id === 'wiring' ? '当前系统：' : '本阶段目标：'}</strong>
-            {activeStage.id === 'wiring' ? activeGroup.objective : activeStage.objective}
-          </StageObjective>
+          </TaskHeader>
 
           {mode === 'wiring' ? (
             <div>
-              <SectionText><strong>画布范围</strong></SectionText>
               <GroupTabs role="tablist" aria-label="画布范围">
                 {course.groups.map((group, indexValue) => {
                   const active = indexValue === activeGroupIndex;

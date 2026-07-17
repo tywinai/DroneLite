@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react';
+import { useEffect, type RefCallback, type RefObject } from 'react';
 import styled from '@emotion/styled';
 import { List, SidebarSimple, SignIn, SignOut, UserCircle } from '@phosphor-icons/react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -6,28 +6,68 @@ import { IconButton, Inline } from '@/components/ui/primitives';
 import { routeTitles } from './navigation';
 import { useStore } from '@/store';
 
-const HeaderBar = styled.header`
+const HeaderBar = styled.header<{ $training: boolean }>`
   grid-area: header;
-  position: sticky;
+  position: ${({ $training }) => ($training ? 'static' : 'sticky')};
   top: 0;
   z-index: ${({ theme }) => theme.zIndex.sticky};
   min-width: 0;
-  height: ${({ theme }) => theme.sizes.topbar};
-  display: flex;
+  height: ${({ theme, $training }) => ($training ? theme.sizes.trainingTopbar : theme.sizes.topbar)};
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: ${({ theme }) => theme.spacing[4]};
-  padding: 0 ${({ theme }) => theme.spacing[4]};
+  padding: ${({ theme, $training }) => ($training ? theme.spacing[1] : '0')} ${({ theme }) => theme.spacing[4]};
   border-bottom: 1px solid ${({ theme }) => theme.colors.border};
   background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(12px);
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    min-height: ${({ theme }) => theme.sizes.topbar};
+    height: auto;
+    grid-template-areas:
+      'leading account'
+      'training training';
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: ${({ theme, $training }) => ($training ? theme.spacing[2] : '0')} ${({ theme }) => theme.spacing[2]};
+    padding: ${({ theme, $training }) => ($training ? theme.spacing[2] : '0')} ${({ theme }) => theme.spacing[3]};
+  }
 `;
 
 const Leading = styled.div`
+  grid-column: 1;
   min-width: 0;
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing[3]};
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    grid-area: leading;
+  }
+`;
+
+const TrainingSlot = styled.div<{ $active: boolean }>`
+  grid-column: 2;
+  min-width: 0;
+  display: ${({ $active }) => ($active ? 'flex' : 'none')};
+  align-items: center;
+
+  & > * {
+    width: 100%;
+  }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    grid-area: training;
+  }
+`;
+
+const Account = styled(Inline)`
+  grid-column: 3;
+  justify-self: end;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    grid-area: account;
+  }
 `;
 
 const MobileMenuButton = styled(IconButton)`
@@ -110,12 +150,14 @@ const UserMeta = styled.div`
 interface HeaderProps {
   sidebarCollapsed: boolean;
   mobileNavOpen: boolean;
+  training: boolean;
   onToggleSidebar: () => void;
   onOpenMobileNav: () => void;
   menuButtonRef: RefObject<HTMLButtonElement>;
+  trainingHeaderRef: RefCallback<HTMLDivElement>;
 }
 
-const Header = ({ sidebarCollapsed, mobileNavOpen, onToggleSidebar, onOpenMobileNav, menuButtonRef }: HeaderProps) => {
+const Header = ({ sidebarCollapsed, mobileNavOpen, training, onToggleSidebar, onOpenMobileNav, menuButtonRef, trainingHeaderRef }: HeaderProps) => {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, isAuthenticated, logout } = useStore();
@@ -129,7 +171,7 @@ const Header = ({ sidebarCollapsed, mobileNavOpen, onToggleSidebar, onOpenMobile
   }, [meta.title]);
 
   return (
-    <HeaderBar>
+    <HeaderBar $training={training}>
       <Leading>
         <MobileMenuButton
           ref={menuButtonRef}
@@ -151,13 +193,17 @@ const Header = ({ sidebarCollapsed, mobileNavOpen, onToggleSidebar, onOpenMobile
           <SidebarSimple size={21} aria-hidden="true" />
         </DesktopToggle>
         <Brand onClick={() => navigate('/')} aria-label="返回 DroneLite 任务总览">UAS</Brand>
-        <TitleBlock>
-          <Title>{meta.title}</Title>
-          <Subtitle>{meta.subtitle}</Subtitle>
-        </TitleBlock>
+        {!training ? (
+          <TitleBlock>
+            <Title>{meta.title}</Title>
+            <Subtitle>{meta.subtitle}</Subtitle>
+          </TitleBlock>
+        ) : null}
       </Leading>
 
-      <Inline gap={2}>
+      <TrainingSlot ref={trainingHeaderRef} $active={training} data-training-header-slot />
+
+      <Account gap={2}>
         <UserCircle size={24} aria-hidden="true" />
         <UserMeta>
           <strong>{user?.name ?? '访客'}</strong>
@@ -176,7 +222,7 @@ const Header = ({ sidebarCollapsed, mobileNavOpen, onToggleSidebar, onOpenMobile
         >
           {isAuthenticated ? <SignOut size={20} aria-hidden="true" /> : <SignIn size={20} aria-hidden="true" />}
         </IconButton>
-      </Inline>
+      </Account>
     </HeaderBar>
   );
 };

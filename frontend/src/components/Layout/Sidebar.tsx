@@ -3,11 +3,11 @@ import styled from '@emotion/styled';
 import { NavLink, useLocation } from 'react-router-dom';
 import { homeNavItem, moduleNavItems, type ModuleNavItem } from './navigation';
 
-const SidebarShell = styled.aside<{ collapsed: boolean; mobileOpen: boolean }>`
+const SidebarShell = styled.aside<{ collapsed: boolean; mobileOpen: boolean; $training: boolean }>`
   grid-area: sidebar;
   position: sticky;
-  top: ${({ theme }) => theme.sizes.topbar};
-  height: calc(100dvh - ${({ theme }) => theme.sizes.topbar});
+  top: ${({ theme, $training }) => ($training ? theme.sizes.trainingTopbar : theme.sizes.topbar)};
+  height: calc(100dvh - ${({ theme, $training }) => ($training ? theme.sizes.trainingTopbar : theme.sizes.topbar)});
   width: ${({ theme, collapsed }) => (collapsed ? theme.sizes.sidebarCollapsed : theme.sizes.sidebarExpanded)};
   border-right: 1px solid ${({ theme }) => theme.colors.border};
   background: ${({ theme }) => theme.colors.surface};
@@ -107,6 +107,7 @@ const Label = styled.span<{ $hidden: boolean }>`
 interface SidebarProps {
   collapsed: boolean;
   mobileOpen: boolean;
+  training: boolean;
   onNavigate: () => void;
 }
 
@@ -130,14 +131,14 @@ function NavItem({ item, compact, onNavigate }: { item: ModuleNavItem; compact: 
   );
 }
 
-const Sidebar = forwardRef<HTMLElement, SidebarProps>(({ collapsed, mobileOpen, onNavigate }, ref) => {
+const Sidebar = forwardRef<HTMLElement, SidebarProps>(({ collapsed, mobileOpen, training, onNavigate }, ref) => {
   const trainingItems = moduleNavItems.filter((item) => item.group === 'training');
   const recordItems = moduleNavItems.filter((item) => item.group === 'records');
 
   const compact = mobileOpen ? false : collapsed;
 
   return (
-    <SidebarShell id="app-navigation" ref={ref} collapsed={collapsed} mobileOpen={mobileOpen} aria-label="主导航">
+    <SidebarShell id="app-navigation" ref={ref} collapsed={collapsed} mobileOpen={mobileOpen} $training={training} aria-label="主导航">
       <Nav>
         <NavSection>
           <SectionLabel $hidden={compact}>工作台</SectionLabel>

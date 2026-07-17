@@ -2,8 +2,8 @@ import { lazy, Suspense, useMemo, useState } from 'react';
 import styled from '@emotion/styled';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Button, EmptyState, ErrorState, Inline, LoadingState, Panel, Progress, Stack, StatusBadge } from '@/components/ui/primitives';
-import { FeedbackBanner, PageHeader, WorkPanel } from '@/components/workbench';
+import { Button, EmptyState, ErrorState, Inline, LoadingState, Panel, Stack, StatusBadge } from '@/components/ui/primitives';
+import { FeedbackBanner, TrainingHeader, WorkPanel } from '@/components/workbench';
 import { fetchModuleSnapshot } from '@/services/api';
 import { ComponentInspector } from '@/components/structure/ComponentInspector';
 import { CourseStageNav } from '@/components/structure/CourseStageNav';
@@ -12,9 +12,31 @@ import { RelationshipLab } from '@/components/structure/RelationshipLab';
 import { SystemExplorer } from '@/components/structure/SystemExplorer';
 import { buildTrainingResult, calculateAssessment, parseStructureCourse, sourceLabels, type AssessmentResult, type CourseMode, type StructureViewMode } from '@/components/structure/model';
 
-const Page = styled(Stack)`width: 100%; min-width: 0; gap: ${({ theme }) => theme.spacing[5]};`;
+const Page = styled(Stack)`width: 100%; min-width: 0; gap: ${({ theme }) => theme.spacing[3]};`;
+const ModeSwitch = styled.div`
+  display: flex;
+  align-self: center;
+  gap: ${({ theme }) => theme.spacing[2]};
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    width: 100%;
+
+    & > button { flex: 1; }
+  }
+`;
+const ExploreNotice = styled.div`
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing[2]};
+  padding: 8px 12px;
+  border-left: 3px solid ${({ theme }) => theme.colors.accent};
+  background: ${({ theme }) => theme.colors.accentSubtle};
+  color: ${({ theme }) => theme.colors.text};
+  font-size: 13px;
+`;
 const ModeButton = styled(Button)<{ $active: boolean }>`border-color: ${({ theme, $active }) => $active ? theme.colors.accent : theme.colors.borderStrong}; background: ${({ theme, $active }) => $active ? theme.colors.accentSubtle : theme.colors.surface}; color: ${({ theme }) => theme.colors.text};`;
-const Layout = styled.div`width: 100%; min-width: 0; display: grid; grid-template-columns: minmax(190px, 230px) minmax(0, 1fr) minmax(300px, 350px); gap: ${({ theme }) => theme.spacing[4]}; align-items: start; & > * { min-width: 0; } @media (max-width: 1260px) { grid-template-columns: minmax(0, 1fr) minmax(290px, 340px); & > aside:first-of-type { grid-column: 1 / -1; } } @media (max-width: 900px) { grid-template-columns: minmax(0, 1fr); }`;
+const Layout = styled.div`width: 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 350px); gap: ${({ theme }) => theme.spacing[4]}; align-items: start; & > * { min-width: 0; } @media (max-width: 1050px) { grid-template-columns: minmax(0, 1fr); }`;
 const StagePanel = styled(WorkPanel)`h2, h3 { margin: 0; font-size: 18px; } p { line-height: 1.7; }`;
 const ViewTabs = styled(Inline)`overflow-x: auto; padding-bottom: 2px;`;
 const Choice = styled.button<{ $active: boolean }>`min-height: 56px; padding: 10px 12px; border: 1px solid ${({ theme, $active }) => $active ? theme.colors.accent : theme.colors.border}; border-radius: ${({ theme }) => theme.radii.sm}; background: ${({ theme, $active }) => $active ? theme.colors.accentSubtle : theme.colors.surface}; color: ${({ theme }) => theme.colors.text}; text-align: left; cursor: pointer;`;
@@ -103,8 +125,106 @@ export default function StructurePage() {
     return <StagePanel><h2>{activeStage.title}</h2><p>{activeStage.instruction}</p><KnowledgeCheck questions={course.assessment} stages={course.stages} answers={assessmentAnswers} result={assessmentResult} onAnswer={(id, optionId) => setAssessmentAnswers((current) => ({ ...current, [id]: optionId }))} onSubmit={() => { const result = calculateAssessment(course.assessment, assessmentAnswers, course.profile.passScore); setAssessmentResult(result); setCompletedStageIds((current) => new Set(current).add('assessment')); }} onRetry={() => { setAssessmentAnswers({}); setAssessmentResult(null); }} />{assessmentResult ? <Inline wrap style={{ marginTop: 16 }}><Button onClick={() => navigate('/circuit')}>进入电路连接</Button><Button variant="secondary" onClick={() => { setMode('guided'); setActiveStageId(assessmentResult.reviewStageIds[0] ?? 'components'); }}>复习薄弱阶段</Button></Inline> : null}</StagePanel>;
   };
 
-  return <Page><PageHeader eyebrow="实训模块 / 结构认知" title="从整机构型到系统协同" description={`基于通用 Quad X 共性知识和 PX4 教学参考完成 ${course.profile.estimatedMinutes} 分钟结构训练。`} status={<Inline wrap><StatusBadge tone={assessmentResult?.passed ? 'success' : 'info'}>{assessmentResult ? `本次检查 ${assessmentResult.score}%` : `阶段 ${completedStageIds.size}/${course.stages.length}`}</StatusBadge>{query.isFetching ? <StatusBadge>同步中</StatusBadge> : null}</Inline>} actions={<Inline><ModeButton type="button" $active={mode === 'guided'} onClick={() => setMode('guided')}>引导课程</ModeButton><ModeButton type="button" $active={mode === 'explore'} onClick={() => setMode('explore')}>自由探索</ModeButton></Inline>} />
-    <Progress label="本次课程进度" value={progress} />
-    <Layout><aside>{mode === 'guided' ? <CourseStageNav stages={course.stages} activeId={activeStage.id} completedIds={completedStageIds} maxUnlockedIndex={maxUnlockedIndex} onSelect={setActiveStageId} /> : <Panel surface="subtle" style={{ padding: 14 }}><strong>自由探索模式</strong><p style={{ fontSize: 13 }}>使用系统和部件目录浏览，不改变课程进度。</p></Panel>}</aside><Stack gap={4}><WorkPanel surface="inverse"><Inline wrap style={{ justifyContent: 'space-between', marginBottom: 12 }}><div><strong>Quad X 程序化教学模型</strong><div style={{ marginTop: 4, fontSize: 12 }}>点击模型或右侧目录选择部件</div></div><ViewTabs>{(Object.keys(viewLabels) as StructureViewMode[]).map((view) => <Button key={view} type="button" variant={viewMode === view ? 'primary' : 'secondary'} onClick={() => setViewMode(view)}>{viewLabels[view]}</Button>)}</ViewTabs></Inline><Suspense fallback={<LoadingState label="正在加载三维教学模型" />}><StructureScene3D components={course.components} selectedComponentId={selectedComponent.id} selectedSystemId={viewMode === 'systems' ? selectedSystemId : null} viewMode={viewMode} onSelect={mode === 'guided' ? selectComponent : previewComponent} /></Suspense></WorkPanel>{stageContent()}{mode === 'guided' && activeStage.id !== 'assessment' ? <Button type="button" disabled={!canCompleteStage} onClick={completeStage}>完成本阶段并继续</Button> : null}</Stack><aside><ComponentInspector component={selectedComponent} system={selectedSystem} /><Panel surface="subtle" style={{ marginTop: 14, padding: 14 }}><strong>本次训练结果</strong><div style={{ marginTop: 7, fontSize: 13 }}>课程版本：{trainingResult.courseVersion}</div><div style={{ marginTop: 4, fontSize: 13 }}>已完成任务：{trainingResult.completedScenarioIds.length}</div><div style={{ marginTop: 4, fontSize: 13 }}>结果仅用于当前训练，尚未保存到学习档案。</div></Panel></aside></Layout>
-  </Page>;
+  return (
+    <Page>
+      <TrainingHeader
+        eyebrow="实训模块 / 结构认知"
+        title="从整机构型到系统协同"
+        meta={<>通用 Quad X · PX4 教学参考 · {course.profile.estimatedMinutes} 分钟</>}
+        status={query.isFetching ? <StatusBadge>同步中</StatusBadge> : null}
+        actions={
+          <ModeSwitch role="group" aria-label="课程模式">
+            <ModeButton
+              type="button"
+              $active={mode === 'guided'}
+              aria-pressed={mode === 'guided'}
+              onClick={() => setMode('guided')}
+            >
+              引导课程
+            </ModeButton>
+            <ModeButton
+              type="button"
+              $active={mode === 'explore'}
+              aria-pressed={mode === 'explore'}
+              onClick={() => setMode('explore')}
+            >
+              自由探索
+            </ModeButton>
+          </ModeSwitch>
+        }
+        progress={{
+          ariaLabel: '课程完成进度',
+          label: mode === 'guided' ? `当前：${activeStage.shortTitle}` : '当前：自由探索模式',
+          value: progress,
+          detail: assessmentResult
+            ? `本次检查 ${assessmentResult.score}%`
+            : `${completedStageIds.size}/${course.stages.length} 阶段 · ${progress}%`,
+        }}
+      />
+
+      {mode === 'guided' ? (
+        <CourseStageNav
+          stages={course.stages}
+          activeId={activeStage.id}
+          completedIds={completedStageIds}
+          maxUnlockedIndex={maxUnlockedIndex}
+          onSelect={setActiveStageId}
+        />
+      ) : (
+        <ExploreNotice>
+          <strong>自由探索模式</strong>
+          <span>按系统或部件浏览，不改变引导课程进度。</span>
+        </ExploreNotice>
+      )}
+
+      <Layout>
+        <Stack gap={4}>
+          <WorkPanel surface="inverse">
+            <Inline wrap style={{ justifyContent: 'space-between', marginBottom: 12 }}>
+              <div>
+                <strong>Quad X 程序化教学模型</strong>
+                <div style={{ marginTop: 4, fontSize: 12 }}>点击模型或右侧目录选择部件</div>
+              </div>
+              <ViewTabs>
+                {(Object.keys(viewLabels) as StructureViewMode[]).map((view) => (
+                  <Button
+                    key={view}
+                    type="button"
+                    variant={viewMode === view ? 'primary' : 'secondary'}
+                    onClick={() => setViewMode(view)}
+                  >
+                    {viewLabels[view]}
+                  </Button>
+                ))}
+              </ViewTabs>
+            </Inline>
+            <Suspense fallback={<LoadingState label="正在加载三维教学模型" />}>
+              <StructureScene3D
+                components={course.components}
+                selectedComponentId={selectedComponent.id}
+                selectedSystemId={viewMode === 'systems' ? selectedSystemId : null}
+                viewMode={viewMode}
+                onSelect={mode === 'guided' ? selectComponent : previewComponent}
+              />
+            </Suspense>
+          </WorkPanel>
+          {stageContent()}
+          {mode === 'guided' && activeStage.id !== 'assessment' ? (
+            <Button type="button" disabled={!canCompleteStage} onClick={completeStage}>
+              完成本阶段并继续
+            </Button>
+          ) : null}
+        </Stack>
+        <aside>
+          <ComponentInspector component={selectedComponent} system={selectedSystem} />
+          <Panel surface="subtle" style={{ marginTop: 14, padding: 14 }}>
+            <strong>本次训练结果</strong>
+            <div style={{ marginTop: 7, fontSize: 13 }}>课程版本：{trainingResult.courseVersion}</div>
+            <div style={{ marginTop: 4, fontSize: 13 }}>已完成任务：{trainingResult.completedScenarioIds.length}</div>
+            <div style={{ marginTop: 4, fontSize: 13 }}>结果仅用于当前训练，尚未保存到学习档案。</div>
+          </Panel>
+        </aside>
+      </Layout>
+    </Page>
+  );
 }
