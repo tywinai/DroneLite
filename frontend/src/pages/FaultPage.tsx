@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import styled from '@emotion/styled';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -18,19 +18,46 @@ import {
 } from '@/components/workbench';
 import {
   buildProbeIndex,
-  getDefaultScenario,
+  getProbe,
+  getScenario,
   parseFaultCourse,
-  type FaultProbe,
+  type FaultCourseContent,
   type FaultScenario,
 } from '@/components/fault/model';
+import {
+  applyRemedy,
+  createWorld,
+  explainInconsistency,
+  isVerified,
+  measure as measureProbe,
+  type FaultWorldState,
+  type MeasurementResult,
+} from '@/components/fault/simulation';
+import { ScenarioPicker } from '@/components/fault/ScenarioPicker';
+import { SystemDiagram2D } from '@/components/fault/SystemDiagram2D';
+import { FaultSceneFallback } from '@/components/fault/FaultSceneFallback';
+import { MultimeterPanel } from '@/components/fault/MultimeterPanel';
 import { fetchModuleSnapshot } from '@/services/api';
+
+const FaultScene3D = lazy(() =>
+  import('@/components/fault/FaultScene3D').then((module) => ({ default: module.FaultScene3D }))
+);
+
+type WorkbenchView = 'diagram' | 'scene' | 'list';
+
+interface EvidenceEntry {
+  probeId: string;
+  instrumentId: string;
+  result: MeasurementResult;
+  at: number;
+}
 
 const Page = styled(Stack)`
   gap: ${({ theme }) => theme.spacing[4]};
 `;
 
 const PanelHeading = styled.div`
-  margin-bottom: ${({ theme }) => theme.spacing[4]};
+  margin-bottom: ${({ theme }) => theme.spacing[3]};
 
   h2,
   h3 {
@@ -49,55 +76,36 @@ const PanelHeading = styled.div`
 const SymptomList = styled.ul`
   margin: 0;
   padding-left: 20px;
-  color: inherit;
   font-size: 14px;
   line-height: 1.9;
 `;
 
-const MeasureGrid = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: ${({ theme }) => theme.spacing[3]};
+const ViewTabs = styled(Inline)`
+  gap: ${({ theme }) => theme.spacing[2]};
+  margin-bottom: ${({ theme }) => theme.spacing[3]};
 `;
 
-const MeasureButton = styled.button<{ tested: boolean }>`
-  min-height: 132px;
-  padding: ${({ theme }) => theme.spacing[3]};
+const TabButton = styled.button<{ active: boolean }>`
+  min-height: 36px;
+  padding: 0 12px;
   border: 1px solid
-    ${({ theme, tested }) => (tested ? theme.colors.success : theme.colors.borderStrong)};
+    ${({ theme, active }) => (active ? theme.colors.accent : theme.colors.borderStrong)};
   border-radius: ${({ theme }) => theme.radii.sm};
-  background: ${({ theme, tested }) =>
-    tested ? theme.colors.successSubtle : theme.colors.surface};
+  background: ${({ theme, active }) => (active ? theme.colors.accentSubtle : theme.colors.surface)};
   color: ${({ theme }) => theme.colors.text};
-  text-align: left;
   cursor: pointer;
-  transition:
-    border-color ${({ theme }) => theme.transitions.fast},
-    background-color ${({ theme }) => theme.transitions.fast};
-
-  &:hover {
-    border-color: ${({ theme }) => theme.colors.accent};
-  }
 `;
 
-const MeasurementResult = styled.div`
-  margin-top: ${({ theme }) => theme.spacing[2]};
-  color: ${({ theme }) => theme.colors.text};
-  font-family: ${({ theme }) => theme.typography.mono};
-  font-size: 13px;
-  line-height: 1.6;
-`;
-
-const CauseList = styled.div`
+const OptionList = styled.div`
   display: grid;
   gap: ${({ theme }) => theme.spacing[2]};
 `;
 
-const CauseOption = styled.label<{ selected: boolean }>`
-  min-height: 52px;
+const OptionRow = styled.label<{ selected: boolean }>`
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing[3]};
+  min-height: 48px;
   padding: ${({ theme }) => theme.spacing[3]};
   border: 1px solid
     ${({ theme, selected }) => (selected ? theme.colors.accent : theme.colors.border)};
@@ -107,61 +115,46 @@ const CauseOption = styled.label<{ selected: boolean }>`
   cursor: pointer;
 
   input {
-    width: 18px;
-    height: 18px;
     margin: 0;
     accent-color: ${({ theme }) => theme.colors.accent};
   }
 `;
 
-function getProbeInstruction(probe: FaultProbe): string {
-  switch (probe.kind) {
-    case 'voltage-dc':
-      return '使用直流电压档，测量该供电测点。';
-    case 'usb-enum':
-      return '断开桨叶后接入 USB，观察飞控是否被识别。';
-    case 'continuity':
-      return '使用通断档检查该信号或供电通路。';
-    case 'prearm-flag':
-      return '查看地面站预飞/解锁相关状态标志。';
-    case 'motor-spin':
-      return '在拆桨安全条件下观察电机转向与转动。';
-    case 'rf-link':
-      return '检查遥控或图传链路状态。';
-    case 'sensor-status':
-      return '查看传感器健康或校准状态。';
-    default:
-      return '按课程要求执行该测点测量。';
-  }
-}
+const EvidenceList = styled.ul`
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: ${({ theme }) => theme.spacing[2]};
 
-function getHint(checkedCount: number, requiredCount: number, ladder: string[]): string {
+  li {
+    padding: ${({ theme }) => theme.spacing[2]};
+    border: 1px solid ${({ theme }) => theme.colors.border};
+    border-radius: ${({ theme }) => theme.radii.sm};
+    font-family: ${({ theme }) => theme.typography.mono};
+    font-size: 12px;
+    line-height: 1.5;
+  }
+`;
+
+function getHint(measuredCount: number, requiredCount: number, ladder: string[]): string {
   if (ladder.length === 0) {
-    if (checkedCount === 0) {
-      return '先从电源入口开始，沿供电链路由上游向下游测量。';
-    }
-    if (checkedCount < requiredCount) {
-      return '继续补充关键测点证据，不要只凭单个读数下结论。';
-    }
+    if (measuredCount === 0) return '先从电源入口开始，沿供电链路由上游向下游测量。';
+    if (measuredCount < requiredCount) return '继续补充关键测点证据，不要只凭单个读数下结论。';
     return '证据已基本齐全。逐项核对哪个候选原因能够同时解释全部测量结果。';
   }
-
-  if (checkedCount <= 0) {
-    return ladder[0];
-  }
-  if (checkedCount < requiredCount) {
-    const index = Math.min(checkedCount, ladder.length - 1);
-    return ladder[index];
+  if (measuredCount <= 0) return ladder[0];
+  if (measuredCount < requiredCount) {
+    return ladder[Math.min(measuredCount, ladder.length - 1)];
   }
   return ladder[ladder.length - 1];
 }
 
-function resolveMeasurementText(scenario: FaultScenario, probeId: string): string {
-  const reference = scenario.referenceMeasurements?.[probeId];
-  if (reference) {
-    return reference;
-  }
-  return '该测点读数待仿真内核计算。当前案例尚未提供参考测量值。';
+function createSession(course: FaultCourseContent, scenarioId: string) {
+  return {
+    scenarioId,
+    world: createWorld(course, scenarioId),
+  };
 }
 
 export default function FaultPage() {
@@ -174,67 +167,162 @@ export default function FaultPage() {
     () => (data ? parseFaultCourse(data.content) : null),
     [data]
   );
-  const scenario = useMemo(
-    () => (course ? getDefaultScenario(course) : undefined),
-    [course]
-  );
+
+  const [scenarioId, setScenarioId] = useState<string | null>(null);
+  const [world, setWorld] = useState<FaultWorldState | null>(null);
+  const [view, setView] = useState<WorkbenchView>('diagram');
+  const [selectedProbeId, setSelectedProbeId] = useState<string | null>(null);
+  const [instrumentId, setInstrumentId] = useState('dmm-vdc');
+  const [hypotheses, setHypotheses] = useState<string[]>([]);
+  const [evidence, setEvidence] = useState<EvidenceEntry[]>([]);
+  const [selectedCauseId, setSelectedCauseId] = useState('');
+  const [causeSubmitted, setCauseSubmitted] = useState(false);
+  const [causeFeedback, setCauseFeedback] = useState<string | null>(null);
+  const [verified, setVerified] = useState(false);
+  const [verifyFeedback, setVerifyFeedback] = useState<string | null>(null);
+  const [lastResult, setLastResult] = useState<MeasurementResult | null>(null);
+
+  const scenario: FaultScenario | undefined = useMemo(() => {
+    if (!course || !scenarioId) return undefined;
+    return getScenario(course, scenarioId);
+  }, [course, scenarioId]);
+
   const probeIndex = useMemo(
-    () => (course ? buildProbeIndex(course) : new Map<string, FaultProbe>()),
+    () => (course ? buildProbeIndex(course) : new Map()),
     [course]
   );
 
-  const measurementEntries = useMemo(() => {
-    if (!scenario) {
-      return [] as Array<{ id: string; probe: FaultProbe; result: string }>;
+  const measuredProbeIds = useMemo(
+    () => [...new Set(evidence.map((item) => item.probeId))],
+    [evidence]
+  );
+
+  const requiredMet = useMemo(() => {
+    if (!scenario) return false;
+    return scenario.requiredProbeIds.every((id) => measuredProbeIds.includes(id));
+  }, [measuredProbeIds, scenario]);
+
+  const selectedProbe = selectedProbeId && course ? getProbe(course, selectedProbeId) ?? null : null;
+
+  useEffect(() => {
+    if (!selectedProbe) return;
+    if (!selectedProbe.compatibleInstrumentIds.includes(instrumentId)) {
+      setInstrumentId(selectedProbe.compatibleInstrumentIds[0] ?? 'dmm-vdc');
     }
-    return scenario.visibleProbeIds.flatMap((id) => {
-      const probe = probeIndex.get(id);
-      if (!probe) {
-        return [];
-      }
-      return [
-        {
-          id,
-          probe,
-          result: resolveMeasurementText(scenario, id),
-        },
-      ];
-    });
-  }, [probeIndex, scenario]);
+  }, [instrumentId, selectedProbe]);
 
-  const causes = scenario?.causeOptions ?? [];
-  const answer = scenario?.correctCauseIds[0] ?? '';
-  const requiredEvidenceCount = scenario
-    ? Math.min(scenario.requiredProbeIds.length || 4, measurementEntries.length)
+  const progress = scenario
+    ? Math.round((measuredProbeIds.length / Math.max(scenario.visibleProbeIds.length, 1)) * 100)
     : 0;
 
-  const [checked, setChecked] = useState<string[]>([]);
-  const [selectedCause, setSelectedCause] = useState('');
-  const [submitted, setSubmitted] = useState(false);
-
-  const progress = measurementEntries.length
-    ? Math.round((checked.length / measurementEntries.length) * 100)
-    : 0;
-  const result = submitted ? (selectedCause === answer ? 'correct' : 'wrong') : null;
-  const canSubmit =
-    Boolean(selectedCause) && checked.length >= requiredEvidenceCount && requiredEvidenceCount > 0;
   const parseFailed = Boolean(data) && !course;
-  const hasCase = Boolean(course && scenario && measurementEntries.length > 0 && causes.length > 0 && answer);
 
-  const measure = (id: string) => {
-    setChecked((current) => (current.includes(id) ? current : [...current, id]));
-    setSubmitted(false);
+  const startScenario = (id: string) => {
+    if (!course) return;
+    const session = createSession(course, id);
+    setScenarioId(id);
+    setWorld(session.world);
+    setView('diagram');
+    setSelectedProbeId(null);
+    setInstrumentId('dmm-vdc');
+    setHypotheses([]);
+    setEvidence([]);
+    setLastResult(null);
+    setSelectedCauseId('');
+    setCauseSubmitted(false);
+    setCauseFeedback(null);
+    setVerified(false);
+    setVerifyFeedback(null);
   };
 
   const resetCase = () => {
-    setChecked([]);
-    setSelectedCause('');
-    setSubmitted(false);
+    if (!course || !scenarioId) return;
+    startScenario(scenarioId);
+  };
+
+  const backToLibrary = () => {
+    setScenarioId(null);
+    setWorld(null);
+    setEvidence([]);
+    setCauseSubmitted(false);
+    setVerified(false);
+    setCauseFeedback(null);
+    setVerifyFeedback(null);
+  };
+
+  const handleSelectProbe = (probeId: string) => {
+    setSelectedProbeId(probeId);
+    setLastResult(null);
+    if (!course) return;
+    const probe = getProbe(course, probeId);
+    if (probe && !probe.compatibleInstrumentIds.includes(instrumentId)) {
+      setInstrumentId(probe.compatibleInstrumentIds[0] ?? 'dmm-vdc');
+    }
+  };
+
+  const handleMeasure = () => {
+    if (!course || !world || !selectedProbeId || !scenario) return;
+    const result = measureProbe(world, course, selectedProbeId, instrumentId);
+    setLastResult(result);
+    // Only successful measurements count as evidence for root-cause gating.
+    if (result.ok) {
+      setEvidence((current) => [
+        ...current.filter((item) => item.probeId !== selectedProbeId),
+        { probeId: selectedProbeId, instrumentId, result, at: Date.now() },
+      ]);
+    }
+    setVerified(false);
+    setVerifyFeedback(null);
+  };
+
+  const handleSubmitCause = () => {
+    if (!course || !world || !scenario || !selectedCauseId || !requiredMet) return;
+    setCauseSubmitted(true);
+    setCauseFeedback(explainInconsistency(world, course, scenario, selectedCauseId));
+    setVerified(false);
+  };
+
+  const handleRemedy = (remedyId: string) => {
+    if (!course || !world || !causeSubmitted) return;
+    const next = applyRemedy(world, course, remedyId);
+    setWorld(next);
+    setVerified(false);
+    setVerifyFeedback(null);
+    setLastResult(null);
+    // Refresh measured texts for already measured probes under new world
+    setEvidence((current) =>
+      current.map((entry) => ({
+        ...entry,
+        result: measureProbe(next, course, entry.probeId, entry.instrumentId),
+      }))
+    );
+  };
+
+  const handleVerify = () => {
+    if (!course || !world || !scenario) return;
+    if (world.appliedRemedies.length === 0) {
+      setVerified(false);
+      setVerifyFeedback('请先执行维修处置，再进行验证。');
+      return;
+    }
+    const ok = isVerified(world, course, scenario);
+    setVerified(ok);
+    setVerifyFeedback(
+      ok
+        ? '验证通过：关键测点已恢复健康，故障已清除。'
+        : '验证未通过：请确认已执行正确处置，并复测验证测点。'
+    );
+  };
+
+  const toggleHypothesis = (id: string) => {
+    setHypotheses((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
+    );
   };
 
   const title = scenario
     ? `故障诊断：${scenario.title}`
-    : '故障诊断：建立飞控不上电的证据链';
+    : '故障诊断：高级排故工作台';
 
   return (
     <Page>
@@ -243,25 +331,37 @@ export default function FaultPage() {
         title={title}
         meta={
           scenario
-            ? `${scenario.summary} · 观察现象 · 测量取证 · 依据证据判断原因`
-            : '观察现象 · 测量供电链路 · 依据证据判断原因'
+            ? `${scenario.summary} · 观察 → 假设 → 测量 → 定位 → 修复 → 验证`
+            : '选择案例 · 建立证据链 · 完成闭环验证'
         }
         status={
-          <StatusBadge tone={isFetching && data ? 'info' : result === 'correct' ? 'success' : 'neutral'}>
+          <StatusBadge
+            tone={
+              isFetching && data
+                ? 'info'
+                : verified
+                  ? 'success'
+                  : causeSubmitted
+                    ? 'warning'
+                    : 'neutral'
+            }
+          >
             {isFetching && data
               ? '正在同步'
-              : result === 'correct'
-                ? '诊断完成'
-                : `已测 ${checked.length}/${measurementEntries.length}`}
+              : verified
+                ? '验证通过'
+                : scenario
+                  ? `已测 ${measuredProbeIds.length}/${scenario.visibleProbeIds.length}`
+                  : '选择案例'}
           </StatusBadge>
         }
         progress={
-          !isLoading && !isError && !parseFailed && measurementEntries.length > 0
+          !isLoading && !isError && !parseFailed && scenario
             ? {
                 ariaLabel: '诊断进度',
-                label: `当前：${result === 'correct' ? '诊断完成' : '证据测量'}`,
-                value: progress,
-                detail: `已测 ${checked.length}/${measurementEntries.length} · ${progress}%`,
+                label: verified ? '当前：验证通过' : causeSubmitted ? '当前：处置验证' : '当前：证据测量',
+                value: verified ? 100 : progress,
+                detail: `已测 ${measuredProbeIds.length}/${scenario.visibleProbeIds.length} · ${progress}%`,
               }
             : undefined
         }
@@ -280,21 +380,31 @@ export default function FaultPage() {
           description="服务端返回的 faultCourse 缺少关键字段或引用关系错误，请修复内容后重新加载。"
         />
       ) : null}
-      {!isLoading && !isError && !parseFailed && !hasCase ? (
-        <EmptyState
-          title="诊断案例尚未配置"
-          description="当前案例缺少测点或候选原因，请稍后重新加载。"
-        />
+      {!isLoading && !isError && course && course.scenarios.length === 0 ? (
+        <EmptyState title="诊断案例尚未配置" description="课程中没有可用案例。" />
       ) : null}
 
-      {!isLoading && !isError && hasCase && scenario ? (
+      {!isLoading && !isError && course && !scenarioId ? (
+        <ScenarioPicker scenarios={course.scenarios} onSelect={startScenario} />
+      ) : null}
+
+      {!isLoading && !isError && course && scenario && world ? (
         <>
+          <Inline wrap style={{ gap: 8 }}>
+            <Button type="button" variant="secondary" onClick={backToLibrary}>
+              返回案例库
+            </Button>
+            <Button type="button" variant="secondary" onClick={resetCase}>
+              重置本案例
+            </Button>
+          </Inline>
+
           <WorkspaceLayout asideWidth="360px">
             <Stack gap={4}>
               <WorkPanel surface="inverse">
                 <PanelHeading>
-                  <h2>可观察现象</h2>
-                  <p>案例开始时只提供现场现象，测量值需要由你逐项获取。</p>
+                  <h2>1. 可观察现象</h2>
+                  <p>仅展示现场现象，不预暴露测点读数。</p>
                 </PanelHeading>
                 <SymptomList>
                   {scenario.symptoms.map((symptom) => (
@@ -305,89 +415,223 @@ export default function FaultPage() {
 
               <WorkPanel>
                 <PanelHeading>
-                  <h2>测量记录</h2>
-                  <p>每次测量会揭示一个读数。建议按电源入口到控制端的顺序排查。</p>
+                  <h2>3. 测点与仪表</h2>
+                  <p>在系统图 / 3D / 列表中选择测点，再用虚拟仪表测量。</p>
                 </PanelHeading>
-                <MeasureGrid>
-                  {measurementEntries.map(({ id, probe, result: finding }) => {
-                    const tested = checked.includes(id);
-                    return (
-                      <MeasureButton
-                        key={id}
-                        type="button"
-                        tested={tested}
-                        aria-expanded={tested}
-                        aria-controls={`measurement-${id}`}
-                        onClick={() => measure(id)}
-                      >
-                        <Inline style={{ justifyContent: 'space-between' }}>
-                          <strong>{probe.label}</strong>
-                          <StatusBadge tone={tested ? 'success' : 'neutral'}>
-                            {tested ? '已记录' : '待测量'}
-                          </StatusBadge>
-                        </Inline>
-                        <div style={{ marginTop: 8, fontSize: 13, lineHeight: 1.6 }}>
-                          {tested ? '点击可复核读数' : getProbeInstruction(probe)}
-                        </div>
-                        {tested ? (
-                          <MeasurementResult id={`measurement-${id}`} role="status">
-                            {finding}
-                          </MeasurementResult>
-                        ) : null}
-                      </MeasureButton>
-                    );
-                  })}
-                </MeasureGrid>
+                <ViewTabs wrap>
+                  {(
+                    [
+                      ['diagram', '系统框图'],
+                      ['scene', '3D 机身'],
+                      ['list', '测点列表'],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <TabButton
+                      key={id}
+                      type="button"
+                      active={view === id}
+                      aria-pressed={view === id}
+                      onClick={() => setView(id)}
+                    >
+                      {label}
+                    </TabButton>
+                  ))}
+                </ViewTabs>
+
+                {view === 'diagram' ? (
+                  <SystemDiagram2D
+                    course={course}
+                    scenario={scenario}
+                    selectedProbeId={selectedProbeId}
+                    measuredProbeIds={measuredProbeIds}
+                    onSelectProbe={handleSelectProbe}
+                  />
+                ) : null}
+                {view === 'list' ? (
+                  <FaultSceneFallback
+                    course={course}
+                    scenario={scenario}
+                    selectedProbeId={selectedProbeId}
+                    measuredProbeIds={measuredProbeIds}
+                    onSelectProbe={handleSelectProbe}
+                  />
+                ) : null}
+                {view === 'scene' ? (
+                  <Suspense fallback={<LoadingState label="正在加载 3D 场景" />}>
+                    <FaultScene3D
+                      course={course}
+                      scenario={scenario}
+                      selectedProbeId={selectedProbeId}
+                      measuredProbeIds={measuredProbeIds}
+                      onSelectProbe={handleSelectProbe}
+                    />
+                  </Suspense>
+                ) : null}
+
+                <div style={{ marginTop: 16 }}>
+                  <MultimeterPanel
+                    course={course}
+                    probe={selectedProbe}
+                    instrumentId={instrumentId}
+                    onInstrumentChange={(id) => {
+                      setInstrumentId(id);
+                      setLastResult(null);
+                    }}
+                    onMeasure={handleMeasure}
+                    lastResult={lastResult}
+                  />
+                </div>
+              </WorkPanel>
+
+              <WorkPanel>
+                <PanelHeading>
+                  <h2>证据本</h2>
+                  <p>已记录 {evidence.length} 条测量。提交根因前需覆盖全部关键测点。</p>
+                </PanelHeading>
+                {evidence.length === 0 ? (
+                  <p style={{ margin: 0, fontSize: 13, opacity: 0.75 }}>尚未测量。请选择测点并点击“测量”。</p>
+                ) : (
+                  <EvidenceList>
+                    {evidence.map((entry) => {
+                      const probe = probeIndex.get(entry.probeId);
+                      return (
+                        <li key={`${entry.probeId}-${entry.at}`}>
+                          <div>{probe?.label ?? entry.probeId}</div>
+                          <div>
+                            {entry.result.ok
+                              ? entry.result.valueText
+                              : entry.result.warning ?? entry.result.valueText}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </EvidenceList>
+                )}
               </WorkPanel>
             </Stack>
 
             <Stack gap={4}>
               <WorkPanel>
                 <PanelHeading>
-                  <h3>诊断结论</h3>
-                  <p>至少完成 {requiredEvidenceCount} 个测点后，才能提交诊断。</p>
+                  <h3>2. 假设</h3>
+                  <p>可多选，帮助整理排查方向（不直接判分）。</p>
                 </PanelHeading>
-                <CauseList>
-                  {causes.map((cause) => (
-                    <CauseOption key={cause.id} selected={selectedCause === cause.id}>
+                <OptionList>
+                  {scenario.hypothesisOptions.map((option) => (
+                    <OptionRow key={option.id} selected={hypotheses.includes(option.id)}>
+                      <input
+                        type="checkbox"
+                        checked={hypotheses.includes(option.id)}
+                        onChange={() => toggleHypothesis(option.id)}
+                      />
+                      <span>{option.label}</span>
+                    </OptionRow>
+                  ))}
+                </OptionList>
+              </WorkPanel>
+
+              <WorkPanel>
+                <PanelHeading>
+                  <h3>4. 根因定位</h3>
+                  <p>
+                    需测完关键测点（{scenario.requiredProbeIds.length}）后才能提交。当前已覆盖{' '}
+                    {scenario.requiredProbeIds.filter((id) => measuredProbeIds.includes(id)).length}/
+                    {scenario.requiredProbeIds.length}。
+                  </p>
+                </PanelHeading>
+                <OptionList>
+                  {scenario.causeOptions.map((cause) => (
+                    <OptionRow key={cause.id} selected={selectedCauseId === cause.id}>
                       <input
                         type="radio"
                         name="fault-cause"
                         value={cause.id}
-                        checked={selectedCause === cause.id}
+                        checked={selectedCauseId === cause.id}
+                        aria-label={cause.label}
                         onChange={() => {
-                          setSelectedCause(cause.id);
-                          setSubmitted(false);
+                          setSelectedCauseId(cause.id);
+                          setCauseSubmitted(false);
+                          setCauseFeedback(null);
                         }}
                       />
                       <span>{cause.label}</span>
-                    </CauseOption>
+                    </OptionRow>
                   ))}
-                </CauseList>
+                </OptionList>
                 <Inline wrap style={{ marginTop: 16 }}>
-                  <Button type="button" disabled={!canSubmit} onClick={() => setSubmitted(true)}>
+                  <Button
+                    type="button"
+                    disabled={!selectedCauseId || !requiredMet}
+                    onClick={handleSubmitCause}
+                  >
                     提交诊断
-                  </Button>
-                  <Button type="button" variant="secondary" onClick={resetCase}>
-                    重新开始
                   </Button>
                 </Inline>
               </WorkPanel>
 
+              <WorkPanel>
+                <PanelHeading>
+                  <h3>5. 维修处置</h3>
+                  <p>提交根因后可执行处置；处置会改变仿真世界状态。</p>
+                </PanelHeading>
+                <Inline wrap style={{ gap: 8 }}>
+                  {scenario.allowedRemedyIds.map((remedyId) => {
+                    const remedy = course.remedies.find((item) => item.id === remedyId);
+                    if (!remedy) return null;
+                    return (
+                      <Button
+                        key={remedyId}
+                        type="button"
+                        variant="secondary"
+                        disabled={!causeSubmitted}
+                        onClick={() => handleRemedy(remedyId)}
+                      >
+                        {remedy.label}
+                      </Button>
+                    );
+                  })}
+                </Inline>
+                {world.appliedRemedies.length > 0 ? (
+                  <p style={{ margin: '12px 0 0', fontSize: 13 }}>
+                    已执行：{world.appliedRemedies.join('、')}
+                  </p>
+                ) : null}
+              </WorkPanel>
+
+              <WorkPanel>
+                <PanelHeading>
+                  <h3>6. 复测验证</h3>
+                  <p>处置后验证故障是否清除、关键测点是否恢复。</p>
+                </PanelHeading>
+                <Button
+                  type="button"
+                  disabled={!causeSubmitted || world.appliedRemedies.length === 0}
+                  onClick={handleVerify}
+                  aria-label="执行验证"
+                >
+                  执行验证
+                </Button>
+              </WorkPanel>
+
               <FeedbackBanner tone="info" title="推理提示">
-                {getHint(checked.length, requiredEvidenceCount, scenario.hintLadder)}
+                {getHint(measuredProbeIds.length, scenario.requiredProbeIds.length, scenario.hintLadder)}
               </FeedbackBanner>
             </Stack>
           </WorkspaceLayout>
 
-          {result === 'correct' ? (
-            <FeedbackBanner tone="success" title="诊断正确">
-              你已用关键测点证据完成排除。下一步可进入维修方案讨论。
+          {causeSubmitted && causeFeedback ? (
+            <FeedbackBanner
+              tone={scenario.correctCauseIds.includes(selectedCauseId) ? 'success' : 'danger'}
+              title={
+                scenario.correctCauseIds.includes(selectedCauseId) ? '诊断正确' : '诊断需要修正'
+              }
+            >
+              {causeFeedback}
             </FeedbackBanner>
           ) : null}
-          {result === 'wrong' ? (
-            <FeedbackBanner tone="danger" title="诊断需要修正">
-              当前结论还不能同时解释全部读数。重新比较相邻测点的变化位置，再调整结论。
+          {verifyFeedback ? (
+            <FeedbackBanner tone={verified ? 'success' : 'warning'} title={verified ? '验证通过' : '验证未通过'}>
+              {verifyFeedback}
             </FeedbackBanner>
           ) : null}
         </>

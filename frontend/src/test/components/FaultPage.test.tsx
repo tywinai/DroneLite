@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@emotion/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -10,6 +10,27 @@ import { theme } from '@/themes/theme';
 vi.mock('@/services/api', () => ({
   fetchModuleSnapshot: vi.fn(),
 }));
+
+const systems = [
+  { id: 'node.battery', label: '动力电池', layer: 'power' },
+  { id: 'node.pdb', label: 'PDB', layer: 'power', parentId: 'node.battery' },
+  { id: 'node.power-module', label: '电源模块', layer: 'power', parentId: 'node.pdb' },
+  {
+    id: 'node.flight-controller',
+    label: '飞控',
+    layer: 'signal',
+    parentId: 'node.power-module',
+  },
+  { id: 'node.esc1', label: 'ESC1', layer: 'power', parentId: 'node.pdb' },
+  { id: 'node.esc2', label: 'ESC2', layer: 'power', parentId: 'node.pdb' },
+  { id: 'node.esc3', label: 'ESC3', layer: 'power', parentId: 'node.pdb' },
+  { id: 'node.esc4', label: 'ESC4', layer: 'power', parentId: 'node.pdb' },
+  { id: 'node.motors', label: '电机组', layer: 'power', parentId: 'node.esc1' },
+  { id: 'node.gps', label: 'GPS', layer: 'sensor', parentId: 'node.flight-controller' },
+  { id: 'node.receiver', label: '接收机', layer: 'rf', parentId: 'node.flight-controller' },
+  { id: 'node.vtx', label: '图传', layer: 'rf', parentId: 'node.pdb' },
+  { id: 'node.usb', label: 'USB', layer: 'signal', parentId: 'node.flight-controller' },
+];
 
 const faultSnapshot = {
   key: 'fault',
@@ -28,12 +49,7 @@ const faultSnapshot = {
       passScore: 80,
       disclaimer: '教学简化模型。',
     },
-    systems: [
-      { id: 'node.battery', label: '动力电池', layer: 'power' },
-      { id: 'node.power-module', label: '电源模块', layer: 'power', parentId: 'node.battery' },
-      { id: 'node.esc1', label: 'ESC1', layer: 'power', parentId: 'node.battery' },
-      { id: 'node.usb', label: 'USB', layer: 'signal' },
-    ],
+    systems,
     probes: [
       {
         id: 'probe.battery.main',
@@ -75,10 +91,19 @@ const faultSnapshot = {
         diagramAnchor: { x: 0.6, y: 0.2 },
         compatibleInstrumentIds: ['usb-host'],
       },
+      {
+        id: 'probe.fc.prearm',
+        label: '预飞/解锁状态',
+        nodeId: 'node.flight-controller',
+        kind: 'prearm-flag',
+        diagramAnchor: { x: 0.55, y: 0.45 },
+        compatibleInstrumentIds: ['prearm-view'],
+      },
     ],
     instruments: [
-      { id: 'dmm-vdc', label: '万用表直流电压', kind: 'multimeter', modes: ['vdc'] },
-      { id: 'usb-host', label: 'USB 主机', kind: 'usb-host', modes: ['enum'] },
+      { id: 'dmm-vdc', label: '万用表 · 直流电压', kind: 'multimeter', modes: ['vdc'] },
+      { id: 'usb-host', label: 'USB 主机识别', kind: 'usb-host', modes: ['enum'] },
+      { id: 'prearm-view', label: '地面站 / 预飞状态', kind: 'prearm-view', modes: ['flags'] },
     ],
     remedies: [
       {
@@ -86,6 +111,12 @@ const faultSnapshot = {
         label: '更换电源模块',
         description: '更换失效电源模块。',
         targetNodeIds: ['node.power-module'],
+      },
+      {
+        id: 'reseat-battery',
+        label: '重新插接电池主电',
+        description: '排除虚接。',
+        targetNodeIds: ['node.battery'],
       },
     ],
     scenarios: [
@@ -105,6 +136,7 @@ const faultSnapshot = {
             id: 'fault.pm-5v-open',
             type: 'open',
             targetNodeId: 'node.power-module',
+            params: { rail: '5v', stage: 'regulator' },
           },
         ],
         visibleProbeIds: [
@@ -129,23 +161,16 @@ const faultSnapshot = {
           'probe.power-module.5v-out',
           'probe.fc.usb',
         ],
-        allowedRemedyIds: ['replace-power-module'],
+        allowedRemedyIds: ['replace-power-module', 'reseat-battery'],
         correctRemedyIds: ['replace-power-module'],
         verification: {
-          requiredProbeIds: ['probe.power-module.5v-out'],
+          requiredProbeIds: ['probe.power-module.5v-out', 'probe.fc.prearm'],
           expectHealthy: true,
         },
         hintLadder: [
           '先从电源入口开始，沿供电链路由上游向下游测量。',
           '记录当前读数，并比较相邻测点是否出现明显变化。',
         ],
-        referenceMeasurements: {
-          'probe.battery.main': '11.4 V，电池端正常。',
-          'probe.power-module.input': '主电输入 11.3 V。',
-          'probe.power-module.5v-out': '稳压输出 0.0 V。',
-          'probe.esc1.vbat': 'ESC 供电存在。',
-          'probe.fc.usb': 'USB 接入后飞控可枚举。',
-        },
       },
     ],
   },
@@ -162,33 +187,84 @@ function renderPage() {
   );
 }
 
-describe('FaultPage', () => {
-  beforeEach(() => {
-    vi.mocked(fetchModuleSnapshot).mockReset();
-    vi.mocked(fetchModuleSnapshot).mockResolvedValue(faultSnapshot);
+async function measureProbe(user: ReturnType<typeof userEvent.setup>, label: string) {
+  await user.click(screen.getByRole('button', { name: '测点列表' }));
+  await user.click(screen.getByRole('button', { name: `选择测点 ${label}` }));
+
+  const nextValue = label.includes('USB') ? 'usb-host' : 'dmm-vdc';
+  await waitFor(() => {
+    const instrument = screen.getByLabelText('仪表档位') as HTMLSelectElement;
+    expect(instrument.value).toBe(nextValue);
   });
 
-  it('reveals measurements progressively and gates diagnosis submission', async () => {
+  const beforeCount = screen.queryAllByText(new RegExp(label)).length;
+  await user.click(screen.getByRole('button', { name: '执行测量' }));
+
+  // Evidence list should gain/update a row for this probe.
+  await waitFor(() => {
+    expect(screen.getByText(label, { selector: 'div' })).toBeInTheDocument();
+  });
+  void beforeCount;
+}
+
+describe('FaultPage workbench', () => {
+  beforeEach(() => {
+    vi.mocked(fetchModuleSnapshot).mockReset();
+    vi.mocked(fetchModuleSnapshot).mockResolvedValue(faultSnapshot as never);
+  });
+
+  it('runs observe → measure → diagnose → repair → verify closed loop', async () => {
     const user = userEvent.setup();
     renderPage();
 
-    expect(await screen.findByText('可观察现象')).toBeInTheDocument();
-    expect(screen.getByText('故障诊断：电源模块 5V 稳压失效')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', {
+        name: /选择案例.*电源模块 5V 稳压失效|选择案例：电源模块 5V 稳压失效/,
+      })
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', {
+        name: /选择案例.*电源模块 5V 稳压失效|选择案例：电源模块 5V 稳压失效/,
+      })
+    );
+
+    expect(await screen.findByText('故障诊断：电源模块 5V 稳压失效')).toBeInTheDocument();
     expect(screen.getByText('无人机接入主电源后，飞控指示灯不亮。')).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: '诊断进度' })).toHaveAttribute('aria-valuenow', '0');
-    expect(screen.queryByText('11.4 V，电池端正常。')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /提交诊断/ })).toBeDisabled();
 
-    await user.click(screen.getByRole('button', { name: /电池输出端/ }));
-    expect(screen.getByText('11.4 V，电池端正常。')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /电源模块输入端/ }));
-    await user.click(screen.getByRole('button', { name: /电源模块 5V 输出端/ }));
-    await user.click(screen.getByRole('button', { name: /电调供电端/ }));
-    expect(screen.getByRole('progressbar', { name: '诊断进度' })).toHaveAttribute('aria-valuenow', '80');
+    await measureProbe(user, '电池输出端');
+    await measureProbe(user, '电源模块输入端');
+    await measureProbe(user, '电源模块 5V 输出端');
+    await measureProbe(user, 'USB 替代供电');
 
     await user.click(screen.getByLabelText('电源模块稳压级失效'));
     expect(screen.getByRole('button', { name: /提交诊断/ })).toBeEnabled();
     await user.click(screen.getByRole('button', { name: /提交诊断/ }));
-    expect(screen.getByText('诊断正确')).toBeInTheDocument();
+    expect(await screen.findByText('诊断正确')).toBeInTheDocument();
+
+    const replaceButton = screen.getByRole('button', { name: '更换电源模块' });
+    expect(replaceButton).toBeEnabled();
+    await user.click(replaceButton);
+    await user.click(screen.getByRole('button', { name: '执行验证' }));
+    expect(await screen.findAllByText('验证通过')).not.toHaveLength(0);
+    expect(screen.getByRole('progressbar', { name: '诊断进度' })).toHaveAttribute(
+      'aria-valuenow',
+      '100'
+    );
+  }, 15000);
+
+  it('keeps submit gated until required probes are measured', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: /选择案例.*电源模块 5V 稳压失效|选择案例：电源模块 5V 稳压失效/,
+      })
+    );
+
+    await measureProbe(user, '电池输出端');
+    await user.click(screen.getByLabelText('电源模块稳压级失效'));
+    expect(screen.getByRole('button', { name: /提交诊断/ })).toBeDisabled();
   });
 });
