@@ -342,3 +342,36 @@
 ### Next Steps
 
 - None - task complete
+
+
+## Session 11: 统一五个实训模块紧凑顶栏
+
+**Date**: 2026-07-17
+**Task**: 统一五个实训模块紧凑顶栏
+**Branch**: `main`
+
+### Summary
+
+将结构、电路、装配、故障和飞行模块的课程标题、进度、状态与操作统一合并进 72px 应用顶栏；桌面采用两行课程身份与单行进度操作，移动端保留触控尺寸，并移除各页面重复摘要区。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `0a0af80` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

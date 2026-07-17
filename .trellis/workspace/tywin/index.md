@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 10
+- **Total Sessions**: 11
 - **Last Active**: 2026-07-17
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~344 | Active |
+| `journal-1.md` | ~377 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 11 | 2026-07-17 | 统一五个实训模块紧凑顶栏 | `0a0af80` | `main` |
 | 10 | 2026-07-17 | 完成电路连接自由布线工作台重构 | `9a50f75` | `main` |
 | 9 | 2026-07-16 | 完成双虚拟摇杆与紧凑飞行阶段布局 | `e245bb3` | `main` |
 | 8 | 2026-07-16 | 高精度飞行模型与高度参照 | `49e817e`, `64e80b8` | `main` |
