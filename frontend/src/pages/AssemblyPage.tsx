@@ -6,31 +6,21 @@ import {
   ErrorState,
   Inline,
   LoadingState,
-  Progress,
   Stack,
   StatusBadge,
 } from '@/components/ui/primitives';
 import { FeedbackBanner, TrainingHeader, WorkPanel, WorkspaceLayout } from '@/components/workbench';
 import { AssemblyScene3D } from '@/components/assembly/AssemblyScene3D';
-import { stepSlotGroups } from '@/components/assembly/model';
+import {
+  getNextPendingSlotId,
+  getSceneByStepId,
+  getStepTargetCount,
+  isStepTargetComplete,
+  resolveAssemblyCourse,
+  stepSlotGroups,
+  type AssemblyPartDefinition,
+} from '@/components/assembly/model';
 import { fetchModuleSnapshot } from '@/services/api';
-
-interface PartDefinition {
-  id: string;
-  name: string;
-  icon: string;
-  spec: string;
-  note: string;
-}
-
-interface AssemblyStep {
-  id: string;
-  title: string;
-  slot: string;
-  partId: string;
-  instruction: string;
-  inspection: string;
-}
 
 type Feedback = {
   tone: 'info' | 'success' | 'warning' | 'danger';
@@ -44,9 +34,12 @@ const Page = styled.div`
 `;
 
 const AssemblyWorkspace = styled(WorkspaceLayout)`
+  width: 100%;
+  min-width: 0;
   grid-template-areas: 'main aside';
 
   > [data-area='main'] {
+    min-width: 0;
     grid-area: main;
   }
 
@@ -55,9 +48,25 @@ const AssemblyWorkspace = styled(WorkspaceLayout)`
   }
 
   @media (max-width: 1100px) {
+    grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
-      'aside'
-      'main';
+      'current'
+      'main'
+      'inventory';
+
+    > [data-area='aside'] {
+      display: contents;
+    }
+
+    > [data-area='aside'] > [data-panel='current'] {
+      min-width: 0;
+      grid-area: current;
+    }
+
+    > [data-area='aside'] > [data-panel='inventory'] {
+      min-width: 0;
+      grid-area: inventory;
+    }
   }
 `;
 
@@ -67,20 +76,28 @@ const InventoryGrid = styled.div`
   gap: ${({ theme }) => theme.spacing[3]};
 `;
 
-const PartCard = styled.button<{ placed?: boolean; selected?: boolean }>`
+const PartCard = styled.button<{ placed?: boolean; selected?: boolean; partial?: boolean }>`
   min-width: 0;
-  min-height: 132px;
+  min-height: 116px;
   padding: ${({ theme }) => theme.spacing[3]};
   border: 1px solid
-    ${({ theme, placed, selected }) =>
-      placed ? theme.colors.success : selected ? theme.colors.accent : theme.colors.border};
+    ${({ theme, placed, selected, partial }) =>
+      placed
+        ? theme.colors.success
+        : selected
+          ? theme.colors.accent
+          : partial
+            ? theme.colors.warning
+            : theme.colors.border};
   border-radius: ${({ theme }) => theme.radii.md};
-  background: ${({ theme, placed, selected }) =>
+  background: ${({ theme, placed, selected, partial }) =>
     placed
       ? theme.colors.successSubtle
       : selected
         ? theme.colors.accentSubtle
-        : theme.colors.surface};
+        : partial
+          ? theme.colors.warningSubtle
+          : theme.colors.surface};
   color: ${({ theme }) => theme.colors.text};
   opacity: ${({ placed }) => (placed ? 0.68 : 1)};
   cursor: ${({ placed }) => (placed ? 'not-allowed' : 'pointer')};
@@ -194,181 +211,19 @@ const LogItem = styled.li`
   line-height: 1.6;
 `;
 
-const fallbackParts: PartDefinition[] = [
-  {
-    id: 'frame-kit',
-    name: '机架套件',
-    icon: 'A1',
-    spec: '450 级 X 架',
-    note: '锁紧上下板和四个机臂，确认对角尺寸一致。',
-  },
-  {
-    id: 'pdb-board',
-    name: '配电板 / 线束',
-    icon: 'A2',
-    spec: 'XT60 + PDB',
-    note: '主电先进入配电板，再分发到电源模块和 ESC。',
-  },
-  {
-    id: 'motor-set',
-    name: '电机组',
-    icon: 'B1',
-    spec: '2212 ×4',
-    note: '按 Quad X 编号安装，注意顺逆时针位置。',
-  },
-  {
-    id: 'esc-set',
-    name: '电调组',
-    icon: 'B2',
-    spec: '30A ×4',
-    note: '靠近机臂布置，预留散热与走线空间。',
-  },
-  {
-    id: 'controller',
-    name: '飞控',
-    icon: 'C1',
-    spec: 'Pixhawk',
-    note: '安装在重心附近，箭头朝前，并加减震。',
-  },
-  {
-    id: 'power-module',
-    name: '电源模块',
-    icon: 'C2',
-    spec: 'POWER1',
-    note: '主电输入来自 PDB，5V 输出接入飞控 POWER1。',
-  },
-  {
-    id: 'receiver',
-    name: '接收机',
-    icon: 'D1',
-    spec: 'S.BUS',
-    note: '布置在飞控侧面，天线远离高电流线束。',
-  },
-  {
-    id: 'gps-mast',
-    name: 'GPS / 指南针',
-    icon: 'D2',
-    spec: 'GPS1',
-    note: '安装在机体上方桅杆，远离电调与主电线。',
-  },
-];
-
-const fallbackSteps: AssemblyStep[] = [
-  {
-    id: 'frame',
-    title: '固定机架',
-    slot: '机架中心',
-    partId: 'frame-kit',
-    instruction: '完成机架上下板、机臂和起落架固定，校正 Quad X 对称。',
-    inspection: '四臂夹角、对角尺寸和紧固状态符合要求。',
-  },
-  {
-    id: 'pdb',
-    title: '安装配电板',
-    slot: '下层电源位',
-    partId: 'pdb-board',
-    instruction: '将 PDB 安装在机架下层，作为电池到 ESC 和电源模块的分配中枢。',
-    inspection: 'XT60 方向、正负极和绝缘垫片正确。',
-  },
-  {
-    id: 'motors',
-    title: '安装电机组',
-    slot: '四个机臂',
-    partId: 'motor-set',
-    instruction: '按 Quad X 标准把四个电机装到四个机臂末端。',
-    inspection: '前右 M1、后左 M2、前左 M3、后右 M4，孔距和螺丝长度正确。',
-  },
-  {
-    id: 'esc',
-    title: '布置电调组',
-    slot: '机臂电调位',
-    partId: 'esc-set',
-    instruction: '每个 ESC 对应一个机臂，靠近电机一侧固定，便于散热和走线。',
-    inspection: '电调朝向一致，主电线回到 PDB，信号线朝向飞控。',
-  },
-  {
-    id: 'controller',
-    title: '安装飞控',
-    slot: '飞控中心位',
-    partId: 'controller',
-    instruction: '飞控居中安装，箭头朝前，使用减震棉或减震柱。',
-    inspection: '安装方向、重心位置和减震隔离符合要求。',
-  },
-  {
-    id: 'power',
-    title: '接入电源模块',
-    slot: '电源模块位',
-    partId: 'power-module',
-    instruction: '电源模块主电输入接 PDB，5V 输出接飞控 POWER1。',
-    inspection: '主电与稳压 5V 回路分离，未与 ESC 主电串错。',
-  },
-  {
-    id: 'receiver',
-    title: '安装接收机',
-    slot: 'RC 侧挂位',
-    partId: 'receiver',
-    instruction: '接收机布置在飞控侧面，便于接入 DSM/SBUS 口。',
-    inspection: '天线避开碳板、电调和主电线束。',
-  },
-  {
-    id: 'gps',
-    title: '安装 GPS / 指南针',
-    slot: '上层桅杆位',
-    partId: 'gps-mast',
-    instruction: 'GPS 抬高安装在机体上方，保持前向一致。',
-    inspection: '安装位远离高电流回路和磁干扰源。',
-  },
-];
-
-function readParts(value: unknown): PartDefinition[] | null {
-  if (!Array.isArray(value) || value.length === 0) {
-    return null;
-  }
-
-  const valid = value.every(
-    (item): item is PartDefinition =>
-      typeof item === 'object' &&
-      item !== null &&
-      typeof item.id === 'string' &&
-      typeof item.name === 'string' &&
-      typeof item.icon === 'string' &&
-      typeof item.spec === 'string' &&
-      typeof item.note === 'string'
-  );
-
-  return valid ? value : null;
-}
-
-function readSteps(value: unknown): AssemblyStep[] | null {
-  if (!Array.isArray(value) || value.length === 0) {
-    return null;
-  }
-
-  const valid = value.every(
-    (item): item is AssemblyStep =>
-      typeof item === 'object' &&
-      item !== null &&
-      typeof item.id === 'string' &&
-      typeof item.title === 'string' &&
-      typeof item.slot === 'string' &&
-      typeof item.partId === 'string' &&
-      typeof item.instruction === 'string' &&
-      typeof item.inspection === 'string' &&
-      Boolean(stepSlotGroups[item.id])
-  );
-
-  return valid ? value : null;
-}
-
 function InventoryPart({
   part,
   placed,
   selected,
+  completedTargets,
+  targetCount,
   onSelect,
 }: {
-  part: PartDefinition;
+  part: AssemblyPartDefinition;
   placed: boolean;
   selected: boolean;
+  completedTargets: number;
+  targetCount: number;
   onSelect: (partId: string) => void;
 }) {
   return (
@@ -376,6 +231,7 @@ function InventoryPart({
       type="button"
       placed={placed}
       selected={selected}
+      partial={completedTargets > 0 && !placed}
       disabled={placed}
       aria-pressed={selected}
       onClick={() => onSelect(part.id)}
@@ -383,7 +239,15 @@ function InventoryPart({
       <PartCode>{part.icon}</PartCode>
       <PartName>{part.name}</PartName>
       <PartMeta>{part.spec}</PartMeta>
-      <PartMeta>{placed ? '已安装到工位' : selected ? '已选择，可点击安装位' : part.note}</PartMeta>
+      <PartMeta>
+        {placed
+          ? '已安装到工位'
+          : completedTargets > 0
+            ? `已完成 ${completedTargets}/${targetCount} 个目标`
+            : selected
+              ? '已选择，可点击高亮目标'
+              : part.note}
+      </PartMeta>
     </PartCard>
   );
 }
@@ -394,12 +258,12 @@ const AssemblyPage = () => {
     queryFn: () => fetchModuleSnapshot('assembly'),
   });
 
-  const rawParts = readParts(data?.content.parts);
-  const rawSteps = readSteps(data?.content.steps);
-  const inventory = rawParts ?? fallbackParts;
-  const flowSteps = rawSteps ?? fallbackSteps;
+  const resolvedCourse = useMemo(() => resolveAssemblyCourse(data?.content), [data?.content]);
+  const inventory = resolvedCourse.course.parts;
+  const flowSteps = resolvedCourse.course.steps;
 
   const [placedByStep, setPlacedByStep] = useState<Record<string, string>>({});
+  const [completedSlotsByStep, setCompletedSlotsByStep] = useState<Record<string, string[]>>({});
   const [selectedPartId, setSelectedPartId] = useState<string | null>(null);
   const [logs, setLogs] = useState<string[]>([
     '工位已就绪。先选择物料，再点击 3D 目标位或“安装到当前工位”。',
@@ -410,12 +274,25 @@ const AssemblyPage = () => {
     message: '从机架套件开始，按工艺顺序完成八个装配步骤。',
   });
 
-  const completedStepIds = Object.keys(placedByStep);
-  const currentStep = flowSteps[completedStepIds.length];
+  const completedStepIds = flowSteps
+    .filter((step) => Boolean(placedByStep[step.id]))
+    .map((step) => step.id);
+  const currentStep = flowSteps.find((step) => !placedByStep[step.id]);
   const progress = Math.round((completedStepIds.length / flowSteps.length) * 100);
   const isFinished = completedStepIds.length === flowSteps.length;
   const usedPartIds = useMemo(() => new Set(Object.values(placedByStep)), [placedByStep]);
   const selectedPart = inventory.find((item) => item.id === selectedPartId) ?? null;
+  const currentCompletedSlots = currentStep ? (completedSlotsByStep[currentStep.id] ?? []) : [];
+  const activeSlotId = currentStep
+    ? getNextPendingSlotId(currentStep.id, currentCompletedSlots)
+    : null;
+  const currentScene = currentStep ? getSceneByStepId(currentStep.id) : null;
+  const activeTarget =
+    currentScene?.targets.find((target) => target.slotId === activeSlotId) ?? null;
+  const currentTargetCount = currentStep ? getStepTargetCount(currentStep.id) : 0;
+  const hasProgress =
+    completedStepIds.length > 0 ||
+    Object.values(completedSlotsByStep).some((slots) => slots.length > 0);
 
   const appendLog = (entry: string) => {
     setLogs((previous) => [entry, ...previous].slice(0, 8));
@@ -448,6 +325,33 @@ const AssemblyPage = () => {
       const message = `${currentStep.title}应安装到“${currentStep.slot}”对应区域。`;
       appendLog(`工位错误：${message}`);
       setFeedback({ tone: 'danger', title: '安装位不正确', message });
+      return;
+    }
+
+    const completedSlots = completedSlotsByStep[currentStep.id] ?? [];
+    if (completedSlots.includes(slotId)) {
+      setFeedback({
+        tone: 'warning',
+        title: '目标已安装',
+        message: '请选择当前步骤尚未完成的安装位。',
+      });
+      return;
+    }
+
+    const nextCompletedSlots = [...completedSlots, slotId];
+    setCompletedSlotsByStep((previous) => ({ ...previous, [currentStep.id]: nextCompletedSlots }));
+    const scene = getSceneByStepId(currentStep.id);
+    const targetLabel =
+      scene?.targets.find((target) => target.slotId === slotId)?.label ?? currentStep.slot;
+    const targetCount = getStepTargetCount(currentStep.id);
+
+    if (!isStepTargetComplete(currentStep.id, nextCompletedSlots)) {
+      appendLog(`目标完成：${targetLabel}（${nextCompletedSlots.length}/${targetCount}）`);
+      setFeedback({
+        tone: 'success',
+        title: `${targetLabel}已完成`,
+        message: `质检通过。当前步骤还需完成 ${targetCount - nextCompletedSlots.length} 个目标。`,
+      });
       return;
     }
 
@@ -494,7 +398,9 @@ const AssemblyPage = () => {
     if (!selectedPartId || !currentStep) {
       return;
     }
-    attemptInstallation(selectedPartId, stepSlotGroups[currentStep.id][0]);
+    if (activeSlotId) {
+      attemptInstallation(selectedPartId, activeSlotId);
+    }
   };
 
   const resetAssembly = () => {
@@ -504,6 +410,7 @@ const AssemblyPage = () => {
     }
 
     setPlacedByStep({});
+    setCompletedSlotsByStep({});
     setSelectedPartId(null);
     setLogs(['工位已复位。请从固定机架开始重新装配。']);
     setFeedback({
@@ -539,17 +446,21 @@ const AssemblyPage = () => {
             type="button"
             variant="secondary"
             onClick={resetAssembly}
-            disabled={isLoading || isError || (completedStepIds.length === 0 && !selectedPartId)}
+            disabled={isLoading || isError || (!hasProgress && !selectedPartId)}
           >
             重置进度
           </Button>
         }
-        progress={!isLoading && !isError ? {
-          ariaLabel: '装配进度',
-          label: `当前：${isFinished ? '装配完成' : (currentStep?.title ?? '待开始')}`,
-          value: progress,
-          detail: `${completedStepIds.length}/${flowSteps.length} 工序 · ${progress}%`,
-        } : undefined}
+        progress={
+          !isLoading && !isError
+            ? {
+                ariaLabel: '装配进度',
+                label: `当前：${isFinished ? '装配完成' : (currentStep?.title ?? '待开始')}`,
+                value: progress,
+                detail: `${completedStepIds.length}/${flowSteps.length} 工序 · ${progress}%`,
+              }
+            : undefined
+        }
       />
 
       {isLoading ? <LoadingState label="正在加载装配课程" /> : null}
@@ -572,15 +483,26 @@ const AssemblyPage = () => {
 
           <AssemblyWorkspace asideWidth="360px">
             <Stack data-area="aside" gap={4}>
-              <WorkPanel>
+              <WorkPanel data-panel="current">
                 <Stack gap={3}>
                   <Inline wrap style={{ justifyContent: 'space-between' }}>
                     <SectionTitle>
                       {isFinished ? '全部工序完成' : `当前：${currentStep?.title}`}
                     </SectionTitle>
-                    <StatusBadge tone={isFinished ? 'success' : 'info'}>
-                      {isFinished ? '质检通过' : currentStep?.slot}
-                    </StatusBadge>
+                    <Inline wrap gap={2}>
+                      {resolvedCourse.source !== 'remote' ? (
+                        <StatusBadge tone="warning">
+                          {resolvedCourse.source === 'compatible' ? '兼容课程' : '本地标准课程'}
+                        </StatusBadge>
+                      ) : null}
+                      <StatusBadge tone={isFinished ? 'success' : 'info'}>
+                        {isFinished
+                          ? '质检通过'
+                          : currentTargetCount > 1
+                            ? `${currentCompletedSlots.length}/${currentTargetCount} 目标`
+                            : currentStep?.slot}
+                      </StatusBadge>
+                    </Inline>
                   </Inline>
                   <SectionText>
                     {isFinished ? '所有部件已按标准工序安装完成。' : currentStep?.instruction}
@@ -589,32 +511,47 @@ const AssemblyPage = () => {
                     <strong>已选物料：</strong>
                     <span>{selectedPart?.name ?? '未选择'}</span>
                   </div>
+                  {!isFinished && activeTarget ? (
+                    <div>
+                      <strong>当前目标：</strong>
+                      <span>{activeTarget.label}</span>
+                    </div>
+                  ) : null}
                   <Button
                     type="button"
                     onClick={executeCurrentStep}
                     disabled={!selectedPartId || isFinished}
                   >
-                    安装到当前工位
+                    {currentTargetCount > 1 ? '安装下一个目标' : '安装到当前工位'}
                   </Button>
                 </Stack>
               </WorkPanel>
 
-              <WorkPanel aria-labelledby="inventory-title">
+              <WorkPanel data-panel="inventory" aria-labelledby="inventory-title">
                 <Stack gap={3}>
                   <div>
                     <SectionTitle id="inventory-title">物料区</SectionTitle>
                     <SectionText>选择物料后，点击 3D 目标位或“安装到当前工位”。</SectionText>
                   </div>
                   <InventoryGrid>
-                    {inventory.map((part) => (
-                      <InventoryPart
-                        key={part.id}
-                        part={part}
-                        placed={usedPartIds.has(part.id)}
-                        selected={selectedPartId === part.id}
-                        onSelect={selectPart}
-                      />
-                    ))}
+                    {inventory.map((part) => {
+                      const step = flowSteps.find((candidate) => candidate.partId === part.id);
+                      const completedTargets = step
+                        ? (completedSlotsByStep[step.id]?.length ?? 0)
+                        : 0;
+                      const targetCount = step ? getStepTargetCount(step.id) : 0;
+                      return (
+                        <InventoryPart
+                          key={part.id}
+                          part={part}
+                          placed={usedPartIds.has(part.id)}
+                          selected={selectedPartId === part.id}
+                          completedTargets={completedTargets}
+                          targetCount={targetCount}
+                          onSelect={selectPart}
+                        />
+                      );
+                    })}
                   </InventoryGrid>
                 </Stack>
               </WorkPanel>
@@ -636,11 +573,11 @@ const AssemblyPage = () => {
 
                 <AssemblyScene3D
                   placedByStep={placedByStep}
+                  completedSlotsByStep={completedSlotsByStep}
                   currentStepId={currentStep?.id ?? null}
+                  activeSlotId={activeSlotId}
                   onSelectSlot={selectSlot}
                 />
-
-                <Progress label="工艺完成度" value={progress} />
               </Stack>
             </WorkPanel>
           </AssemblyWorkspace>
@@ -658,7 +595,9 @@ const AssemblyPage = () => {
                   <StepList>
                     {flowSteps.map((step, index) => {
                       const complete = Boolean(placedByStep[step.id]);
-                      const active = index === completedStepIds.length;
+                      const active = step.id === currentStep?.id;
+                      const completedTargets = completedSlotsByStep[step.id]?.length ?? 0;
+                      const targetCount = getStepTargetCount(step.id);
                       return (
                         <StepCard
                           key={step.id}
@@ -671,7 +610,13 @@ const AssemblyPage = () => {
                               {index + 1}. {step.title}
                             </strong>
                             <StatusBadge tone={complete ? 'success' : active ? 'info' : 'neutral'}>
-                              {complete ? '已完成' : active ? step.slot : '待执行'}
+                              {complete
+                                ? '已完成'
+                                : active && targetCount > 1
+                                  ? `${completedTargets}/${targetCount} 目标`
+                                  : active
+                                    ? step.slot
+                                    : '待执行'}
                             </StatusBadge>
                           </Inline>
                           <SectionText>

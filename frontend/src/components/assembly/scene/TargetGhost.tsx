@@ -1,47 +1,45 @@
-import { useRef } from 'react';
-import { useFrame, type ThreeEvent } from '@react-three/fiber';
-import type { Mesh } from 'three';
-import type { AssemblyScenePart, Vector3Tuple } from '../model';
+import { useEffect } from 'react';
+import { Html } from '@react-three/drei';
+import type { ThreeEvent } from '@react-three/fiber';
+import { escStations, motorStations } from '@/components/structure/scene/constants';
+import type { AssemblyRenderItem, Vector3Tuple } from '../model';
 import { addVectors } from '../model';
+import { AssemblyPartGeometry } from './AssemblyPartGeometry';
+
+function targetAnchor(item: AssemblyRenderItem): Vector3Tuple {
+  if (!item.target.stationId) return [0, 0.85, 0];
+  const stations = item.scene.primitive === 'esc-group' ? escStations : motorStations;
+  const station = stations.find((candidate) => candidate.id === item.target.stationId);
+  return station ? [station.position[0] * 0.2, 0.64, station.position[2] * 0.3] : [0, 0.85, 0];
+}
 
 export function TargetGhost({
-  scene,
+  item,
   active,
   exploded,
   onSelect,
 }: {
-  scene: AssemblyScenePart;
+  item: AssemblyRenderItem;
   active: boolean;
   exploded: boolean;
   onSelect: (slotId: string) => void;
 }) {
-  const mesh = useRef<Mesh>(null);
-  const offset: Vector3Tuple = exploded ? scene.explodedOffset : [0, 0.08, 0];
-  const position = addVectors(scene.position, offset);
+  useEffect(
+    () => () => {
+      document.body.style.cursor = 'auto';
+    },
+    []
+  );
 
-  useFrame(({ clock }) => {
-    if (!mesh.current || !active) return;
-    const pulse = 0.28 + Math.sin(clock.elapsedTime * 3.2) * 0.12;
-    const material = mesh.current.material;
-    if (!Array.isArray(material) && 'opacity' in material) {
-      material.opacity = pulse;
-    }
-  });
-
-  const size: Vector3Tuple = [
-    Math.max(0.28, scene.scale[0] * (scene.primitive.includes('group') ? 1.1 : 0.9)),
-    Math.max(0.12, scene.scale[1] * 1.4),
-    Math.max(0.28, scene.scale[2] * (scene.primitive.includes('group') ? 1.1 : 0.9)),
-  ];
+  const explodedOffset = addVectors(item.scene.explodedOffset, item.target.explodedOffset);
+  const position = addVectors(item.scene.position, exploded ? explodedOffset : [0, 0.045, 0]);
 
   return (
-    <mesh
-      ref={mesh}
+    <group
       position={position}
-      scale={size}
       onClick={(event: ThreeEvent<MouseEvent>) => {
         event.stopPropagation();
-        onSelect(scene.slotIds[0]);
+        onSelect(item.target.slotId);
       }}
       onPointerOver={(event) => {
         event.stopPropagation();
@@ -51,16 +49,36 @@ export function TargetGhost({
         document.body.style.cursor = 'auto';
       }}
     >
-      <boxGeometry args={[1, 1, 1]} />
-      <meshStandardMaterial
-        color={active ? '#f4cf76' : '#72b5da'}
-        transparent
-        opacity={active ? 0.38 : 0.16}
-        emissive={active ? '#f4cf76' : '#3d7ea3'}
-        emissiveIntensity={active ? 0.55 : 0.18}
-        depthWrite={false}
-        wireframe={!active}
+      <AssemblyPartGeometry
+        item={item}
+        exploded={exploded}
+        ghost={active ? 'active' : 'inactive'}
       />
-    </mesh>
+      {active ? (
+        <Html
+          position={targetAnchor(item)}
+          center
+          distanceFactor={7.4}
+          style={{ pointerEvents: 'none' }}
+        >
+          <span
+            style={{
+              display: 'inline-flex',
+              padding: '5px 8px',
+              border: '1px solid rgba(244, 207, 118, 0.82)',
+              borderRadius: 6,
+              background: 'rgba(8, 24, 35, 0.92)',
+              color: '#ffe6a3',
+              fontSize: 10,
+              fontWeight: 720,
+              whiteSpace: 'nowrap',
+              boxShadow: '0 4px 14px rgba(0, 0, 0, 0.24)',
+            }}
+          >
+            {item.target.label}
+          </span>
+        </Html>
+      ) : null}
+    </group>
   );
 }

@@ -1,6 +1,6 @@
 import { ThemeProvider } from '@emotion/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AssemblyPage from '@/pages/AssemblyPage';
@@ -52,7 +52,10 @@ describe('AssemblyPage', () => {
     renderPage();
 
     expect(await screen.findByRole('heading', { name: '四轴无人机标准装配' })).toBeInTheDocument();
-    expect(await screen.findByRole('progressbar', { name: '装配进度' })).toHaveAttribute('aria-valuenow', '0');
+    expect(await screen.findByRole('progressbar', { name: '装配进度' })).toHaveAttribute(
+      'aria-valuenow',
+      '0'
+    );
     expect(await screen.findByRole('heading', { name: '物料区' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '装配工位' })).toBeInTheDocument();
     expect(screen.queryByText(/dnd-kit|UI 重构|占位|后续接入/)).not.toBeInTheDocument();
@@ -73,10 +76,41 @@ describe('AssemblyPage', () => {
       'aria-valuenow',
       '13'
     );
-    expect(screen.getByRole('progressbar', { name: '工艺完成度' })).toHaveAttribute(
+  });
+
+  it('routes the accessible scene target through the same installation validation', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: /机架套件/ }));
+    await user.click(screen.getByRole('button', { name: /机架与起落架安装位，当前步骤目标/ }));
+
+    expect(screen.getByText('固定机架已完成')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '当前：安装配电板' })).toBeInTheDocument();
+  });
+
+  it('keeps the eight-step progress while installing four motor targets individually', async () => {
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: /机架套件/ }));
+    fireEvent.click(screen.getByRole('button', { name: '安装到当前工位' }));
+    fireEvent.click(screen.getByRole('button', { name: /配电板/ }));
+    fireEvent.click(screen.getByRole('button', { name: '安装到当前工位' }));
+    fireEvent.click(screen.getByRole('button', { name: /电机组/ }));
+
+    expect(screen.getByRole('heading', { name: '当前：安装电机组' })).toBeInTheDocument();
+    expect(screen.getByText('当前目标：')).toBeInTheDocument();
+
+    for (let index = 0; index < 4; index += 1) {
+      fireEvent.click(screen.getByRole('button', { name: '安装下一个目标' }));
+    }
+
+    expect(screen.getByRole('heading', { name: '当前：布置电调组' })).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: '装配进度' })).toHaveAttribute(
       'aria-valuenow',
-      '13'
+      '38'
     );
+    expect(screen.getByText('安装电机组已完成')).toBeInTheDocument();
   });
 
   it('keeps progress when reset is cancelled and clears it after confirmation', async () => {

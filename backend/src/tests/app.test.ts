@@ -124,6 +124,27 @@ describe('runtime authentication', () => {
     expect(response.body.data.content.assessment.length).toBeGreaterThanOrEqual(6);
   });
 
+  it('returns the normalized assembly course with station-level motor targets', async () => {
+    const accessToken = jwt.sign({ userId: studentRow.id, role: 'student' }, env.jwtSecret, {
+      algorithm: 'HS256',
+      expiresIn: env.jwtExpiresIn,
+    });
+    const response = await request(app)
+      .get('/api/modules/assembly')
+      .set('Authorization', `Bearer ${accessToken}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.content).toMatchObject({ version: '2026.07.2' });
+    expect(response.body.data.content.parts).toHaveLength(8);
+    expect(response.body.data.content.steps).toHaveLength(8);
+    expect(
+      response.body.data.content.steps.find((step: { id: string }) => step.id === 'motors')
+    ).toMatchObject({
+      partId: 'motor-set',
+      slot: '四个机臂端点',
+    });
+  });
+
   it('returns the staged circuit wiring course with separated ESC grounds', async () => {
     const accessToken = jwt.sign({ userId: studentRow.id, role: 'student' }, env.jwtSecret, {
       algorithm: 'HS256',

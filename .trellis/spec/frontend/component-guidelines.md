@@ -203,6 +203,13 @@ ghosts, and route ghost clicks through the same `attemptInstallation` /
 slot-validation path as the page controls. WebGL-less environments must still
 complete “select part → install current slot” via `AssemblySceneFallback`.
 
+Responsive R3F work panels inside CSS Grid must use a zero-minimum track and
+zero-minimum grid items: `grid-template-columns: minmax(0, 1fr)` plus
+`min-width: 0` on the work panel and scene shell. A Canvas measured at desktop
+width can otherwise become the grid's min-content width and create mobile
+horizontal overflow even though the WebGL fallback looks correct. Browser
+checks must inspect the real Canvas box at 390px, not only a fallback screenshot.
+
 ## Fixed-step Flight Training Pages
 
 Flight training scenes follow a stricter separation than ordinary animated

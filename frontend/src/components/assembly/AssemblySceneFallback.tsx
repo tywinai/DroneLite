@@ -1,15 +1,17 @@
 import styled from '@emotion/styled';
-import type { AssemblyScenePart } from './model';
+import type { AssemblyRenderItem } from './model';
 
 const Scene = styled.div`
   position: relative;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: clamp(430px, 54vw, 620px);
   overflow: hidden;
   border-radius: ${({ theme }) => theme.radii.md};
   background:
     linear-gradient(rgba(134, 170, 197, 0.11) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(134, 170, 197, 0.11) 1px, transparent 1px),
-    #102333;
+    linear-gradient(90deg, rgba(134, 170, 197, 0.11) 1px, transparent 1px), #102333;
   background-size: 24px 24px;
 `;
 
@@ -38,18 +40,28 @@ const Core = styled.div<{ $installed: boolean }>`
     $installed ? 'rgba(219, 230, 237, 0.94)' : 'rgba(120, 148, 171, 0.2)'};
 `;
 
-const SlotButton = styled.button<{ $x: number; $y: number; $active: boolean; $filled: boolean; $color: string }>`
+const SlotButton = styled.button<{
+  $x: number;
+  $y: number;
+  $active: boolean;
+  $filled: boolean;
+  $color: string;
+}>`
   position: absolute;
   top: ${({ $y }) => `${$y}%`};
   left: ${({ $x }) => `${$x}%`};
   z-index: 3;
-  min-width: 72px;
-  min-height: 54px;
+  min-width: 84px;
+  min-height: 58px;
   padding: 6px 8px;
   transform: translate(-50%, -50%);
   border: 1px ${({ $filled }) => ($filled ? 'solid' : 'dashed')}
     ${({ $active, $filled }) =>
-      $filled ? 'rgba(55, 163, 114, 0.55)' : $active ? 'rgba(244, 208, 139, 0.95)' : 'rgba(218, 233, 244, 0.38)'};
+      $filled
+        ? 'rgba(55, 163, 114, 0.55)'
+        : $active
+          ? 'rgba(244, 208, 139, 0.95)'
+          : 'rgba(218, 233, 244, 0.38)'};
   border-radius: ${({ theme }) => theme.radii.sm};
   background: ${({ $active, $filled, $color }) =>
     $filled ? `${$color}dd` : $active ? 'rgba(244, 208, 139, 0.18)' : 'rgba(228, 238, 245, 0.12)'};
@@ -58,6 +70,11 @@ const SlotButton = styled.button<{ $x: number; $y: number; $active: boolean; $fi
   text-align: left;
   font-size: 11px;
   font-weight: 700;
+
+  &:focus-visible {
+    outline: 2px solid #f4cf76;
+    outline-offset: 2px;
+  }
 `;
 
 const Notice = styled.div`
@@ -75,15 +92,17 @@ export function AssemblySceneFallback({
   installed,
   pending,
   currentStepId,
+  activeSlotId,
   onSelectSlot,
 }: {
-  installed: AssemblyScenePart[];
-  pending: AssemblyScenePart[];
+  installed: AssemblyRenderItem[];
+  pending: AssemblyRenderItem[];
   currentStepId: string | null;
+  activeSlotId: string | null;
   onSelectSlot: (slotId: string) => void;
 }) {
-  const frameInstalled = installed.some((scene) => scene.stepId === 'frame');
-  const parts = [...installed, ...pending];
+  const frameInstalled = installed.some((item) => item.scene.stepId === 'frame');
+  const parts = [...installed, ...pending.filter((item) => item.scene.stepId === currentStepId)];
 
   return (
     <Scene aria-label="装配工位简化视图">
@@ -92,31 +111,33 @@ export function AssemblySceneFallback({
       <Arm $rotate={45} />
       <Arm $rotate={-45} />
       <Core $installed={frameInstalled} />
-      {parts.map((scene) => {
-        const [x, y] = scene.fallback;
-        const filled = installed.some((item) => item.stepId === scene.stepId);
-        const active = scene.stepId === currentStepId;
+      {parts.map((item) => {
+        const [x, y] = item.target.fallback;
+        const filled = installed.some((installedItem) => installedItem.id === item.id);
+        const active =
+          item.scene.stepId === currentStepId &&
+          (!activeSlotId || item.target.slotId === activeSlotId);
         return (
           <SlotButton
-            key={scene.stepId}
+            key={item.id}
             type="button"
             $x={x}
             $y={y}
             $active={active}
             $filled={filled}
-            $color={scene.color}
+            $color={item.scene.color}
             disabled={filled}
-            aria-label={`${scene.label}安装位${active ? '，当前步骤目标' : ''}${filled ? '，已安装' : ''}`}
-            onClick={() => onSelectSlot(scene.slotIds[0])}
+            aria-label={`${item.target.label}安装位${active ? '，当前步骤目标' : ''}${filled ? '，已安装' : ''}`}
+            onClick={() => onSelectSlot(item.target.slotId)}
           >
-            <div>{scene.label}</div>
+            <div>{item.target.label}</div>
             <div style={{ marginTop: 4, fontWeight: 500, opacity: 0.86 }}>
               {filled ? '已安装' : active ? '当前目标，点击安装' : '可选择安装'}
             </div>
           </SlotButton>
         );
       })}
-      <Notice>当前环境使用简化视图；选择物料后点击安装位仍可完成工序。</Notice>
+      <Notice>当前环境使用简化视图；物料选择、目标点击和键盘安装仍保持同一校验路径。</Notice>
     </Scene>
   );
 }
