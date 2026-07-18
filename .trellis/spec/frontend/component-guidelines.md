@@ -196,6 +196,26 @@ Flight training scenes follow a stricter separation than ordinary animated
 - A WebGL failure must preserve controls, task feedback, telemetry, and scoring
   through an accessible fallback driven by the same state.
 
+## Fault Diagnostic Console
+
+The fault route treats the diagram/3D/list viewport as the primary workbench
+canvas. Diagnosis, measurement, and evidence are contextual tools, so they
+must not occupy a permanent grid column or stack below the canvas.
+
+- Keep the console closed when a scenario starts. A compact dock exposes
+  `推理`, `万用表`, and `记录`; each opens a bounded right-side overlay drawer.
+- Selecting a probe opens the measurement drawer automatically while
+  preserving the selected probe when the drawer is switched or closed.
+- Drawer content owns its scrolling and remains dismissible. On mobile it is
+  inset inside the canvas and ends above the console dock so controls do not
+  cover tool content.
+- Mode/view switching may preserve an already-open drawer, but it must not
+  force a closed drawer open. Closing tools restores the unobstructed full
+  canvas without changing evidence, diagnosis choices, or simulation state.
+- Page tests cover the default closed state, explicit open/close behavior,
+  probe-to-measurement transition, and the existing measure/evidence/diagnose
+  closed loop.
+
 ## Pointer-first Flight Controls
 
 Flight pages use one normalized `FlightControlInput` for keyboard, Gamepad,

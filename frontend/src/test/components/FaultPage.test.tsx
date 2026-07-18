@@ -171,7 +171,7 @@ const faultSnapshot = {
           '先从电源入口开始，沿供电链路由上游向下游测量。',
           '记录当前读数，并比较相邻测点是否出现明显变化。',
         ],
-      exam: {
+        exam: {
           minRequiredProbes: 5,
           hintsEnabled: false,
         },
@@ -203,10 +203,13 @@ async function measureProbe(user: ReturnType<typeof userEvent.setup>, label: str
 
   await user.click(screen.getByRole('button', { name: '执行测量' }));
 
+  await user.click(screen.getByRole('button', { name: /^记录/ }));
+
   // Evidence list should gain/update a row for this probe.
   await waitFor(() => {
     expect(screen.getByText(label, { selector: 'div' })).toBeInTheDocument();
   });
+  await user.click(screen.getByRole('button', { name: '推理' }));
 }
 
 describe('FaultPage workbench', () => {
@@ -231,6 +234,7 @@ describe('FaultPage workbench', () => {
     );
 
     expect(await screen.findByText('故障诊断：电源模块 5V 稳压失效')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '推理' }));
     expect(screen.getByText('无人机接入主电源后，飞控指示灯不亮。')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /提交诊断/ })).toBeDisabled();
 
@@ -270,6 +274,25 @@ describe('FaultPage workbench', () => {
     expect(screen.getByRole('button', { name: /提交诊断/ })).toBeDisabled();
   });
 
+  it('keeps the board primary and opens tools in a dismissible console drawer', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: /选择案例.*电源模块 5V 稳压失效|选择案例：电源模块 5V 稳压失效/,
+      })
+    );
+
+    expect(screen.queryByLabelText('工作台控制台')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '推理' }));
+    expect(screen.getByLabelText('工作台控制台')).toBeInTheDocument();
+    expect(screen.getByText('推理面板')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '关闭控制台' }));
+    expect(screen.queryByLabelText('工作台控制台')).not.toBeInTheDocument();
+  });
+
   it('switches to exam mode and hides progressive hints', async () => {
     const user = userEvent.setup();
     renderPage();
@@ -280,10 +303,14 @@ describe('FaultPage workbench', () => {
       })
     );
 
+    await user.click(screen.getByRole('button', { name: '推理' }));
     expect(await screen.findByText('推理提示')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '考核模式' }));
     expect(await screen.findByText(/已关闭分阶段提示/)).toBeInTheDocument();
     expect(screen.queryByText('推理提示')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '考核模式' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: '考核模式' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
   });
 });

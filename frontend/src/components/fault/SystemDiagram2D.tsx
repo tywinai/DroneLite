@@ -1,8 +1,19 @@
-import { useMemo } from 'react';
+import { useId, useMemo, useState } from 'react';
 import styled from '@emotion/styled';
 import type { FaultCourseContent, FaultProbe, FaultScenario, FaultSystemNode } from './model';
 
 type BusKind = 'vbat' | 'fiveV' | 'signal' | 'rf' | 'sensor';
+type ProbeSide = 'top' | 'right' | 'bottom' | 'left';
+
+interface BoardBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  reference: string;
+}
+
+const BOARD = { x: 24, y: 54, w: 912, h: 382 };
 
 const Shell = styled.div`
   position: relative;
@@ -11,16 +22,23 @@ const Shell = styled.div`
   overflow: hidden;
   border: 1px solid ${({ theme }) => theme.colors.border};
   border-radius: ${({ theme }) => theme.radii.md};
-  background:
-    radial-gradient(circle at 12% 0%, rgba(23, 105, 170, 0.08), transparent 34%),
-    linear-gradient(180deg, #f7fafc 0%, #eef3f7 100%);
+  background: #dfe8eb;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    min-height: 270px;
+  }
 `;
 
 const Svg = styled.svg`
   display: block;
   width: 100%;
   height: calc(100% - 44px);
-  min-height: 320px;
+  min-height: 316px;
+  outline: none;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    min-height: 0;
+  }
 `;
 
 const Legend = styled.div`
@@ -33,7 +51,7 @@ const Legend = styled.div`
   border-top: 1px solid ${({ theme }) => theme.colors.border};
   color: ${({ theme }) => theme.colors.textMuted};
   font-size: 12px;
-  background: rgba(255, 255, 255, 0.72);
+  background: #f8fafb;
 `;
 
 const Swatch = styled.span<{ color: string; dashed?: boolean }>`
@@ -55,20 +73,20 @@ const Dot = styled.span<{ color: string }>`
   vertical-align: -1px;
 `;
 
-const LAYOUT: Record<string, { x: number; y: number; w?: number; h?: number }> = {
-  'node.battery': { x: 36, y: 150, w: 120, h: 56 },
-  'node.pdb': { x: 200, y: 150, w: 120, h: 56 },
-  'node.power-module': { x: 364, y: 88, w: 128, h: 56 },
-  'node.flight-controller': { x: 540, y: 88, w: 132, h: 56 },
-  'node.esc1': { x: 364, y: 220, w: 110, h: 48 },
-  'node.esc2': { x: 490, y: 220, w: 110, h: 48 },
-  'node.esc3': { x: 364, y: 286, w: 110, h: 48 },
-  'node.esc4': { x: 490, y: 286, w: 110, h: 48 },
-  'node.motors': { x: 640, y: 250, w: 100, h: 48 },
-  'node.receiver': { x: 700, y: 88, w: 110, h: 48 },
-  'node.gps': { x: 700, y: 28, w: 110, h: 44 },
-  'node.vtx': { x: 200, y: 48, w: 110, h: 48 },
-  'node.usb': { x: 540, y: 28, w: 100, h: 40 },
+const LAYOUT: Record<string, BoardBox> = {
+  'node.battery': { x: 42, y: 218, w: 134, h: 74, reference: 'B1' },
+  'node.pdb': { x: 204, y: 190, w: 154, h: 130, reference: 'J1 / PDB' },
+  'node.power-module': { x: 394, y: 124, w: 144, h: 88, reference: 'U1' },
+  'node.flight-controller': { x: 580, y: 116, w: 154, h: 112, reference: 'U2 / FC' },
+  'node.esc1': { x: 394, y: 276, w: 112, h: 66, reference: 'ESC1' },
+  'node.esc2': { x: 526, y: 276, w: 112, h: 66, reference: 'ESC2' },
+  'node.esc3': { x: 394, y: 356, w: 112, h: 66, reference: 'ESC3' },
+  'node.esc4': { x: 526, y: 356, w: 112, h: 66, reference: 'ESC4' },
+  'node.motors': { x: 756, y: 300, w: 142, h: 98, reference: 'M1 - M4' },
+  'node.receiver': { x: 758, y: 132, w: 140, h: 70, reference: 'RX1' },
+  'node.gps': { x: 764, y: 64, w: 134, h: 54, reference: 'GPS1' },
+  'node.vtx': { x: 204, y: 76, w: 142, h: 72, reference: 'VTX1' },
+  'node.usb': { x: 574, y: 66, w: 126, h: 42, reference: 'J2 / USB' },
 };
 
 const EDGES: Array<{ from: string; to: string; kind: BusKind }> = [
@@ -89,38 +107,38 @@ const EDGES: Array<{ from: string; to: string; kind: BusKind }> = [
 function busStyle(kind: BusKind): { color: string; width: number; dash?: string } {
   switch (kind) {
     case 'vbat':
-      return { color: '#c2410c', width: 3.5 };
+      return { color: '#e07b32', width: 3.5 };
     case 'fiveV':
-      return { color: '#dc2626', width: 3, dash: '6 3' };
+      return { color: '#ef6262', width: 3, dash: '7 4' };
     case 'signal':
-      return { color: '#2563eb', width: 2.5 };
+      return { color: '#56a3ff', width: 2.5 };
     case 'rf':
-      return { color: '#7c3aed', width: 2.5, dash: '2 3' };
+      return { color: '#c084fc', width: 2.5, dash: '2 3' };
     case 'sensor':
-      return { color: '#059669', width: 2.5, dash: '4 3' };
+      return { color: '#47c58c', width: 2.5, dash: '4 3' };
     default:
-      return { color: '#64748b', width: 2 };
+      return { color: '#94a3b8', width: 2 };
   }
 }
 
 function layerTone(layer: FaultSystemNode['layer']): string {
   switch (layer) {
     case 'power':
-      return '#9a3412';
+      return '#e07b32';
     case 'signal':
-      return '#1d4ed8';
+      return '#56a3ff';
     case 'sensor':
-      return '#047857';
+      return '#47c58c';
     case 'rf':
-      return '#6d28d9';
+      return '#c084fc';
     default:
-      return '#475569';
+      return '#b6c5cb';
   }
 }
 
 function centerOf(id: string) {
-  const box = LAYOUT[id] ?? { x: 40, y: 40, w: 100, h: 40 };
-  return { x: box.x + (box.w ?? 100) / 2, y: box.y + (box.h ?? 40) / 2, box };
+  const box = LAYOUT[id] ?? { x: 40, y: 100, w: 100, h: 40, reference: '' };
+  return { x: box.x + box.w / 2, y: box.y + box.h / 2, box };
 }
 
 function relatedNodeIds(probe: FaultProbe | undefined, course: FaultCourseContent): Set<string> {
@@ -133,6 +151,399 @@ function relatedNodeIds(probe: FaultProbe | undefined, course: FaultCourseConten
     if (item.parentId === probe.nodeId) set.add(item.id);
   });
   return set;
+}
+
+function edgePath(fromId: string, toId: string): string {
+  const from = centerOf(fromId);
+  const to = centerOf(toId);
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const horizontal = Math.abs(dx) >= Math.abs(dy);
+  const start = horizontal
+    ? { x: from.box.x + (dx >= 0 ? from.box.w : 0), y: from.y + dy * 0.18 }
+    : { x: from.x + dx * 0.18, y: from.box.y + (dy >= 0 ? from.box.h : 0) };
+  const end = horizontal
+    ? { x: to.box.x + (dx >= 0 ? 0 : to.box.w), y: to.y - dy * 0.12 }
+    : { x: to.x - dx * 0.12, y: to.box.y + (dy >= 0 ? 0 : to.box.h) };
+  const bend = horizontal ? start.x + (end.x - start.x) * 0.52 : start.y + (end.y - start.y) * 0.52;
+  return horizontal
+    ? `M ${start.x} ${start.y} C ${bend} ${start.y}, ${bend} ${end.y}, ${end.x} ${end.y}`
+    : `M ${start.x} ${start.y} C ${start.x} ${bend}, ${end.x} ${bend}, ${end.x} ${end.y}`;
+}
+
+function sideForProbe(probe: FaultProbe): ProbeSide {
+  const { x, y } = probe.diagramAnchor;
+  if (x <= 0.25) return 'left';
+  if (x >= 0.7) return 'right';
+  if (y <= 0.34) return 'top';
+  if (y >= 0.68) return 'bottom';
+  return x < 0.5 ? 'left' : 'right';
+}
+
+function terminalPosition(box: BoardBox, probe: FaultProbe, siblings: FaultProbe[]) {
+  const side = sideForProbe(probe);
+  const ordered = [...siblings].sort((a, b) => {
+    const aValue = side === 'top' || side === 'bottom' ? a.diagramAnchor.x : a.diagramAnchor.y;
+    const bValue = side === 'top' || side === 'bottom' ? b.diagramAnchor.x : b.diagramAnchor.y;
+    return aValue - bValue;
+  });
+  const index = Math.max(
+    0,
+    ordered.findIndex((item) => item.id === probe.id)
+  );
+  const ratio =
+    siblings.length === 1 ? 0.5 : 0.22 + (index / Math.max(1, siblings.length - 1)) * 0.56;
+  if (side === 'top') return { x: box.x + box.w * ratio, y: box.y - 10, side };
+  if (side === 'right') return { x: box.x + box.w + 10, y: box.y + box.h * ratio, side };
+  if (side === 'left') return { x: box.x - 10, y: box.y + box.h * ratio, side };
+  return { x: box.x + box.w * ratio, y: box.y + box.h + 10, side };
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function calloutPosition(x: number, y: number, side: ProbeSide, width: number, height: number) {
+  const gap = 14;
+  const xOffset = side === 'right' ? gap : side === 'left' ? -width - gap : -width / 2;
+  const yOffset = side === 'bottom' ? gap : side === 'top' ? -height - gap : -height / 2;
+  return {
+    x: clamp(x + xOffset, BOARD.x + 8, BOARD.x + BOARD.w - width - 8),
+    y: clamp(y + yOffset, BOARD.y + 8, BOARD.y + BOARD.h - height - 8),
+  };
+}
+
+function PackageFrame({
+  box,
+  tone,
+  active,
+  dimmed,
+}: {
+  box: BoardBox;
+  tone: string;
+  active: boolean;
+  dimmed: boolean;
+}) {
+  return (
+    <>
+      <rect
+        x={box.x}
+        y={box.y}
+        width={box.w}
+        height={box.h}
+        rx={active ? 10 : 8}
+        fill={active ? '#1e5c53' : '#164a45'}
+        stroke={active ? '#d7fff2' : tone}
+        strokeWidth={active ? 2.2 : 1.2}
+        opacity={dimmed ? 0.36 : 1}
+      />
+      <rect
+        x={box.x + 7}
+        y={box.y + 7}
+        width={box.w - 14}
+        height={box.h - 14}
+        rx={5}
+        fill="none"
+        stroke="#8cc5b5"
+        strokeOpacity={active ? 0.55 : 0.22}
+      />
+      <circle cx={box.x + 10} cy={box.y + 10} r={2.3} fill={tone} opacity={dimmed ? 0.35 : 0.9} />
+    </>
+  );
+}
+
+function NodePackage({
+  system,
+  box,
+  active,
+  dimmed,
+}: {
+  system: FaultSystemNode;
+  box: BoardBox;
+  active: boolean;
+  dimmed: boolean;
+}) {
+  const tone = layerTone(system.layer);
+  const opacity = dimmed ? 0.36 : 1;
+  const label = system.label;
+  const labelY = box.y + box.h - 10;
+
+  return (
+    <g key={system.id} aria-label={label} opacity={opacity}>
+      <PackageFrame box={box} tone={tone} active={active} dimmed={dimmed} />
+      <text x={box.x + 13} y={box.y + 16} fontSize="8" letterSpacing="0.7" fill="#b9d8d0">
+        {box.reference}
+      </text>
+      {system.id === 'node.battery' ? (
+        <>
+          {[0, 1, 2, 3].map((cell) => (
+            <rect
+              key={cell}
+              x={box.x + 16 + cell * 26}
+              y={box.y + 27}
+              width={20}
+              height={26}
+              rx={3}
+              fill="#243f4b"
+              stroke="#a8c1c6"
+              strokeOpacity="0.45"
+            />
+          ))}
+          <rect
+            x={box.x + box.w - 22}
+            y={box.y + 28}
+            width={10}
+            height={24}
+            rx={2}
+            fill="#0a1b25"
+            stroke="#e07b32"
+          />
+          <circle cx={box.x + box.w - 17} cy={box.y + 34} r={2.5} fill="#e07b32" />
+          <circle cx={box.x + box.w - 17} cy={box.y + 46} r={2.5} fill="#56a3ff" />
+        </>
+      ) : null}
+      {system.id === 'node.pdb' ? (
+        <>
+          <rect
+            x={box.x + 17}
+            y={box.y + 28}
+            width={box.w - 34}
+            height={box.h - 52}
+            rx={4}
+            fill="#215b51"
+            stroke="#e07b32"
+            strokeOpacity="0.42"
+          />
+          {[0, 1, 2, 3, 4].map((pad) => (
+            <circle
+              key={pad}
+              cx={box.x + 30 + pad * 25}
+              cy={box.y + 48}
+              r={4.2}
+              fill="#e7a258"
+              stroke="#ffe0a3"
+              strokeWidth="1"
+            />
+          ))}
+          {[0, 1, 2, 3].map((pad) => (
+            <circle key={pad} cx={box.x + 34 + pad * 28} cy={box.y + 86} r={3.4} fill="#d87534" />
+          ))}
+          <path
+            d={`M ${box.x + 22} ${box.y + 70} H ${box.x + box.w - 22}`}
+            stroke="#e07b32"
+            strokeWidth="1.3"
+            opacity="0.75"
+          />
+        </>
+      ) : null}
+      {system.id === 'node.power-module' ? (
+        <>
+          <rect
+            x={box.x + 17}
+            y={box.y + 28}
+            width={box.w - 34}
+            height={34}
+            rx={4}
+            fill="#274856"
+            stroke="#b7d3d5"
+            strokeOpacity="0.55"
+          />
+          <rect
+            x={box.x + 28}
+            y={box.y + 35}
+            width={30}
+            height={20}
+            rx={2}
+            fill="#162a37"
+            stroke="#ef6262"
+          />
+          {[0, 1, 2].map((coil) => (
+            <path
+              key={coil}
+              d={`M ${box.x + 70 + coil * 15} ${box.y + 34} v 20`}
+              stroke="#e07b32"
+              strokeWidth="5"
+              opacity="0.8"
+            />
+          ))}
+        </>
+      ) : null}
+      {system.id === 'node.flight-controller' ? (
+        <>
+          {[0, 1, 2, 3].map((pin) => (
+            <circle
+              key={`pin-left-${pin}`}
+              cx={box.x + 18}
+              cy={box.y + 34 + pin * 13}
+              r={2.2}
+              fill="#e8bd76"
+            />
+          ))}
+          {[0, 1, 2, 3].map((pin) => (
+            <circle
+              key={`pin-right-${pin}`}
+              cx={box.x + box.w - 18}
+              cy={box.y + 34 + pin * 13}
+              r={2.2}
+              fill="#e8bd76"
+            />
+          ))}
+          <rect
+            x={box.x + 43}
+            y={box.y + 30}
+            width={box.w - 86}
+            height={48}
+            rx={3}
+            fill="#1a2731"
+            stroke="#d6e3df"
+            strokeOpacity="0.42"
+          />
+          <rect
+            x={box.x + 61}
+            y={box.y + 43}
+            width={28}
+            height={22}
+            rx={2}
+            fill="#0c161e"
+            stroke="#56a3ff"
+          />
+          <path
+            d={`M ${box.x + 21} ${box.y + 19} l 11 0 l -5 -4 M ${box.x + 32} ${box.y + 19} l -5 4`}
+            fill="none"
+            stroke="#f3d28f"
+            strokeWidth="1.2"
+          />
+        </>
+      ) : null}
+      {system.id.startsWith('node.esc') ? (
+        <>
+          <rect
+            x={box.x + 18}
+            y={box.y + 29}
+            width={box.w - 36}
+            height={20}
+            rx={3}
+            fill="#202e36"
+            stroke="#b6c5cb"
+            strokeOpacity="0.42"
+          />
+          {[0, 1, 2].map((chip) => (
+            <rect
+              key={chip}
+              x={box.x + 27 + chip * 22}
+              y={box.y + 33}
+              width={12}
+              height={12}
+              rx={2}
+              fill="#101a22"
+              stroke="#d87534"
+              strokeOpacity="0.8"
+            />
+          ))}
+          <circle cx={box.x + 12} cy={box.y + box.h / 2} r={3} fill="#e07b32" />
+          <circle cx={box.x + box.w - 12} cy={box.y + box.h / 2} r={3} fill="#56a3ff" />
+        </>
+      ) : null}
+      {system.id === 'node.motors' ? (
+        <>
+          {[0, 1, 2, 3].map((motor) => {
+            const positions = [
+              [box.x + 34, box.y + 34],
+              [box.x + box.w - 34, box.y + 34],
+              [box.x + 34, box.y + box.h - 24],
+              [box.x + box.w - 34, box.y + box.h - 24],
+            ];
+            const [cx, cy] = positions[motor];
+            return (
+              <circle
+                key={motor}
+                cx={cx}
+                cy={cy}
+                r={14}
+                fill="#283a43"
+                stroke="#d4e4e0"
+                strokeOpacity="0.58"
+              />
+            );
+          })}
+        </>
+      ) : null}
+      {system.id === 'node.gps' ? (
+        <>
+          <circle
+            cx={box.x + box.w / 2}
+            cy={box.y + 30}
+            r={17}
+            fill="#1c3a55"
+            stroke="#d7e7f0"
+            strokeOpacity="0.65"
+          />
+          <circle cx={box.x + box.w / 2} cy={box.y + 30} r={8} fill="#83b7d4" fillOpacity="0.55" />
+          <path
+            d={`M ${box.x + box.w / 2} ${box.y + 12} v 36 M ${box.x + box.w / 2 - 17} ${box.y + 30} h 34`}
+            stroke="#d7e7f0"
+            strokeOpacity="0.48"
+          />
+        </>
+      ) : null}
+      {system.id === 'node.receiver' ? (
+        <>
+          <rect
+            x={box.x + 16}
+            y={box.y + 28}
+            width={box.w - 32}
+            height={23}
+            rx={3}
+            fill="#3a2751"
+            stroke="#d5b6f6"
+            strokeOpacity="0.54"
+          />
+          {[0, 1, 2, 3, 4].map((pin) => (
+            <circle key={pin} cx={box.x + 27 + pin * 18} cy={box.y + 39} r={2.6} fill="#e4bd7b" />
+          ))}
+          <path
+            d={`M ${box.x + box.w - 23} ${box.y + 28} q 16 -18 8 -28 M ${box.x + box.w - 18} ${box.y + 29} q 20 -20 12 -31`}
+            fill="none"
+            stroke="#c084fc"
+            strokeWidth="1.4"
+          />
+        </>
+      ) : null}
+      {system.id === 'node.vtx' ? (
+        <>
+          {[0, 1, 2, 3].map((bar) => (
+            <rect
+              key={bar}
+              x={box.x + 21 + bar * 18}
+              y={box.y + 27}
+              width={12}
+              height={27}
+              rx={2}
+              fill="#263b45"
+              stroke="#b6c5cb"
+              strokeOpacity="0.45"
+            />
+          ))}
+          <circle cx={box.x + box.w - 22} cy={box.y + 40} r={8} fill="#172a36" stroke="#c084fc" />
+        </>
+      ) : null}
+      {system.id === 'node.usb' ? (
+        <rect
+          x={box.x + 18}
+          y={box.y + 21}
+          width={box.w - 36}
+          height={13}
+          rx={3}
+          fill="#0a1620"
+          stroke="#b6c5cb"
+          strokeOpacity="0.7"
+        />
+      ) : null}
+      <text x={box.x + 13} y={labelY} fontSize="10" fontWeight="700" fill="#effaf5">
+        {label}
+      </text>
+    </g>
+  );
 }
 
 export function SystemDiagram2D({
@@ -149,13 +560,26 @@ export function SystemDiagram2D({
   onSelectProbe: (probeId: string) => void;
 }) {
   const measured = useMemo(() => new Set(measuredProbeIds), [measuredProbeIds]);
+  const [hoveredProbeId, setHoveredProbeId] = useState<string | null>(null);
+  const [focusedProbeId, setFocusedProbeId] = useState<string | null>(null);
+  const defsId = useId().replace(/:/g, '');
   const selectedProbe = course.probes.find((probe) => probe.id === selectedProbeId);
   const highlightNodes = relatedNodeIds(selectedProbe, course);
 
   const visibleProbes = useMemo(() => {
-    const set = new Set(scenario.visibleProbeIds);
-    return course.probes.filter((probe) => set.has(probe.id));
+    const visible = new Set(scenario.visibleProbeIds);
+    return course.probes.filter((probe) => visible.has(probe.id) && LAYOUT[probe.nodeId]);
   }, [course.probes, scenario.visibleProbeIds]);
+
+  const probesByNode = useMemo(() => {
+    const map = new Map<string, FaultProbe[]>();
+    visibleProbes.forEach((probe) => {
+      const probes = map.get(probe.nodeId) ?? [];
+      probes.push(probe);
+      map.set(probe.nodeId, probes);
+    });
+    return map;
+  }, [visibleProbes]);
 
   const systems = useMemo(() => {
     const ids = new Set<string>();
@@ -167,48 +591,148 @@ export function SystemDiagram2D({
     return course.systems.filter((system) => ids.has(system.id) && LAYOUT[system.id]);
   }, [course.systems, visibleProbes]);
 
-  const width = 840;
-  const height = 360;
+  const expandedProbeId = selectedProbeId ?? focusedProbeId ?? hoveredProbeId;
+  const width = 960;
+  const height = 400;
+  const boardGradient = `${defsId}-board-gradient`;
+  const boardPattern = `${defsId}-board-grid`;
+  const glowFilter = `${defsId}-glow`;
+  const arrowMarker = `${defsId}-arrow`;
 
   return (
     <Shell aria-label="系统框图测点视图">
-      <Svg viewBox={`0 0 ${width} ${height}`} role="img">
-        <title>故障诊断工程系统框图</title>
+      <Svg viewBox={`0 46 ${width} ${height}`} role="img" preserveAspectRatio="xMidYMid meet">
+        <title>通用无人机 PCB 故障诊断系统框图</title>
+        <desc>
+          供电、稳压、飞控、动力和外设连接关系。测点以端子形式布置，选择后显示完整测量标签。
+        </desc>
         <defs>
-          <marker id="bus-arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
-            <path d="M0,0 L7,3 L0,6 Z" fill="#64748b" />
-          </marker>
-          <filter id="node-shadow" x="-20%" y="-20%" width="140%" height="140%">
-            <feDropShadow dx="0" dy="1" stdDeviation="1.2" floodOpacity="0.16" />
+          <linearGradient id={boardGradient} x1="0" x2="1" y1="0" y2="1">
+            <stop offset="0" stopColor="#0f3b3a" />
+            <stop offset="0.52" stopColor="#174d45" />
+            <stop offset="1" stopColor="#0d3035" />
+          </linearGradient>
+          <pattern id={boardPattern} width="18" height="18" patternUnits="userSpaceOnUse">
+            <path
+              d="M 18 0 L 0 0 0 18"
+              fill="none"
+              stroke="#b7e5d8"
+              strokeOpacity="0.08"
+              strokeWidth="1"
+            />
+            <circle cx="9" cy="9" r="1" fill="#9fe1cc" fillOpacity="0.12" />
+          </pattern>
+          <filter id={glowFilter} x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="2.6" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
           </filter>
+          <marker id={arrowMarker} markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L7,3 L0,6 Z" fill="#d5e8df" fillOpacity="0.62" />
+          </marker>
         </defs>
 
-        <text x="20" y="28" fontSize="13" fontWeight="700" fill="#0f172a">
-          供电 → 配电 → 稳压/飞控 / 动力支路
+        <rect x="0" y="0" width={width} height={464} fill="#e5edf0" />
+
+        <rect
+          x={BOARD.x + 6}
+          y={BOARD.y + 8}
+          width={BOARD.w}
+          height={BOARD.h}
+          rx="26"
+          fill="#0a2027"
+          opacity="0.22"
+        />
+        <rect
+          x={BOARD.x}
+          y={BOARD.y}
+          width={BOARD.w}
+          height={BOARD.h}
+          rx="26"
+          fill={`url(#${boardGradient})`}
+          stroke="#0a292e"
+          strokeWidth="3"
+        />
+        <rect
+          x={BOARD.x + 11}
+          y={BOARD.y + 11}
+          width={BOARD.w - 22}
+          height={BOARD.h - 22}
+          rx="19"
+          fill={`url(#${boardPattern})`}
+          stroke="#79b9aa"
+          strokeOpacity="0.35"
+        />
+
+        {[0, 1, 2, 3].map((hole) => {
+          const positions = [
+            [BOARD.x + 23, BOARD.y + 23],
+            [BOARD.x + BOARD.w - 23, BOARD.y + 23],
+            [BOARD.x + 23, BOARD.y + BOARD.h - 23],
+            [BOARD.x + BOARD.w - 23, BOARD.y + BOARD.h - 23],
+          ];
+          const [cx, cy] = positions[hole];
+          return (
+            <g key={hole} aria-hidden="true">
+              <circle cx={cx} cy={cy} r="10" fill="#0a2027" stroke="#d9a35b" strokeWidth="1.5" />
+              <circle cx={cx} cy={cy} r="4" fill="#1b5a56" stroke="#6fa393" />
+            </g>
+          );
+        })}
+        <text
+          x={BOARD.x + 24}
+          y={BOARD.y + BOARD.h - 17}
+          fontSize="9"
+          letterSpacing="1.4"
+          fill="#9bd1c2"
+          fillOpacity="0.8"
+        >
+          UAS TRAINING BOARD / REV 2.1
         </text>
-        <text x="20" y="46" fontSize="11" fill="#64748b">
-          点击端子测点选中探针；高亮路径表示当前关注链路
+        <text
+          x={BOARD.x + BOARD.w - 128}
+          y={BOARD.y + BOARD.h - 17}
+          fontSize="9"
+          letterSpacing="1.2"
+          fill="#9bd1c2"
+          fillOpacity="0.8"
+        >
+          VBAT · 5V · IO
         </text>
 
         {EDGES.map((edge) => {
-          const from = centerOf(edge.from);
-          const to = centerOf(edge.to);
           const style = busStyle(edge.kind);
           const active =
-            highlightNodes.has(edge.from) && highlightNodes.has(edge.to) && Boolean(selectedProbeId);
+            highlightNodes.has(edge.from) &&
+            highlightNodes.has(edge.to) &&
+            Boolean(selectedProbeId);
+          const path = edgePath(edge.from, edge.to);
           return (
-            <line
+            <g
               key={`${edge.from}-${edge.to}-${edge.kind}`}
-              x1={from.x}
-              y1={from.y}
-              x2={to.x}
-              y2={to.y}
-              stroke={active ? style.color : style.color}
-              strokeWidth={active ? style.width + 1.2 : style.width}
-              strokeDasharray={style.dash}
-              opacity={selectedProbeId && !active ? 0.28 : 0.9}
-              markerEnd="url(#bus-arrow)"
-            />
+              opacity={selectedProbeId && !active ? 0.22 : 0.9}
+            >
+              <path
+                d={path}
+                fill="none"
+                stroke="#061b23"
+                strokeWidth={style.width + 5}
+                strokeLinecap="round"
+                opacity="0.55"
+              />
+              <path
+                d={path}
+                fill="none"
+                stroke={style.color}
+                strokeWidth={active ? style.width + 1.8 : style.width}
+                strokeDasharray={style.dash}
+                strokeLinecap="round"
+                markerEnd={`url(#${arrowMarker})`}
+                filter={active ? `url(#${glowFilter})` : undefined}
+              />
+            </g>
           );
         })}
 
@@ -216,60 +740,94 @@ export function SystemDiagram2D({
           const box = LAYOUT[system.id];
           if (!box) return null;
           const active = highlightNodes.has(system.id);
-          const tone = layerTone(system.layer);
           return (
-            <g key={system.id} filter="url(#node-shadow)">
-              <rect
-                x={box.x}
-                y={box.y}
-                width={box.w ?? 120}
-                height={box.h ?? 48}
-                rx={10}
-                fill={active ? '#fff7ed' : '#ffffff'}
-                stroke={active ? tone : '#cbd5e1'}
-                strokeWidth={active ? 2.2 : 1.4}
-              />
-              <rect x={box.x} y={box.y} width={6} height={box.h ?? 48} rx={3} fill={tone} />
-              <text
-                x={box.x + (box.w ?? 120) / 2 + 2}
-                y={box.y + (box.h ?? 48) / 2 + 4}
-                textAnchor="middle"
-                fontSize={12}
-                fontWeight={600}
-                fill="#0f172a"
-              >
-                {system.label}
-              </text>
-            </g>
+            <NodePackage
+              key={system.id}
+              system={system}
+              box={box}
+              active={active}
+              dimmed={Boolean(selectedProbeId) && !active}
+            />
           );
         })}
 
         {visibleProbes.map((probe) => {
-          const host = LAYOUT[probe.nodeId] ?? { x: 40, y: 40, w: 100, h: 40 };
-          // Place terminal around host using diagramAnchor as local bias
-          const ax = probe.diagramAnchor?.x ?? 0.5;
-          const ay = probe.diagramAnchor?.y ?? 0.5;
-          const cx = host.x + (host.w ?? 100) * Math.min(1, Math.max(0.08, ax));
-          const cy = host.y + (host.h ?? 40) + 14 + (ay - 0.5) * 10;
+          const host = LAYOUT[probe.nodeId];
+          if (!host) return null;
+          const terminal = terminalPosition(host, probe, probesByNode.get(probe.nodeId) ?? [probe]);
           const selected = selectedProbeId === probe.id;
           const isMeasured = measured.has(probe.id);
-          const fill = selected ? '#2563eb' : isMeasured ? '#059669' : '#ea580c';
-
+          const expanded = expandedProbeId === probe.id;
+          const statusColor = selected ? '#8bd8ff' : isMeasured ? '#47d79b' : '#f29a55';
+          const calloutWidth = 166;
+          const calloutHeight = 43;
+          const callout = calloutPosition(
+            terminal.x,
+            terminal.y,
+            terminal.side,
+            calloutWidth,
+            calloutHeight
+          );
+          const leaderX = clamp(terminal.x, callout.x + 12, callout.x + calloutWidth - 12);
+          const leaderY = clamp(terminal.y, callout.y + 10, callout.y + calloutHeight - 10);
           return (
-            <g key={probe.id}>
+            <g
+              key={probe.id}
+              onMouseEnter={() => setHoveredProbeId(probe.id)}
+              onMouseLeave={() =>
+                setHoveredProbeId((current) => (current === probe.id ? null : current))
+              }
+              onFocus={() => setFocusedProbeId(probe.id)}
+              onBlur={() => setFocusedProbeId((current) => (current === probe.id ? null : current))}
+            >
+              {expanded ? (
+                <path
+                  d={`M ${terminal.x} ${terminal.y} L ${leaderX} ${leaderY}`}
+                  stroke={statusColor}
+                  strokeWidth="1.2"
+                  strokeDasharray="2 2"
+                  opacity="0.8"
+                />
+              ) : null}
+              {expanded ? (
+                <g pointerEvents="none">
+                  <rect
+                    x={callout.x}
+                    y={callout.y}
+                    width={calloutWidth}
+                    height={calloutHeight}
+                    rx="6"
+                    fill="#f7fbfc"
+                    stroke={statusColor}
+                    strokeWidth={selected ? 2 : 1.2}
+                  />
+                  <text
+                    x={callout.x + 10}
+                    y={callout.y + 17}
+                    fontSize="11"
+                    fontWeight="700"
+                    fill="#18343f"
+                  >
+                    {probe.label}
+                  </text>
+                  <text x={callout.x + 10} y={callout.y + 33} fontSize="10" fill="#5a7180">
+                    {isMeasured ? '已测 · 可在万用表中复测' : '未测 · 选择后执行测量'}
+                  </text>
+                </g>
+              ) : null}
               <rect
-                x={cx - 11}
-                y={cy - 8}
-                width={22}
-                height={16}
-                rx={3}
-                fill="#0f172a"
-                stroke={fill}
-                strokeWidth={selected ? 2 : 1.2}
+                x={terminal.x - 11}
+                y={terminal.y - 11}
+                width="22"
+                height="22"
+                rx="5"
+                fill="#091c25"
+                stroke={statusColor}
+                strokeWidth={selected ? 2.4 : 1.4}
                 role="button"
                 tabIndex={0}
                 aria-label={`测点：${probe.label}${isMeasured ? '（已测）' : ''}${selected ? '（已选中）' : ''}`}
-                style={{ cursor: 'pointer' }}
+                style={{ cursor: 'pointer', outline: 'none' }}
                 onClick={() => onSelectProbe(probe.id)}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') {
@@ -278,49 +836,69 @@ export function SystemDiagram2D({
                   }
                 }}
               />
-              <circle cx={cx} cy={cy} r={3.2} fill={fill} style={{ pointerEvents: 'none' }} />
-              <text
-                x={cx + 14}
-                y={cy + 4}
-                fontSize={11}
-                fontWeight={600}
-                fill="#334155"
-                style={{ pointerEvents: 'none' }}
-              >
-                {probe.label}
-              </text>
+              <circle
+                cx={terminal.x}
+                cy={terminal.y}
+                r={selected ? 6 : 5}
+                fill={statusColor}
+                filter={selected ? `url(#${glowFilter})` : undefined}
+                pointerEvents="none"
+              />
+              {isMeasured ? (
+                <path
+                  d={`M ${terminal.x - 3} ${terminal.y} l 2.2 2.4 l 4.2 -5`}
+                  fill="none"
+                  stroke="#08221f"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  pointerEvents="none"
+                />
+              ) : null}
+              {selected ? (
+                <circle
+                  cx={terminal.x}
+                  cy={terminal.y}
+                  r="9"
+                  fill="none"
+                  stroke="#f3fbff"
+                  strokeWidth="1"
+                  strokeDasharray="2 2"
+                  pointerEvents="none"
+                />
+              ) : null}
             </g>
           );
         })}
       </Svg>
       <Legend>
         <span>
-          <Swatch color="#c2410c" />
+          <Swatch color="#e07b32" />
           主电 VBAT
         </span>
         <span>
-          <Swatch color="#dc2626" dashed />
+          <Swatch color="#ef6262" dashed />
           5V 稳压
         </span>
         <span>
-          <Swatch color="#2563eb" />
+          <Swatch color="#56a3ff" />
           信号
         </span>
         <span>
-          <Swatch color="#059669" dashed />
+          <Swatch color="#47c58c" dashed />
           传感
         </span>
         <span>
-          <Dot color="#ea580c" />
+          <Dot color="#f29a55" />
           未测端子
         </span>
         <span>
-          <Dot color="#059669" />
-          已测
+          <Dot color="#47d79b" />
+          已测（带勾线）
         </span>
         <span>
-          <Dot color="#2563eb" />
-          选中
+          <Dot color="#8bd8ff" />
+          选中（焦点环）
         </span>
       </Legend>
     </Shell>

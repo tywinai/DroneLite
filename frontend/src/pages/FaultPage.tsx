@@ -1,21 +1,18 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import styled from '@emotion/styled';
 import { useQuery } from '@tanstack/react-query';
+import { ArrowCounterClockwise, Circuitry, Cube, ListBullets, X } from '@phosphor-icons/react';
 import {
   Button,
   EmptyState,
   ErrorState,
   Inline,
+  IconButton,
   LoadingState,
   Stack,
   StatusBadge,
 } from '@/components/ui/primitives';
-import {
-  FeedbackBanner,
-  TrainingHeader,
-  WorkPanel,
-  WorkspaceLayout,
-} from '@/components/workbench';
+import { FeedbackBanner, TrainingHeader, WorkPanel } from '@/components/workbench';
 import {
   buildProbeIndex,
   getProbe,
@@ -51,6 +48,7 @@ const FaultScene3D = lazy(() =>
 );
 
 type WorkbenchView = 'diagram' | 'scene' | 'list';
+type RailView = 'diagnosis' | 'measure' | 'evidence';
 
 interface EvidenceEntry {
   probeId: string;
@@ -63,17 +61,43 @@ const Page = styled(Stack)`
   gap: ${({ theme }) => theme.spacing[3]};
 `;
 
-const ToolbarRow = styled(Inline)`
-  gap: ${({ theme }) => theme.spacing[2]};
-  align-items: center;
-`;
-
-const MainColumn = styled(Stack)`
-  gap: ${({ theme }) => theme.spacing[3]};
+const ToolbarRow = styled.div`
+  display: flex;
   min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.spacing[3]};
+  padding: 0 2px;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    align-items: stretch;
+    flex-wrap: wrap;
+  }
 `;
 
-const StagePanel = styled(WorkPanel)`
+const ToolbarGroup = styled(Inline)`
+  gap: ${({ theme }) => theme.spacing[2]};
+  flex-wrap: wrap;
+`;
+
+const CaseButton = styled(Button)`
+  min-height: 36px;
+  padding-inline: ${({ theme }) => theme.spacing[3]};
+  font-size: 13px;
+`;
+
+const ResetButton = styled(IconButton)`
+  width: 36px;
+  min-height: 36px;
+  height: 36px;
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+`;
+
+const StagePanel = styled.div`
   display: flex;
   flex-direction: column;
   gap: ${({ theme }) => theme.spacing[3]};
@@ -81,10 +105,20 @@ const StagePanel = styled(WorkPanel)`
 `;
 
 const StageViewport = styled.div`
-  height: clamp(360px, 48vh, 560px);
-  min-height: 360px;
+  height: clamp(520px, 67vh, 760px);
+  min-height: 520px;
   border-radius: ${({ theme }) => theme.radii.md};
   overflow: hidden;
+
+  @media (max-width: 1100px) {
+    height: clamp(440px, 62vh, 680px);
+    min-height: 440px;
+  }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    height: clamp(270px, 72vw, 320px);
+    min-height: 270px;
+  }
 `;
 
 const EvidenceStrip = styled.div`
@@ -101,14 +135,100 @@ const EvidenceScroller = styled.div`
 
 const FlowColumn = styled(Stack)`
   gap: ${({ theme }) => theme.spacing[3]};
-  max-height: calc(48vh + 280px);
-  overflow: auto;
-  padding-right: 2px;
   min-width: 0;
+`;
+
+const WorkbenchStage = styled.div`
+  position: relative;
+  min-width: 0;
+`;
+
+const ConsoleDock = styled.div`
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 5;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(72px, 1fr));
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid rgba(18, 44, 53, 0.2);
+  border-radius: ${({ theme }) => theme.radii.md};
+  background: rgba(245, 249, 250, 0.94);
+  box-shadow: 0 8px 24px rgba(16, 39, 48, 0.18);
+  backdrop-filter: blur(10px);
 
   @media (max-width: 1100px) {
-    max-height: none;
-    overflow: visible;
+    right: 12px;
+    bottom: 12px;
+  }
+`;
+
+const ConsoleButton = styled.button<{ active: boolean }>`
+  min-height: 36px;
+  padding: 0 ${({ theme }) => theme.spacing[2]};
+  border: 1px solid ${({ theme, active }) => (active ? theme.colors.accent : 'transparent')};
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: ${({ theme, active }) => (active ? theme.colors.surface : 'transparent')};
+  color: ${({ theme, active }) => (active ? theme.colors.accent : theme.colors.textMuted)};
+  font-size: 12px;
+  font-weight: ${({ active }) => (active ? 700 : 600)};
+  cursor: pointer;
+
+  &:hover {
+    color: ${({ theme }) => theme.colors.accent};
+    background: ${({ theme }) => theme.colors.surface};
+  }
+`;
+
+const ConsoleDrawer = styled.aside`
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  bottom: 72px;
+  z-index: 4;
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  width: min(420px, calc(100% - 32px));
+  gap: ${({ theme }) => theme.spacing[3]};
+  overflow: auto;
+  padding: ${({ theme }) => theme.spacing[3]};
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  border-radius: ${({ theme }) => theme.radii.md};
+  background: rgba(245, 249, 250, 0.98);
+  box-shadow: 0 18px 48px rgba(8, 25, 38, 0.28);
+  backdrop-filter: blur(14px);
+
+  @media (max-width: 1100px) {
+    top: 12px;
+    right: 12px;
+    bottom: 68px;
+    width: min(420px, calc(100% - 24px));
+  }
+`;
+
+const ConsoleHeader = styled.div`
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.spacing[2]};
+
+  strong {
+    font-size: 14px;
+  }
+`;
+
+const ConsoleClose = styled(IconButton)`
+  width: 32px;
+  min-height: 32px;
+  height: 32px;
+
+  svg {
+    width: 17px;
+    height: 17px;
   }
 `;
 
@@ -136,19 +256,38 @@ const SymptomList = styled.ul`
   line-height: 1.7;
 `;
 
-const ViewTabs = styled(Inline)`
-  gap: ${({ theme }) => theme.spacing[2]};
+const SegmentedControl = styled.div`
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: ${({ theme }) => theme.colors.surfaceSubtle};
 `;
 
 const TabButton = styled.button<{ active: boolean }>`
-  min-height: 36px;
-  padding: 0 12px;
-  border: 1px solid
-    ${({ theme, active }) => (active ? theme.colors.accent : theme.colors.borderStrong)};
-  border-radius: ${({ theme }) => theme.radii.sm};
-  background: ${({ theme, active }) => (active ? theme.colors.accentSubtle : theme.colors.surface)};
-  color: ${({ theme }) => theme.colors.text};
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid ${({ theme, active }) => (active ? theme.colors.accent : 'transparent')};
+  border-radius: ${({ theme }) => theme.radii.xs};
+  background: ${({ theme, active }) => (active ? theme.colors.surface : 'transparent')};
+  color: ${({ theme, active }) => (active ? theme.colors.accent : theme.colors.textMuted)};
+  font-size: 12px;
+  font-weight: ${({ active }) => (active ? 700 : 600)};
   cursor: pointer;
+
+  &:hover {
+    color: ${({ theme }) => theme.colors.accent};
+    background: ${({ theme }) => theme.colors.surface};
+  }
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
 `;
 
 const OptionList = styled.div`
@@ -193,24 +332,12 @@ const EvidenceList = styled.ul`
   }
 `;
 
-const ModeToggle = styled(Inline)`
-  gap: ${({ theme }) => theme.spacing[2]};
-`;
-
 const ScoreGrid = styled.div`
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: ${({ theme }) => theme.spacing[2]};
   font-size: 13px;
   line-height: 1.5;
-`;
-
-const CompactWorkspace = styled(WorkspaceLayout)`
-  align-items: start;
-
-  @media (max-width: 1100px) {
-    grid-template-columns: 1fr;
-  }
 `;
 
 function getHint(measuredCount: number, requiredCount: number, ladder: string[]): string {
@@ -239,14 +366,12 @@ export default function FaultPage() {
     queryFn: () => fetchModuleSnapshot('fault'),
   });
 
-  const course = useMemo(
-    () => (data ? parseFaultCourse(data.content) : null),
-    [data]
-  );
+  const course = useMemo(() => (data ? parseFaultCourse(data.content) : null), [data]);
 
   const [scenarioId, setScenarioId] = useState<string | null>(null);
   const [world, setWorld] = useState<FaultWorldState | null>(null);
   const [view, setView] = useState<WorkbenchView>('diagram');
+  const [railView, setRailView] = useState<RailView | null>(null);
   const [selectedProbeId, setSelectedProbeId] = useState<string | null>(null);
   const [instrumentId, setInstrumentId] = useState('dmm-vdc');
   const [hypotheses, setHypotheses] = useState<string[]>([]);
@@ -265,10 +390,7 @@ export default function FaultPage() {
     return getScenario(course, scenarioId);
   }, [course, scenarioId]);
 
-  const probeIndex = useMemo(
-    () => (course ? buildProbeIndex(course) : new Map()),
-    [course]
-  );
+  const probeIndex = useMemo(() => (course ? buildProbeIndex(course) : new Map()), [course]);
 
   const measuredProbeIds = useMemo(
     () => [...new Set(evidence.map((item) => item.probeId))],
@@ -312,7 +434,8 @@ export default function FaultPage() {
     world?.appliedRemedies,
   ]);
 
-  const selectedProbe = selectedProbeId && course ? getProbe(course, selectedProbeId) ?? null : null;
+  const selectedProbe =
+    selectedProbeId && course ? (getProbe(course, selectedProbeId) ?? null) : null;
 
   useEffect(() => {
     if (!selectedProbe) return;
@@ -333,6 +456,7 @@ export default function FaultPage() {
     setScenarioId(id);
     setWorld(session.world);
     setView('diagram');
+    setRailView(null);
     setSelectedProbeId(null);
     setInstrumentId('dmm-vdc');
     setHypotheses([]);
@@ -355,7 +479,9 @@ export default function FaultPage() {
   const switchMode = (nextMode: TrainingMode) => {
     if (nextMode === mode) return;
     if (scenarioId) {
+      const activeRailView = railView;
       startScenario(scenarioId, nextMode);
+      setRailView(activeRailView);
       return;
     }
     setMode(nextMode);
@@ -375,6 +501,7 @@ export default function FaultPage() {
 
   const handleSelectProbe = (probeId: string) => {
     setSelectedProbeId(probeId);
+    setRailView('measure');
     setLastResult(null);
     if (!course) return;
     const probe = getProbe(course, probeId);
@@ -443,9 +570,7 @@ export default function FaultPage() {
     );
   };
 
-  const title = scenario
-    ? `故障诊断：${scenario.title}`
-    : '故障诊断：高级排故工作台';
+  const title = scenario ? `故障诊断：${scenario.title}` : '故障诊断：高级排故工作台';
 
   return (
     <Page>
@@ -482,7 +607,11 @@ export default function FaultPage() {
           !isLoading && !isError && !parseFailed && scenario
             ? {
                 ariaLabel: '诊断进度',
-                label: verified ? '当前：验证通过' : causeSubmitted ? '当前：处置验证' : '当前：证据测量',
+                label: verified
+                  ? '当前：验证通过'
+                  : causeSubmitted
+                    ? '当前：处置验证'
+                    : '当前：证据测量',
                 value: verified ? 100 : progress,
                 detail: `已测 ${measuredProbeIds.length}/${scenario.visibleProbeIds.length} · ${progress}%`,
               }
@@ -513,308 +642,372 @@ export default function FaultPage() {
 
       {!isLoading && !isError && course && scenario && world ? (
         <>
-          <ToolbarRow wrap>
-            <Button type="button" variant="secondary" onClick={backToLibrary}>
-              返回案例库
-            </Button>
-            <Button type="button" variant="secondary" onClick={resetCase}>
-              重置本案例
-            </Button>
-            <ModeToggle wrap aria-label="训练模式">
-              <TabButton
+          <ToolbarRow aria-label="诊断工作台控制">
+            <ToolbarGroup>
+              <CaseButton type="button" variant="secondary" onClick={backToLibrary}>
+                案例库
+              </CaseButton>
+              <ResetButton
                 type="button"
-                active={mode === 'practice'}
-                aria-pressed={mode === 'practice'}
-                onClick={() => switchMode('practice')}
+                variant="secondary"
+                aria-label="重置本案例"
+                title="重置本案例"
+                onClick={resetCase}
               >
-                练习模式
-              </TabButton>
-              <TabButton
-                type="button"
-                active={mode === 'exam'}
-                aria-pressed={mode === 'exam'}
-                onClick={() => switchMode('exam')}
-              >
-                考核模式
-              </TabButton>
-            </ModeToggle>
+                <ArrowCounterClockwise weight="bold" aria-hidden="true" />
+              </ResetButton>
+            </ToolbarGroup>
+
+            <ToolbarGroup>
+              <SegmentedControl aria-label="训练模式">
+                <TabButton
+                  type="button"
+                  active={mode === 'practice'}
+                  aria-pressed={mode === 'practice'}
+                  aria-label="练习模式"
+                  onClick={() => switchMode('practice')}
+                >
+                  练习模式
+                </TabButton>
+                <TabButton
+                  type="button"
+                  active={mode === 'exam'}
+                  aria-pressed={mode === 'exam'}
+                  aria-label="考核模式"
+                  onClick={() => switchMode('exam')}
+                >
+                  考核模式
+                </TabButton>
+              </SegmentedControl>
+            </ToolbarGroup>
+
+            <ToolbarGroup style={{ marginLeft: 'auto' }}>
+              <SegmentedControl aria-label="诊断视图">
+                {(
+                  [
+                    ['diagram', '系统框图', Circuitry],
+                    ['scene', '3D 机身', Cube],
+                    ['list', '测点列表', ListBullets],
+                  ] as const
+                ).map(([id, label, Icon]) => (
+                  <TabButton
+                    key={id}
+                    type="button"
+                    active={view === id}
+                    aria-pressed={view === id}
+                    aria-label={label}
+                    onClick={() => setView(id)}
+                  >
+                    <Icon weight="bold" aria-hidden="true" />
+                    <span>{id === 'diagram' ? '框图' : id === 'scene' ? '3D' : '测点'}</span>
+                  </TabButton>
+                ))}
+              </SegmentedControl>
+            </ToolbarGroup>
           </ToolbarRow>
 
-          <CompactWorkspace asideWidth="340px">
-            <MainColumn>
-              <StagePanel>
-                <Inline wrap style={{ justifyContent: 'space-between', width: '100%' }}>
-                  <div>
-                    <strong style={{ fontSize: 15 }}>诊断工作台</strong>
-                    <div style={{ marginTop: 4, fontSize: 12, opacity: 0.72 }}>
-                      主舞台选测点 · 底部万用表测量 · 右侧完成推理闭环
-                    </div>
-                  </div>
-                  <ViewTabs wrap>
-                    {(
-                      [
-                        ['diagram', '系统框图'],
-                        ['scene', '3D 机身'],
-                        ['list', '测点列表'],
-                      ] as const
-                    ).map(([id, label]) => (
-                      <TabButton
-                        key={id}
-                        type="button"
-                        active={view === id}
-                        aria-pressed={view === id}
-                        onClick={() => setView(id)}
-                      >
-                        {label}
-                      </TabButton>
-                    ))}
-                  </ViewTabs>
-                </Inline>
-
-                <StageViewport>
-                  {view === 'diagram' ? (
-                    <SystemDiagram2D
+          <WorkbenchStage>
+            <StagePanel>
+              <StageViewport>
+                {view === 'diagram' ? (
+                  <SystemDiagram2D
+                    course={course}
+                    scenario={scenario}
+                    selectedProbeId={selectedProbeId}
+                    measuredProbeIds={measuredProbeIds}
+                    onSelectProbe={handleSelectProbe}
+                  />
+                ) : null}
+                {view === 'list' ? (
+                  <div style={{ height: '100%', overflow: 'auto', padding: 8 }}>
+                    <FaultSceneFallback
                       course={course}
                       scenario={scenario}
                       selectedProbeId={selectedProbeId}
                       measuredProbeIds={measuredProbeIds}
                       onSelectProbe={handleSelectProbe}
                     />
-                  ) : null}
-                  {view === 'list' ? (
-                    <div style={{ height: '100%', overflow: 'auto', padding: 8 }}>
-                      <FaultSceneFallback
-                        course={course}
-                        scenario={scenario}
-                        selectedProbeId={selectedProbeId}
-                        measuredProbeIds={measuredProbeIds}
-                        onSelectProbe={handleSelectProbe}
-                      />
-                    </div>
-                  ) : null}
-                  {view === 'scene' ? (
-                    <Suspense fallback={<LoadingState label="正在加载 3D 场景" />}>
-                      <FaultScene3D
-                        course={course}
-                        scenario={scenario}
-                        selectedProbeId={selectedProbeId}
-                        measuredProbeIds={measuredProbeIds}
-                        onSelectProbe={handleSelectProbe}
-                      />
-                    </Suspense>
-                  ) : null}
-                </StageViewport>
+                  </div>
+                ) : null}
+                {view === 'scene' ? (
+                  <Suspense fallback={<LoadingState label="正在加载 3D 场景" />}>
+                    <FaultScene3D
+                      course={course}
+                      scenario={scenario}
+                      selectedProbeId={selectedProbeId}
+                      measuredProbeIds={measuredProbeIds}
+                      onSelectProbe={handleSelectProbe}
+                    />
+                  </Suspense>
+                ) : null}
+              </StageViewport>
+            </StagePanel>
 
-                <MultimeterPanel
-                  course={course}
-                  probe={selectedProbe}
-                  instrumentId={instrumentId}
-                  onInstrumentChange={(id) => {
-                    setInstrumentId(id);
-                    setLastResult(null);
-                  }}
-                  onMeasure={handleMeasure}
-                  lastResult={lastResult}
-                />
-              </StagePanel>
+            {railView ? (
+              <ConsoleDrawer aria-label="工作台控制台">
+                <ConsoleHeader>
+                  <strong>
+                    {railView === 'diagnosis'
+                      ? '推理面板'
+                      : railView === 'measure'
+                        ? '万用表'
+                        : '测量记录'}
+                  </strong>
+                  <ConsoleClose
+                    type="button"
+                    variant="ghost"
+                    aria-label="关闭控制台"
+                    title="关闭控制台"
+                    onClick={() => setRailView(null)}
+                  >
+                    <X weight="bold" aria-hidden="true" />
+                  </ConsoleClose>
+                </ConsoleHeader>
 
-              <WorkPanel>
-                <EvidenceStrip>
-                  <PanelHeading>
-                    <h2>证据本</h2>
-                    <p>
-                      已记录 {evidence.length} 条。提交前需覆盖关键测点 {requiredProbes.length} 个
-                      {mode === 'exam' ? '（考核门槛）' : ''}。
-                    </p>
-                  </PanelHeading>
-                  {evidence.length === 0 ? (
-                    <p style={{ margin: 0, fontSize: 13, opacity: 0.75 }}>
-                      尚未测量。在框图/3D/列表选择测点后，用万用表执行测量。
-                    </p>
-                  ) : (
-                    <EvidenceScroller>
-                      <EvidenceList>
-                        {evidence.map((entry) => {
-                          const probe = probeIndex.get(entry.probeId);
+                {railView === 'measure' ? (
+                  <MultimeterPanel
+                    course={course}
+                    probe={selectedProbe}
+                    instrumentId={instrumentId}
+                    onInstrumentChange={(id) => {
+                      setInstrumentId(id);
+                      setLastResult(null);
+                    }}
+                    onMeasure={handleMeasure}
+                    lastResult={lastResult}
+                    compact
+                  />
+                ) : null}
+
+                {railView === 'evidence' ? (
+                  <WorkPanel>
+                    <EvidenceStrip>
+                      <PanelHeading>
+                        <h2>测量记录</h2>
+                        <p>
+                          已记录 {evidence.length} 条。提交前需覆盖关键测点 {requiredProbes.length}{' '}
+                          个{mode === 'exam' ? '（考核门槛）' : ''}。
+                        </p>
+                      </PanelHeading>
+                      {evidence.length === 0 ? (
+                        <p style={{ margin: 0, fontSize: 13, opacity: 0.75 }}>
+                          选择测点并执行测量后，读数会保存在这里。
+                        </p>
+                      ) : (
+                        <EvidenceScroller>
+                          <EvidenceList>
+                            {evidence.map((entry) => {
+                              const probe = probeIndex.get(entry.probeId);
+                              return (
+                                <li key={`${entry.probeId}-${entry.at}`}>
+                                  <div>{probe?.label ?? entry.probeId}</div>
+                                  <div>
+                                    {entry.result.ok
+                                      ? entry.result.valueText
+                                      : (entry.result.warning ?? entry.result.valueText)}
+                                  </div>
+                                </li>
+                              );
+                            })}
+                          </EvidenceList>
+                        </EvidenceScroller>
+                      )}
+                    </EvidenceStrip>
+                  </WorkPanel>
+                ) : null}
+
+                {railView === 'diagnosis' ? (
+                  <FlowColumn>
+                    <WorkPanel surface="inverse">
+                      <PanelHeading>
+                        <h3>1. 现象</h3>
+                        <p>仅现场可观察信息</p>
+                      </PanelHeading>
+                      <SymptomList>
+                        {scenario.symptoms.map((symptom) => (
+                          <li key={symptom}>{symptom}</li>
+                        ))}
+                      </SymptomList>
+                    </WorkPanel>
+
+                    <WorkPanel>
+                      <PanelHeading>
+                        <h3>2. 假设</h3>
+                        <p>可多选，不直接判分</p>
+                      </PanelHeading>
+                      <OptionList>
+                        {scenario.hypothesisOptions.map((option) => (
+                          <OptionRow key={option.id} selected={hypotheses.includes(option.id)}>
+                            <input
+                              type="checkbox"
+                              checked={hypotheses.includes(option.id)}
+                              onChange={() => toggleHypothesis(option.id)}
+                            />
+                            <span>{option.label}</span>
+                          </OptionRow>
+                        ))}
+                      </OptionList>
+                    </WorkPanel>
+
+                    <WorkPanel>
+                      <PanelHeading>
+                        <h3>3. 根因</h3>
+                        <p>
+                          关键测点{' '}
+                          {requiredProbes.filter((id) => measuredProbeIds.includes(id)).length}/
+                          {requiredProbes.length}
+                        </p>
+                      </PanelHeading>
+                      <OptionList>
+                        {scenario.causeOptions.map((cause) => (
+                          <OptionRow key={cause.id} selected={selectedCauseId === cause.id}>
+                            <input
+                              type="radio"
+                              name="fault-cause"
+                              value={cause.id}
+                              checked={selectedCauseId === cause.id}
+                              aria-label={cause.label}
+                              onChange={() => {
+                                setSelectedCauseId(cause.id);
+                                setCauseSubmitted(false);
+                                setCauseFeedback(null);
+                              }}
+                            />
+                            <span>{cause.label}</span>
+                          </OptionRow>
+                        ))}
+                      </OptionList>
+                      <Inline wrap style={{ marginTop: 12 }}>
+                        <Button
+                          type="button"
+                          disabled={!selectedCauseId || !requiredMet}
+                          onClick={handleSubmitCause}
+                        >
+                          提交诊断
+                        </Button>
+                      </Inline>
+                    </WorkPanel>
+
+                    <WorkPanel>
+                      <PanelHeading>
+                        <h3>4. 处置与验证</h3>
+                        <p>提交根因后可维修并复测</p>
+                      </PanelHeading>
+                      <Inline wrap style={{ gap: 8 }}>
+                        {scenario.allowedRemedyIds.map((remedyId) => {
+                          const remedy = course.remedies.find((item) => item.id === remedyId);
+                          if (!remedy) return null;
                           return (
-                            <li key={`${entry.probeId}-${entry.at}`}>
-                              <div>{probe?.label ?? entry.probeId}</div>
-                              <div>
-                                {entry.result.ok
-                                  ? entry.result.valueText
-                                  : entry.result.warning ?? entry.result.valueText}
-                              </div>
-                            </li>
+                            <Button
+                              key={remedyId}
+                              type="button"
+                              variant="secondary"
+                              disabled={!causeSubmitted}
+                              onClick={() => handleRemedy(remedyId)}
+                            >
+                              {remedy.label}
+                            </Button>
                           );
                         })}
-                      </EvidenceList>
-                    </EvidenceScroller>
-                  )}
-                </EvidenceStrip>
-              </WorkPanel>
-            </MainColumn>
+                      </Inline>
+                      {world.appliedRemedies.length > 0 ? (
+                        <p style={{ margin: '10px 0 0', fontSize: 12 }}>
+                          已执行：{world.appliedRemedies.join('、')}
+                        </p>
+                      ) : null}
+                      <div style={{ marginTop: 12 }}>
+                        <Button
+                          type="button"
+                          disabled={!causeSubmitted || world.appliedRemedies.length === 0}
+                          onClick={handleVerify}
+                          aria-label="执行验证"
+                        >
+                          执行验证
+                        </Button>
+                      </div>
+                    </WorkPanel>
 
-            <FlowColumn>
-              <WorkPanel surface="inverse">
-                <PanelHeading>
-                  <h3>1. 现象</h3>
-                  <p>仅现场可观察信息</p>
-                </PanelHeading>
-                <SymptomList>
-                  {scenario.symptoms.map((symptom) => (
-                    <li key={symptom}>{symptom}</li>
-                  ))}
-                </SymptomList>
-              </WorkPanel>
+                    {showHints ? (
+                      <div>
+                        <FeedbackBanner tone="info" title="推理提示">
+                          {getHint(
+                            measuredProbeIds.length,
+                            requiredProbes.length,
+                            scenario.hintLadder
+                          )}
+                        </FeedbackBanner>
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          style={{ marginTop: 8 }}
+                          aria-label="记录已查看提示"
+                          onClick={() => setHintsUsed((count) => count + 1)}
+                        >
+                          我已阅读提示（考核将扣分）
+                        </Button>
+                      </div>
+                    ) : (
+                      <FeedbackBanner tone="warning" title="考核模式">
+                        已关闭分阶段提示。请独立完成测点取证、根因判断与验证。
+                      </FeedbackBanner>
+                    )}
 
-              <WorkPanel>
-                <PanelHeading>
-                  <h3>2. 假设</h3>
-                  <p>可多选，不直接判分</p>
-                </PanelHeading>
-                <OptionList>
-                  {scenario.hypothesisOptions.map((option) => (
-                    <OptionRow key={option.id} selected={hypotheses.includes(option.id)}>
-                      <input
-                        type="checkbox"
-                        checked={hypotheses.includes(option.id)}
-                        onChange={() => toggleHypothesis(option.id)}
-                      />
-                      <span>{option.label}</span>
-                    </OptionRow>
-                  ))}
-                </OptionList>
-              </WorkPanel>
-
-              <WorkPanel>
-                <PanelHeading>
-                  <h3>3. 根因</h3>
-                  <p>
-                    关键测点 {requiredProbes.filter((id) => measuredProbeIds.includes(id)).length}/
-                    {requiredProbes.length}
-                  </p>
-                </PanelHeading>
-                <OptionList>
-                  {scenario.causeOptions.map((cause) => (
-                    <OptionRow key={cause.id} selected={selectedCauseId === cause.id}>
-                      <input
-                        type="radio"
-                        name="fault-cause"
-                        value={cause.id}
-                        checked={selectedCauseId === cause.id}
-                        aria-label={cause.label}
-                        onChange={() => {
-                          setSelectedCauseId(cause.id);
-                          setCauseSubmitted(false);
-                          setCauseFeedback(null);
-                        }}
-                      />
-                      <span>{cause.label}</span>
-                    </OptionRow>
-                  ))}
-                </OptionList>
-                <Inline wrap style={{ marginTop: 12 }}>
-                  <Button
-                    type="button"
-                    disabled={!selectedCauseId || !requiredMet}
-                    onClick={handleSubmitCause}
-                  >
-                    提交诊断
-                  </Button>
-                </Inline>
-              </WorkPanel>
-
-              <WorkPanel>
-                <PanelHeading>
-                  <h3>4. 处置与验证</h3>
-                  <p>提交根因后可维修并复测</p>
-                </PanelHeading>
-                <Inline wrap style={{ gap: 8 }}>
-                  {scenario.allowedRemedyIds.map((remedyId) => {
-                    const remedy = course.remedies.find((item) => item.id === remedyId);
-                    if (!remedy) return null;
-                    return (
-                      <Button
-                        key={remedyId}
-                        type="button"
-                        variant="secondary"
-                        disabled={!causeSubmitted}
-                        onClick={() => handleRemedy(remedyId)}
-                      >
-                        {remedy.label}
-                      </Button>
-                    );
-                  })}
-                </Inline>
-                {world.appliedRemedies.length > 0 ? (
-                  <p style={{ margin: '10px 0 0', fontSize: 12 }}>
-                    已执行：{world.appliedRemedies.join('、')}
-                  </p>
+                    {score && (causeSubmitted || verified) ? (
+                      <WorkPanel>
+                        <PanelHeading>
+                          <h3>过程评分</h3>
+                          <p>
+                            通过线 {course.profile.passScore} 分 · 当前{' '}
+                            <strong>{score.total}</strong> 分 · {score.passed ? '已通过' : '未通过'}
+                          </p>
+                        </PanelHeading>
+                        <ScoreGrid>
+                          <div>根因 {score.cause}/40</div>
+                          <div>
+                            测点 {score.probes}/{mode === 'exam' ? 30 : 25}
+                          </div>
+                          <div>处置 {score.remedy}/20</div>
+                          <div>验证 {score.verify}/15</div>
+                          {score.penalties > 0 ? <div>扣分 −{score.penalties}</div> : null}
+                        </ScoreGrid>
+                        {score.details.length > 0 ? (
+                          <SymptomList style={{ marginTop: 12 }}>
+                            {score.details.map((item) => (
+                              <li key={item}>{item}</li>
+                            ))}
+                          </SymptomList>
+                        ) : (
+                          <p style={{ margin: '12px 0 0', fontSize: 13 }}>
+                            证据链完整，过程分达标。
+                          </p>
+                        )}
+                      </WorkPanel>
+                    ) : null}
+                  </FlowColumn>
                 ) : null}
-                <div style={{ marginTop: 12 }}>
-                  <Button
-                    type="button"
-                    disabled={!causeSubmitted || world.appliedRemedies.length === 0}
-                    onClick={handleVerify}
-                    aria-label="执行验证"
-                  >
-                    执行验证
-                  </Button>
-                </div>
-              </WorkPanel>
+              </ConsoleDrawer>
+            ) : null}
 
-              {showHints ? (
-                <div>
-                  <FeedbackBanner tone="info" title="推理提示">
-                    {getHint(measuredProbeIds.length, requiredProbes.length, scenario.hintLadder)}
-                  </FeedbackBanner>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    style={{ marginTop: 8 }}
-                    aria-label="记录已查看提示"
-                    onClick={() => setHintsUsed((count) => count + 1)}
-                  >
-                    我已阅读提示（考核将扣分）
-                  </Button>
-                </div>
-              ) : (
-                <FeedbackBanner tone="warning" title="考核模式">
-                  已关闭分阶段提示。请独立完成测点取证、根因判断与验证。
-                </FeedbackBanner>
-              )}
-
-              {score && (causeSubmitted || verified) ? (
-                <WorkPanel>
-                  <PanelHeading>
-                    <h3>过程评分</h3>
-                    <p>
-                      通过线 {course.profile.passScore} 分 · 当前 <strong>{score.total}</strong> 分 ·{' '}
-                      {score.passed ? '已通过' : '未通过'}
-                    </p>
-                  </PanelHeading>
-                  <ScoreGrid>
-                    <div>根因 {score.cause}/40</div>
-                    <div>
-                      测点 {score.probes}/{mode === 'exam' ? 30 : 25}
-                    </div>
-                    <div>处置 {score.remedy}/20</div>
-                    <div>验证 {score.verify}/15</div>
-                    {score.penalties > 0 ? <div>扣分 −{score.penalties}</div> : null}
-                  </ScoreGrid>
-                  {score.details.length > 0 ? (
-                    <SymptomList style={{ marginTop: 12 }}>
-                      {score.details.map((item) => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </SymptomList>
-                  ) : (
-                    <p style={{ margin: '12px 0 0', fontSize: 13 }}>证据链完整，过程分达标。</p>
-                  )}
-                </WorkPanel>
-              ) : null}
-            </FlowColumn>
-          </CompactWorkspace>
+            <ConsoleDock aria-label="控制台工具">
+              {(
+                [
+                  ['diagnosis', '推理'],
+                  ['measure', '万用表'],
+                  ['evidence', `记录${evidence.length ? ` ${evidence.length}` : ''}`],
+                ] as const
+              ).map(([id, label]) => (
+                <ConsoleButton
+                  key={id}
+                  type="button"
+                  active={railView === id}
+                  aria-pressed={railView === id}
+                  onClick={() => setRailView((current) => (current === id ? null : id))}
+                >
+                  {label}
+                </ConsoleButton>
+              ))}
+            </ConsoleDock>
+          </WorkbenchStage>
 
           {causeSubmitted && causeFeedback ? (
             <FeedbackBanner
@@ -827,7 +1020,10 @@ export default function FaultPage() {
             </FeedbackBanner>
           ) : null}
           {verifyFeedback ? (
-            <FeedbackBanner tone={verified ? 'success' : 'warning'} title={verified ? '验证通过' : '验证未通过'}>
+            <FeedbackBanner
+              tone={verified ? 'success' : 'warning'}
+              title={verified ? '验证通过' : '验证未通过'}
+            >
               {verifyFeedback}
             </FeedbackBanner>
           ) : null}

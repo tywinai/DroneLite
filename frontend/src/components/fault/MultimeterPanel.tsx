@@ -3,15 +3,15 @@ import { Button, Inline, Stack, StatusBadge } from '@/components/ui/primitives';
 import type { FaultCourseContent, FaultInstrument, FaultProbe } from './model';
 import type { MeasurementResult } from './simulation';
 
-const Shell = styled.div`
+const Shell = styled.div<{ $compact?: boolean }>`
   display: grid;
-  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+  grid-template-columns: ${({ $compact }) =>
+    $compact ? 'minmax(0, 1fr)' : 'minmax(220px, 280px) minmax(0, 1fr)'};
   gap: ${({ theme }) => theme.spacing[3]};
   padding: ${({ theme }) => theme.spacing[3]};
   border: 1px solid ${({ theme }) => theme.colors.borderStrong};
   border-radius: ${({ theme }) => theme.radii.md};
-  background:
-    linear-gradient(165deg, #2b3540 0%, #1a222b 48%, #121820 100%);
+  background: linear-gradient(165deg, #2b3540 0%, #1a222b 48%, #121820 100%);
   color: ${({ theme }) => theme.colors.textInverse};
   box-shadow: ${({ theme }) => theme.shadows.raised};
 
@@ -143,6 +143,7 @@ export function MultimeterPanel({
   disabled,
   lastResult,
   availableInstrumentIds,
+  compact,
 }: {
   course: FaultCourseContent;
   probe: FaultProbe | null;
@@ -152,6 +153,7 @@ export function MultimeterPanel({
   disabled?: boolean;
   lastResult?: MeasurementResult | null;
   availableInstrumentIds?: string[];
+  compact?: boolean;
 }) {
   const instruments = resolveInstruments(course, probe, availableInstrumentIds);
   const compatible = probe ? probe.compatibleInstrumentIds.includes(instrumentId) : true;
@@ -174,7 +176,7 @@ export function MultimeterPanel({
       : '等待选择测点';
 
   return (
-    <Shell aria-label="虚拟万用表">
+    <Shell aria-label="虚拟万用表" $compact={compact}>
       <SideMeta>
         <Inline style={{ justifyContent: 'space-between', width: '100%' }}>
           <strong style={{ fontSize: 14 }}>教学数字万用表</strong>
