@@ -84,9 +84,9 @@ export default function HomePage() {
   return (
     <Page gap={5}>
       <PageHeader
-        eyebrow="学生实训工作台"
+        eyebrow="学生实训中心"
         title={isAuthenticated ? `${user?.name ?? '同学'}，继续今天的训练` : '开始无人机实训'}
-        description="按课程顺序完成结构、电路、装配、诊断与飞行训练，并在同一工作台查看模块进度和练习结果。"
+        description="继续推荐训练，或选择结构、电路、装配、诊断与飞行模块开始实训。"
         status={<StatusBadge tone={isAuthenticated ? 'success' : 'neutral'}>{isAuthenticated ? '已登录' : '访客'}</StatusBadge>}
         actions={
           <Button onClick={() => navigate(isAuthenticated && nextModule ? `/${nextModule.key}` : '/login')}>
@@ -99,15 +99,14 @@ export default function HomePage() {
 
       <Overview>
         <Section>
-          <SectionTitle>推荐任务</SectionTitle>
+          <SectionTitle>推荐训练</SectionTitle>
           {!isAuthenticated ? (
             <EmptyState
               title="登录后查看训练进度"
               description="登录教学账号后，系统会根据当前模块进度推荐下一项训练。"
-              action={<Button onClick={() => navigate('/login')}>登录账号</Button>}
             />
           ) : dashboard.isLoading ? (
-            <LoadingState label="正在加载推荐任务" />
+            <LoadingState label="正在加载推荐训练" />
           ) : dashboard.isError ? (
             <ErrorState description="暂时无法读取训练进度，请检查连接后重试。" onRetry={() => void dashboard.refetch()} />
           ) : !nextModule ? (
@@ -136,10 +135,16 @@ export default function HomePage() {
         <Stack gap={4}>
           <Section>
             <SectionTitle>学习记录</SectionTitle>
-            <SectionText>查看各模块成绩、最近练习结果和下一轮训练建议。</SectionText>
-            <Button variant="secondary" style={{ marginTop: 16, width: '100%' }} onClick={() => navigate('/learning')}>
-              查看学习记录
-            </Button>
+            <SectionText>
+              {isAuthenticated
+                ? '查看各模块成绩、最近练习结果和下一轮训练建议。'
+                : '登录后可查看各模块成绩、最近练习结果和下一轮训练建议。'}
+            </SectionText>
+            {isAuthenticated ? (
+              <Button variant="secondary" style={{ marginTop: 16, width: '100%' }} onClick={() => navigate('/learning')}>
+                查看学习记录
+              </Button>
+            ) : null}
           </Section>
           <Section>
             <StatusBadge tone="warning">训练提醒</StatusBadge>
@@ -150,7 +155,7 @@ export default function HomePage() {
 
       {isAuthenticated && !dashboard.isLoading && !dashboard.isError && dashboardModules?.length ? (
         <Section>
-          <SectionTitle>五个实训模块</SectionTitle>
+          <SectionTitle>全部实训模块</SectionTitle>
           <SectionText>学习记录为独立复盘入口，不计入实训模块数量。</SectionText>
           <ModuleGrid style={{ marginTop: 20 }}>
             {dashboardModules.map((module) => (

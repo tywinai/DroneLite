@@ -13,7 +13,7 @@ function renderLayout(path = '/structure') {
       <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <Routes>
           <Route element={<MainLayout />}>
-            <Route index element={<div>任务总览内容</div>} />
+            <Route index element={<div>实训中心内容</div>} />
             <Route path="/structure" element={<><TrainingHeader eyebrow="实训模块 / 结构认知" title="从整机构型到系统协同" meta="课程元信息" /><div>结构训练内容</div></>} />
           </Route>
         </Routes>
@@ -60,8 +60,8 @@ describe('MainLayout', () => {
     renderLayout('/');
 
     const banner = screen.getByRole('banner');
-    expect(within(banner).getByText('任务总览')).toBeInTheDocument();
-    expect(within(banner).getByText('继续训练并查看学习状态')).toBeInTheDocument();
+    expect(within(banner).getByText('实训中心')).toBeInTheDocument();
+    expect(within(banner).getByText('选择模块并继续当前训练')).toBeInTheDocument();
   });
 
   it('opens and closes the mobile navigation with Escape', () => {
@@ -83,6 +83,6 @@ describe('MainLayout', () => {
 
     const navigation = screen.getByLabelText('主导航');
     expect(within(navigation).getByText('结构认知')).toBeVisible();
-    expect(within(navigation).getByLabelText('任务总览')).toHaveAttribute('title', '任务总览');
+    expect(within(navigation).getByLabelText('实训中心')).toHaveAttribute('title', '实训中心');
   });
 });

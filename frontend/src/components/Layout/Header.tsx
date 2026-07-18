@@ -192,7 +192,7 @@ const Header = ({ sidebarCollapsed, mobileNavOpen, training, onToggleSidebar, on
         >
           <SidebarSimple size={21} aria-hidden="true" />
         </DesktopToggle>
-        <Brand onClick={() => navigate('/')} aria-label="返回 DroneLite 任务总览">UAS</Brand>
+        <Brand onClick={() => navigate('/')} aria-label="返回 DroneLite 实训中心">UAS</Brand>
         {!training ? (
           <TitleBlock>
             <Title>{meta.title}</Title>

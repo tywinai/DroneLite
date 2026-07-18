@@ -40,7 +40,8 @@ describe('HomePage', () => {
     ] });
     renderHome();
 
-    expect(await screen.findByText('五个实训模块')).toBeInTheDocument();
+    expect(await screen.findByText('全部实训模块')).toBeInTheDocument();
+    expect(screen.getByText('推荐训练')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '查看学习记录' })).toBeInTheDocument();
     expect(screen.getAllByRole('progressbar')).toHaveLength(6);
     expect(screen.getByText('王同学，继续今天的训练')).toBeInTheDocument();
@@ -54,5 +55,16 @@ describe('HomePage', () => {
     await user.click(await screen.findByRole('button', { name: '重新加载' }));
     expect(fetchDashboardMock).toHaveBeenCalledTimes(2);
     expect(await screen.findByText('暂无可用训练模块')).toBeInTheDocument();
+  });
+
+  it('shows one contextual login action to visitors', () => {
+    useStore.setState({ isAuthenticated: false, user: null });
+
+    renderHome();
+
+    expect(screen.getAllByRole('button', { name: '登录并开始' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: '登录账号' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '查看学习记录' })).not.toBeInTheDocument();
+    expect(fetchDashboardMock).not.toHaveBeenCalled();
   });
 });

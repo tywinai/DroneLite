@@ -124,7 +124,7 @@ export default function LoginPage() {
             {loading ? '正在登录…' : '进入实训工作台'}
           </Button>
           <Button type="button" variant="ghost" onClick={() => navigate('/')} disabled={loading}>
-            返回任务总览
+            返回实训中心
           </Button>
         </Form>
       </LoginPanel>

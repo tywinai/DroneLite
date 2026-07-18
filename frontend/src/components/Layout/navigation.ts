@@ -12,10 +12,10 @@ export interface ModuleNavItem {
 
 export const homeNavItem: ModuleNavItem = {
   key: 'home',
-  label: '任务总览',
+  label: '实训中心',
   path: '/',
   icon: House,
-  description: '继续训练并查看学习状态。',
+  description: '选择模块并继续当前训练。',
   group: 'training',
 };
 
@@ -71,7 +71,7 @@ export const moduleNavItems: ModuleNavItem[] = [
 ];
 
 export const routeTitles: Record<string, { title: string; subtitle: string }> = {
-  '/': { title: '任务总览', subtitle: '继续训练并查看学习状态' },
+  '/': { title: '实训中心', subtitle: '选择模块并继续当前训练' },
   '/structure': { title: '结构认知', subtitle: '部件拆解与系统理解' },
   '/components': { title: '结构认知', subtitle: '部件拆解与系统理解' },
   '/circuit': { title: '电路连接', subtitle: '供电链路与信号路径' },

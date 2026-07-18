@@ -89,12 +89,36 @@ desktop collapsed preference; the tablet rail is always compact.
 ## Training Workbench Chrome
 
 All five routed training modules use `TrainingHeader`; `PageHeader` remains for
-ordinary pages such as task overview, login, and learning records. Inside
+ordinary pages such as the training center, login, and learning records. Inside
 `MainLayout`, `TrainingHeader` portals into the application header slot so the
 route title and course title never form two stacked identity blocks. Without a
 portal provider it renders in place, which keeps isolated page tests and reuse
 safe. Course identity, mode switching, status, progress, and stage navigation
 are controls around the workspace, not the primary content.
+
+## Training Center and Guest Actions
+
+The public `/` route is the `实训中心`: it owns the recommended next training
+and the complete five-module launcher. Do not add a separate `任务总览` identity
+unless the product gains real assigned-task fields such as an assignee, due
+date, priority, and completion state. The sidebar module links remain shortcuts
+into the same five modules; `学习中心` remains a record/review destination.
+
+On the guest training-center page, render one contextual login action in the
+page header. Informational recommendation and learning-record panels may
+explain what login unlocks, but must not repeat login buttons or protected
+actions that immediately redirect to login. The shared account control in the
+application header remains available as the global account entry.
+
+```tsx
+<PageHeader actions={<Button onClick={() => navigate('/login')}>登录并开始</Button>} />
+<EmptyState title="登录后查看训练进度" description="登录后获得个性化推荐。" />
+{isAuthenticated ? <Button onClick={() => navigate('/learning')}>查看学习记录</Button> : null}
+```
+
+Tests must assert that the guest page content contains exactly one
+`登录并开始` button and does not expose duplicate `登录账号` or
+`查看学习记录` actions.
 
 ```tsx
 <TrainingHeader

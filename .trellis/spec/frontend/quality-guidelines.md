@@ -32,6 +32,7 @@ Responsive shell tests must cover desktop collapse and mobile drawer behavior.
 Confirm every protected route waits for session initialization, every API
 contract matches the backend envelope, and no stale mock token behavior
 remains.
-Confirm the public task overview still renders inside the shared app shell,
+Confirm the public training center still renders inside the shared app shell,
+guest content exposes only one contextual login action,
 mobile drawer links are not keyboard-reachable while closed, and every
 pointer-first activity has an equivalent select/click or keyboard path.
