@@ -19,7 +19,9 @@
 
 ### Main Changes
 
-(Add details)
+- 将公开根路由从“任务总览”统一为“实训中心”，同步侧栏、页面标题、品牌返回入口和登录页返回文案。
+- 访客首页内容区只保留一个“登录并开始”操作，推荐训练与学习记录区域不再重复提供登录入口。
+- 补充首页、共享布局和登录返回路径测试，并把新的入口与访客操作约定写入前端规范。
 
 ### Git Commits
 
@@ -30,7 +32,10 @@
 
 ### Testing
 
-- [OK] (Add test results)
+- [OK] `npm run type-check`
+- [OK] `npm run lint`
+- [OK] `npm test -- --run`（26 个测试文件，98 项测试）
+- [OK] `npm run build`
 
 ### Status
 
@@ -532,6 +537,39 @@
 | Hash | Message |
 |------|---------|
 | `fef75be` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
+
+
+## Session 17: 合并实训中心并精简访客登录入口
+
+**Date**: 2026-07-18
+**Task**: 合并实训中心并精简访客登录入口
+**Branch**: `main`
+
+### Summary
+
+将根路由统一命名为实训中心，访客内容区收敛为单一登录入口，并补充导航、首页、登录页回归测试与前端规范。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `9075dd8` | (see git log) |
 
 ### Testing
 
