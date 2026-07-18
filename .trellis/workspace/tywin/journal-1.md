@@ -511,3 +511,36 @@
 ### Next Steps
 
 - None - task complete
+
+
+## Session 16: 完成故障诊断 PCB 主画布升级
+
+**Date**: 2026-07-18
+**Task**: 完成故障诊断 PCB 主画布升级
+**Branch**: `main`
+
+### Summary
+
+将系统框图升级为通用无人机 PCB 写实视图，优化测点标签与键盘交互，并将推理、万用表和记录改为按需浮动控制台，完成桌面与移动端验证。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `fef75be` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

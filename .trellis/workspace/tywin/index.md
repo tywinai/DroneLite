@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 15
-- **Last Active**: 2026-07-17
+- **Total Sessions**: 16
+- **Last Active**: 2026-07-18
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~513 | Active |
+| `journal-1.md` | ~546 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 16 | 2026-07-18 | 完成故障诊断 PCB 主画布升级 | `fef75be` | `main` |
 | 15 | 2026-07-17 | 故障工作台高保真：布局/工程框图/教学万用表/零件库3D | `c11fe0c` | `main` |
 | 14 | 2026-07-17 | 故障诊断高级仿真：内容模型/内核/工作台/评分四子任务交付 | `bfecf46`, `939f60c`, `2cd4f7d`, `b08e977` | `main` |
 | 13 | 2026-07-17 | 装配实训 Three.js 精细化 3D 工作台 | `e6b8de0`, `fac3640` | `main` |
