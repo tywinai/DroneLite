@@ -58,7 +58,10 @@
 
 ### Main Changes
 
-(Add details)
+- Rebuilt Flight as a viewport-filling game-style workbench with persistent Mode 2 sticks.
+- Consolidated mission, stage actions, flight instruments, task/data dropdown, and responsive scene tools.
+- Added a compact artificial horizon, instrument scales, overlay drawers/dialogs, and a persistent landing safety path.
+- Preserved fixed-step physics, normalized input semantics, scoring, stage transitions, and WebGL fallback behavior.
 
 ### Git Commits
 
@@ -68,7 +71,9 @@
 
 ### Testing
 
-- [OK] (Add test results)
+- [OK] 111 frontend tests passed.
+- [OK] ESLint, TypeScript type-check, and production build passed.
+- [OK] Desktop and 390x844 browser layout checks passed without runtime errors or horizontal overflow.
 
 ### Status
 
@@ -669,6 +674,72 @@
 | Hash | Message |
 |------|---------|
 | `6709a01` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
+
+
+## Session 21: 完成飞行仿真游戏化主工作台重构
+
+**Date**: 2026-07-19
+**Task**: 完成飞行仿真游戏化主工作台重构
+**Branch**: `main`
+
+### Summary
+
+将 Flight 页面重构为全屏游戏化工作台，合并任务与仪表 HUD，常驻双摇杆和安全降落入口，增加任务/数据下拉、人工地平仪、响应式工具坞与覆盖式面板，并完成全量验证。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `43b0d12` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
+
+
+## Session 22: 完成结构认知全屏模型与工程细节优化
+
+**Date**: 2026-07-19
+**Task**: 完成结构认知全屏模型与工程细节优化
+**Branch**: `main`
+
+### Summary
+
+将结构认知 Canvas 扩展为剩余视口高度，并依据 PX4 Holybro X500 V2 实机形态为碳板、电子壳体、电池、GPS、电机和起落架配置分级工程圆角与机械细节；完成定向测试、类型检查、lint、全量测试和生产构建。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `6672920` | (see git log) |
 
 ### Testing
 
