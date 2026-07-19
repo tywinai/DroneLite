@@ -1,15 +1,17 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from '@emotion/styled';
 import { useQuery } from '@tanstack/react-query';
+import { ArrowClockwise, BookOpenText, ListBullets, Package, X } from '@phosphor-icons/react';
 import {
   Button,
   ErrorState,
+  IconButton,
   Inline,
   LoadingState,
   Stack,
   StatusBadge,
 } from '@/components/ui/primitives';
-import { FeedbackBanner, TrainingHeader, WorkPanel, WorkspaceLayout } from '@/components/workbench';
+import { FeedbackBanner, TrainingHeader } from '@/components/workbench';
 import { AssemblyScene3D } from '@/components/assembly/AssemblyScene3D';
 import {
   getNextPendingSlotId,
@@ -28,77 +30,274 @@ type Feedback = {
   message: string;
 };
 
+type DrawerView = 'steps' | 'logs';
+type OverlayView = DrawerView | 'result';
+
 const Page = styled.div`
-  display: grid;
-  gap: ${({ theme }) => theme.spacing[4]};
+  min-width: 0;
+  height: calc(
+    100dvh - ${({ theme }) => theme.sizes.trainingTopbar} - ${({ theme }) => theme.spacing[5]} -
+      ${({ theme }) => theme.spacing[5]}
+  );
+  min-height: 620px;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    height: max(580px, calc(100dvh - 188px));
+    min-height: 580px;
+  }
 `;
 
-const AssemblyWorkspace = styled(WorkspaceLayout)`
+const WorkbenchStage = styled.section`
+  position: relative;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: ${({ theme }) => theme.radii.md};
+`;
+
+const StageHud = styled.div`
+  position: absolute;
+  z-index: 6;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  max-width: min(620px, calc(100% - 76px));
+  min-height: 48px;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing[2]};
+  padding: 6px 7px 6px 11px;
+  border: 1px solid rgba(222, 236, 244, 0.2);
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: rgba(8, 24, 35, 0.88);
+  color: ${({ theme }) => theme.colors.textInverse};
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(10px);
+
+  & > div:first-of-type {
+    min-width: 0;
+    flex: 1;
+  }
+
+  h2 {
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  small {
+    display: block;
+    overflow: hidden;
+    margin-top: 3px;
+    color: rgba(243, 247, 249, 0.7);
+    font-size: 11px;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 720px) {
+    max-width: calc(100% - 76px);
+  }
+`;
+
+const CompactButton = styled(Button)`
+  min-height: 34px;
+  padding: 0 ${({ theme }) => theme.spacing[3]};
+  font-size: 12px;
+  white-space: nowrap;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    min-height: 42px;
+    padding: 0 ${({ theme }) => theme.spacing[2]};
+  }
+`;
+
+const StageStatus = styled(StatusBadge)`
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    display: none;
+  }
+`;
+
+const ToolDock = styled.div`
+  position: absolute;
+  z-index: 7;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid rgba(222, 236, 244, 0.2);
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: rgba(8, 24, 35, 0.84);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(10px);
+`;
+
+const ToolButton = styled(IconButton)<{ $active?: boolean }>`
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  border-color: ${({ theme, $active }) => ($active ? theme.colors.accent : 'transparent')};
+  background: ${({ $active }) => ($active ? 'rgba(243, 247, 249, 0.14)' : 'transparent')};
+  color: ${({ theme, $active }) =>
+    $active ? theme.colors.textInverse : 'rgba(243, 247, 249, 0.72)'};
+
+  &:hover:not(:disabled) {
+    background: rgba(243, 247, 249, 0.12);
+    color: ${({ theme }) => theme.colors.textInverse};
+  }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    width: 42px;
+    height: 42px;
+    min-height: 42px;
+  }
+`;
+
+const FeedbackCard = styled.div`
+  position: absolute;
+  z-index: 6;
+  bottom: 126px;
+  left: 12px;
+  width: min(520px, calc(100% - 120px));
+  padding: ${({ theme }) => theme.spacing[3]};
+  border: 1px solid rgba(222, 236, 244, 0.2);
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: rgba(8, 24, 35, 0.88);
+  color: ${({ theme }) => theme.colors.textInverse};
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  font-size: 12px;
+  line-height: 1.45;
+  backdrop-filter: blur(10px);
+
+  & > div {
+    margin-top: 6px;
+    color: rgba(243, 247, 249, 0.72);
+  }
+
+  @media (max-width: 720px) {
+    width: calc(100% - 24px);
+    bottom: 132px;
+  }
+`;
+
+const EquipmentBar = styled.aside`
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  left: 12px;
+  z-index: 7;
+  display: grid;
+  min-width: 0;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid rgba(222, 236, 244, 0.22);
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: rgba(8, 24, 35, 0.9);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(12px);
+`;
+
+const EquipmentLabel = styled.div`
+  display: grid;
+  width: 52px;
+  place-items: center;
+  align-content: center;
+  gap: 3px;
+  border-right: 1px solid rgba(222, 236, 244, 0.16);
+  color: rgba(243, 247, 249, 0.72);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+
+  svg {
+    width: 18px;
+    height: 18px;
+    color: ${({ theme }) => theme.colors.accent};
+  }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    width: 40px;
+  }
+`;
+
+const EquipmentRail = styled.ul`
+  display: flex;
+  min-width: 0;
+  gap: 6px;
+  margin: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0 0 3px;
+  list-style: none;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: 2px;
+  scroll-snap-type: x proximity;
+  scrollbar-color: rgba(243, 247, 249, 0.34) transparent;
+  scrollbar-width: thin;
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.focusRing};
+    outline-offset: 2px;
+  }
+
+  &::-webkit-scrollbar {
+    height: 5px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: rgba(243, 247, 249, 0.34);
+  }
+`;
+
+const EquipmentSlot = styled.li`
+  flex: 0 0 158px;
+  min-width: 0;
+  scroll-snap-align: start;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    flex-basis: 148px;
+  }
+`;
+
+const PartCard = styled.button<{
+  placed?: boolean;
+  selected?: boolean;
+  partial?: boolean;
+  recommended?: boolean;
+}>`
   width: 100%;
   min-width: 0;
-  grid-template-areas: 'main aside';
-
-  > [data-area='main'] {
-    min-width: 0;
-    grid-area: main;
-  }
-
-  > [data-area='aside'] {
-    grid-area: aside;
-  }
-
-  @media (max-width: 1100px) {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      'current'
-      'main'
-      'inventory';
-
-    > [data-area='aside'] {
-      display: contents;
-    }
-
-    > [data-area='aside'] > [data-panel='current'] {
-      min-width: 0;
-      grid-area: current;
-    }
-
-    > [data-area='aside'] > [data-panel='inventory'] {
-      min-width: 0;
-      grid-area: inventory;
-    }
-  }
-`;
-
-const InventoryGrid = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
-  gap: ${({ theme }) => theme.spacing[3]};
-`;
-
-const PartCard = styled.button<{ placed?: boolean; selected?: boolean; partial?: boolean }>`
-  min-width: 0;
-  min-height: 116px;
-  padding: ${({ theme }) => theme.spacing[3]};
+  height: 82px;
+  padding: 7px 8px;
   border: 1px solid
-    ${({ theme, placed, selected, partial }) =>
+    ${({ theme, placed, selected, partial, recommended }) =>
       placed
         ? theme.colors.success
         : selected
           ? theme.colors.accent
-          : partial
+          : recommended
             ? theme.colors.warning
-            : theme.colors.border};
-  border-radius: ${({ theme }) => theme.radii.md};
-  background: ${({ theme, placed, selected, partial }) =>
+            : partial
+              ? theme.colors.warning
+              : 'rgba(222, 236, 244, 0.2)'};
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: ${({ theme, placed, selected, partial, recommended }) =>
     placed
-      ? theme.colors.successSubtle
+      ? `color-mix(in srgb, ${theme.colors.success} 20%, rgba(8, 24, 35, 0.94))`
       : selected
-        ? theme.colors.accentSubtle
-        : partial
-          ? theme.colors.warningSubtle
-          : theme.colors.surface};
-  color: ${({ theme }) => theme.colors.text};
+        ? `color-mix(in srgb, ${theme.colors.accent} 20%, rgba(8, 24, 35, 0.94))`
+        : recommended
+          ? `color-mix(in srgb, ${theme.colors.warning} 20%, rgba(8, 24, 35, 0.94))`
+          : partial
+            ? `color-mix(in srgb, ${theme.colors.warning} 20%, rgba(8, 24, 35, 0.94))`
+            : 'rgba(243, 247, 249, 0.08)'};
+  color: ${({ theme }) => theme.colors.textInverse};
   opacity: ${({ placed }) => (placed ? 0.68 : 1)};
   cursor: ${({ placed }) => (placed ? 'not-allowed' : 'pointer')};
   text-align: left;
@@ -110,42 +309,66 @@ const PartCard = styled.button<{ placed?: boolean; selected?: boolean; partial?:
 
   &:hover:not(:disabled) {
     border-color: ${({ theme }) => theme.colors.accent};
+    background: rgba(243, 247, 249, 0.14);
     transform: translateY(-1px);
   }
 `;
 
+const PartTopline = styled.span`
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+`;
+
 const PartCode = styled.span`
   display: inline-flex;
-  min-height: 24px;
+  min-height: 20px;
   align-items: center;
-  padding: 2px ${({ theme }) => theme.spacing[2]};
+  padding: 1px 6px;
   border-radius: ${({ theme }) => theme.radii.xs};
-  background: ${({ theme }) => theme.colors.surfaceSubtle};
-  color: ${({ theme }) => theme.colors.textMuted};
+  background: rgba(243, 247, 249, 0.1);
+  color: rgba(243, 247, 249, 0.72);
   font-family: ${({ theme }) => theme.typography.mono};
-  font-size: 12px;
+  font-size: 10px;
   font-weight: 700;
+`;
+
+const PartState = styled.span`
+  overflow: hidden;
+  color: rgba(243, 247, 249, 0.68);
+  font-size: 9px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 `;
 
 const PartName = styled.strong`
   display: block;
-  margin-top: ${({ theme }) => theme.spacing[2]};
-  font-size: 14px;
+  overflow: hidden;
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 `;
 
 const PartMeta = styled.span`
   display: block;
-  margin-top: ${({ theme }) => theme.spacing[1]};
-  color: ${({ theme }) => theme.colors.textMuted};
-  font-size: 12px;
-  line-height: 1.55;
+  overflow: hidden;
+  margin-top: 4px;
+  color: rgba(243, 247, 249, 0.58);
+  font-size: 10px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 `;
 
 const SectionTitle = styled.h2`
   margin: 0;
   font-size: 18px;
 `;
-
 const SectionText = styled.p`
   margin: ${({ theme }) => theme.spacing[1]} 0 0;
   color: ${({ theme }) => theme.colors.textMuted};
@@ -175,25 +398,6 @@ const StepCard = styled.li<{ active: boolean; complete: boolean }>`
         : theme.colors.surface};
 `;
 
-const ScrollBody = styled.div`
-  max-height: 330px;
-  overflow-y: auto;
-  padding-right: ${({ theme }) => theme.spacing[1]};
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-`;
-
-const DetailGrid = styled.div`
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(280px, 0.8fr);
-  gap: ${({ theme }) => theme.spacing[4]};
-  align-items: start;
-
-  @media (max-width: 900px) {
-    grid-template-columns: 1fr;
-  }
-`;
-
 const LogList = styled.ul`
   display: grid;
   gap: ${({ theme }) => theme.spacing[2]};
@@ -211,10 +415,104 @@ const LogItem = styled.li`
   line-height: 1.6;
 `;
 
+const OverlayBackdrop = styled.button`
+  position: fixed;
+  inset: ${({ theme }) => theme.sizes.trainingTopbar} 0 0;
+  z-index: ${({ theme }) => theme.zIndex.drawerBackdrop};
+  border: 0;
+  background: ${({ theme }) => theme.colors.overlay};
+  cursor: default;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    inset: 0;
+  }
+`;
+
+const OverlaySurface = styled.aside<{ $dialog: boolean }>`
+  position: fixed;
+  z-index: ${({ theme }) => theme.zIndex.drawer};
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  background: ${({ theme }) => theme.colors.surface};
+  color: ${({ theme }) => theme.colors.text};
+  box-shadow: ${({ theme }) => theme.shadows.overlay};
+
+  ${({ $dialog, theme }) =>
+    $dialog
+      ? `
+      top: 50%;
+      left: 50%;
+      width: min(560px, calc(100vw - 32px));
+      max-height: calc(100dvh - 32px);
+      border: 1px solid ${theme.colors.border};
+      border-radius: ${theme.radii.md};
+      transform: translate(-50%, -50%);
+    `
+      : `
+      top: ${theme.sizes.trainingTopbar};
+      right: 0;
+      bottom: 0;
+      width: min(460px, calc(100vw - ${theme.sizes.sidebarCollapsed}));
+      border-left: 1px solid ${theme.colors.border};
+    `}
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    ${({ $dialog, theme }) =>
+      $dialog
+        ? ''
+        : `
+        top: auto;
+        left: 0;
+        width: 100%;
+        max-height: min(82dvh, 720px);
+        border-top: 1px solid ${theme.colors.border};
+        border-left: 0;
+        border-radius: ${theme.radii.md} ${theme.radii.md} 0 0;
+      `}
+  }
+`;
+
+const OverlayHeader = styled.div`
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.spacing[3]};
+  padding: ${({ theme }) => theme.spacing[3]} ${({ theme }) => theme.spacing[4]};
+  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+
+  strong {
+    font-size: 15px;
+  }
+`;
+
+const OverlayClose = styled(IconButton)`
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+`;
+
+const OverlayBody = styled.div`
+  min-height: 0;
+  overflow: auto;
+  padding: ${({ theme }) => theme.spacing[4]};
+`;
+
+const OverlayFooter = styled.div`
+  display: flex;
+  justify-content: flex-end;
+  gap: ${({ theme }) => theme.spacing[2]};
+  padding: ${({ theme }) => theme.spacing[3]} ${({ theme }) => theme.spacing[4]};
+  border-top: 1px solid ${({ theme }) => theme.colors.border};
+  background: ${({ theme }) => theme.colors.surfaceRaised};
+`;
+
 function InventoryPart({
   part,
   placed,
   selected,
+  recommended,
   completedTargets,
   targetCount,
   onSelect,
@@ -222,32 +520,43 @@ function InventoryPart({
   part: AssemblyPartDefinition;
   placed: boolean;
   selected: boolean;
+  recommended: boolean;
   completedTargets: number;
   targetCount: number;
   onSelect: (partId: string) => void;
 }) {
+  const partial = completedTargets > 0 && !placed;
+  const stateLabel = placed
+    ? '已安装'
+    : selected && partial
+      ? `已选择 · ${completedTargets}/${targetCount}`
+      : selected
+        ? '已选择'
+        : partial
+          ? `${completedTargets}/${targetCount} 已完成`
+          : recommended
+            ? '当前推荐'
+            : '可选择';
+
   return (
     <PartCard
       type="button"
       placed={placed}
       selected={selected}
-      partial={completedTargets > 0 && !placed}
+      partial={partial}
+      recommended={recommended}
       disabled={placed}
       aria-pressed={selected}
+      aria-label={`${part.name}，${stateLabel}，${part.spec}`}
+      data-recommended={recommended || undefined}
       onClick={() => onSelect(part.id)}
     >
-      <PartCode>{part.icon}</PartCode>
+      <PartTopline>
+        <PartCode>{part.icon}</PartCode>
+        <PartState>{stateLabel}</PartState>
+      </PartTopline>
       <PartName>{part.name}</PartName>
       <PartMeta>{part.spec}</PartMeta>
-      <PartMeta>
-        {placed
-          ? '已安装到工位'
-          : completedTargets > 0
-            ? `已完成 ${completedTargets}/${targetCount} 个目标`
-            : selected
-              ? '已选择，可点击高亮目标'
-              : part.note}
-      </PartMeta>
     </PartCard>
   );
 }
@@ -265,14 +574,15 @@ const AssemblyPage = () => {
   const [placedByStep, setPlacedByStep] = useState<Record<string, string>>({});
   const [completedSlotsByStep, setCompletedSlotsByStep] = useState<Record<string, string[]>>({});
   const [selectedPartId, setSelectedPartId] = useState<string | null>(null);
+  const [drawerView, setDrawerView] = useState<DrawerView | null>(null);
+  const [resultDialogDismissed, setResultDialogDismissed] = useState(false);
+  const equipmentRailRef = useRef<HTMLUListElement>(null);
+  const overlayRef = useRef<HTMLElement>(null);
+  const lastTriggerRef = useRef<HTMLElement | null>(null);
   const [logs, setLogs] = useState<string[]>([
     '工位已就绪。先选择物料，再点击 3D 目标位或“安装到当前工位”。',
   ]);
-  const [feedback, setFeedback] = useState<Feedback>({
-    tone: 'info',
-    title: '开始装配',
-    message: '从机架套件开始，按工艺顺序完成八个装配步骤。',
-  });
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
 
   const completedStepIds = flowSteps
     .filter((step) => Boolean(placedByStep[step.id]))
@@ -293,6 +603,8 @@ const AssemblyPage = () => {
   const hasProgress =
     completedStepIds.length > 0 ||
     Object.values(completedSlotsByStep).some((slots) => slots.length > 0);
+  const activeOverlay: OverlayView | null =
+    isFinished && !resultDialogDismissed ? 'result' : drawerView;
 
   const appendLog = (entry: string) => {
     setLogs((previous) => [entry, ...previous].slice(0, 8));
@@ -387,7 +699,7 @@ const AssemblyPage = () => {
       setFeedback({
         tone: 'warning',
         title: '请先选择物料',
-        message: '在物料区选择一个部件，再点击安装位。',
+        message: '在底部物料栏选择一个部件，再点击安装位。',
       });
       return;
     }
@@ -412,6 +724,8 @@ const AssemblyPage = () => {
     setPlacedByStep({});
     setCompletedSlotsByStep({});
     setSelectedPartId(null);
+    setDrawerView(null);
+    setResultDialogDismissed(false);
     setLogs(['工位已复位。请从固定机架开始重新装配。']);
     setFeedback({
       tone: 'info',
@@ -419,6 +733,72 @@ const AssemblyPage = () => {
       message: '从机架套件开始重新执行标准装配流程。',
     });
   };
+
+  const openDrawer = (view: DrawerView, trigger: HTMLElement) => {
+    lastTriggerRef.current = trigger;
+    setDrawerView((current) => (current === view ? null : view));
+  };
+
+  const closeOverlay = useCallback(() => {
+    if (activeOverlay === 'result') setResultDialogDismissed(true);
+    if (activeOverlay === 'steps' || activeOverlay === 'logs') {
+      setDrawerView(null);
+    }
+    window.requestAnimationFrame(() => lastTriggerRef.current?.focus());
+  }, [activeOverlay]);
+
+  useEffect(() => {
+    if (!currentStep) return;
+    const frame = window.requestAnimationFrame(() => {
+      equipmentRailRef.current
+        ?.querySelector<HTMLElement>('[data-recommended="true"]')
+        ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [currentStep]);
+
+  useEffect(() => {
+    if (!activeOverlay) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const focusFrame = window.requestAnimationFrame(() => {
+      overlayRef.current
+        ?.querySelector<HTMLElement>(
+          'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+        ?.focus();
+    });
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        closeOverlay();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = Array.from(
+        overlayRef.current?.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        ) ?? []
+      );
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) return;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.cancelAnimationFrame(focusFrame);
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [activeOverlay, closeOverlay]);
 
   const headerStatus = isLoading ? (
     <StatusBadge>加载中</StatusBadge>
@@ -441,16 +821,6 @@ const AssemblyPage = () => {
         title="四轴无人机标准装配"
         meta="标准工序 · 3D 精细装配 · 选择物料后点击目标位"
         status={headerStatus}
-        actions={
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={resetAssembly}
-            disabled={isLoading || isError || (!hasProgress && !selectedPartId)}
-          >
-            重置进度
-          </Button>
-        }
         progress={
           !isLoading && !isError
             ? {
@@ -477,179 +847,242 @@ const AssemblyPage = () => {
 
       {!isLoading && !isError ? (
         <>
-          <FeedbackBanner tone={feedback.tone} title={feedback.title}>
-            {feedback.message}
-          </FeedbackBanner>
+          <WorkbenchStage aria-label="装配工位">
+            <AssemblyScene3D
+              placedByStep={placedByStep}
+              completedSlotsByStep={completedSlotsByStep}
+              currentStepId={currentStep?.id ?? null}
+              activeSlotId={activeSlotId}
+              onSelectSlot={selectSlot}
+            />
 
-          <AssemblyWorkspace asideWidth="360px">
-            <Stack data-area="aside" gap={4}>
-              <WorkPanel data-panel="current">
-                <Stack gap={3}>
-                  <Inline wrap style={{ justifyContent: 'space-between' }}>
-                    <SectionTitle>
-                      {isFinished ? '全部工序完成' : `当前：${currentStep?.title}`}
-                    </SectionTitle>
-                    <Inline wrap gap={2}>
-                      {resolvedCourse.source !== 'remote' ? (
-                        <StatusBadge tone="warning">
-                          {resolvedCourse.source === 'compatible' ? '兼容课程' : '本地标准课程'}
-                        </StatusBadge>
-                      ) : null}
-                      <StatusBadge tone={isFinished ? 'success' : 'info'}>
-                        {isFinished
-                          ? '质检通过'
-                          : currentTargetCount > 1
-                            ? `${currentCompletedSlots.length}/${currentTargetCount} 目标`
-                            : currentStep?.slot}
-                      </StatusBadge>
-                    </Inline>
-                  </Inline>
-                  <SectionText>
-                    {isFinished ? '所有部件已按标准工序安装完成。' : currentStep?.instruction}
-                  </SectionText>
-                  <div>
-                    <strong>已选物料：</strong>
-                    <span>{selectedPart?.name ?? '未选择'}</span>
-                  </div>
-                  {!isFinished && activeTarget ? (
-                    <div>
-                      <strong>当前目标：</strong>
-                      <span>{activeTarget.label}</span>
-                    </div>
-                  ) : null}
-                  <Button
+            <StageHud>
+              <div>
+                <SectionTitle id="assembly-stage-title">
+                  {isFinished ? '全部工序完成' : `当前：${currentStep?.title}`}
+                </SectionTitle>
+                <small>
+                  已选：{selectedPart?.name ?? '未选择'}
+                  {!isFinished && activeTarget ? ` · 目标：${activeTarget.label}` : ''}
+                </small>
+              </div>
+              <StageStatus tone={isFinished ? 'success' : 'info'}>
+                {isFinished
+                  ? '质检通过'
+                  : currentTargetCount > 1
+                    ? `${currentCompletedSlots.length}/${currentTargetCount} 目标`
+                    : currentStep?.slot}
+              </StageStatus>
+              <CompactButton
+                type="button"
+                onClick={executeCurrentStep}
+                disabled={!selectedPartId || isFinished}
+              >
+                {currentTargetCount > 1 ? '安装下一个目标' : '安装到当前工位'}
+              </CompactButton>
+            </StageHud>
+
+            <ToolDock aria-label="装配工作台工具">
+              <ToolButton
+                type="button"
+                variant="ghost"
+                $active={drawerView === 'steps'}
+                aria-label="工艺步骤"
+                title="工艺步骤"
+                aria-controls="assembly-workbench-overlay"
+                aria-expanded={drawerView === 'steps'}
+                onClick={(event) => openDrawer('steps', event.currentTarget)}
+              >
+                <ListBullets weight="bold" aria-hidden="true" />
+              </ToolButton>
+              <ToolButton
+                type="button"
+                variant="ghost"
+                $active={drawerView === 'logs'}
+                aria-label="操作记录"
+                title="操作记录"
+                aria-controls="assembly-workbench-overlay"
+                aria-expanded={drawerView === 'logs'}
+                onClick={(event) => openDrawer('logs', event.currentTarget)}
+              >
+                <BookOpenText weight="bold" aria-hidden="true" />
+              </ToolButton>
+              <ToolButton
+                type="button"
+                variant="ghost"
+                aria-label="重置装配进度"
+                title="重置装配进度"
+                onClick={resetAssembly}
+                disabled={!hasProgress && !selectedPartId}
+              >
+                <ArrowClockwise weight="bold" aria-hidden="true" />
+              </ToolButton>
+            </ToolDock>
+
+            <EquipmentBar aria-label="装配物料栏">
+              <EquipmentLabel aria-hidden="true">
+                <Package weight="bold" />
+                <span>物料</span>
+              </EquipmentLabel>
+              <EquipmentRail ref={equipmentRailRef} tabIndex={0} aria-label="装配物料，可左右滚动">
+                {inventory.map((part) => {
+                  const step = flowSteps.find((candidate) => candidate.partId === part.id);
+                  const completedTargets = step ? (completedSlotsByStep[step.id]?.length ?? 0) : 0;
+                  const targetCount = step ? getStepTargetCount(step.id) : 0;
+                  return (
+                    <EquipmentSlot key={part.id}>
+                      <InventoryPart
+                        part={part}
+                        placed={usedPartIds.has(part.id)}
+                        selected={selectedPartId === part.id}
+                        recommended={currentStep?.partId === part.id}
+                        completedTargets={completedTargets}
+                        targetCount={targetCount}
+                        onSelect={selectPart}
+                      />
+                    </EquipmentSlot>
+                  );
+                })}
+              </EquipmentRail>
+            </EquipmentBar>
+
+            {feedback ? (
+              <FeedbackCard aria-live={feedback.tone === 'danger' ? 'assertive' : 'polite'}>
+                <StatusBadge tone={feedback.tone}>{feedback.title}</StatusBadge>
+                <div>{feedback.message}</div>
+              </FeedbackCard>
+            ) : null}
+          </WorkbenchStage>
+
+          {activeOverlay ? (
+            <>
+              <OverlayBackdrop type="button" aria-label="关闭工作台面板" onClick={closeOverlay} />
+              <OverlaySurface
+                ref={overlayRef}
+                id="assembly-workbench-overlay"
+                $dialog={activeOverlay === 'result'}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="assembly-overlay-title"
+              >
+                <OverlayHeader>
+                  <strong id="assembly-overlay-title">
+                    {activeOverlay === 'steps'
+                      ? '工艺步骤'
+                      : activeOverlay === 'logs'
+                        ? '操作记录'
+                        : '装配完成'}
+                  </strong>
+                  <OverlayClose
                     type="button"
-                    onClick={executeCurrentStep}
-                    disabled={!selectedPartId || isFinished}
+                    variant="ghost"
+                    aria-label="关闭工作台面板"
+                    title="关闭"
+                    onClick={closeOverlay}
                   >
-                    {currentTargetCount > 1 ? '安装下一个目标' : '安装到当前工位'}
-                  </Button>
-                </Stack>
-              </WorkPanel>
+                    <X weight="bold" aria-hidden="true" />
+                  </OverlayClose>
+                </OverlayHeader>
 
-              <WorkPanel data-panel="inventory" aria-labelledby="inventory-title">
-                <Stack gap={3}>
-                  <div>
-                    <SectionTitle id="inventory-title">物料区</SectionTitle>
-                    <SectionText>选择物料后，点击 3D 目标位或“安装到当前工位”。</SectionText>
-                  </div>
-                  <InventoryGrid>
-                    {inventory.map((part) => {
-                      const step = flowSteps.find((candidate) => candidate.partId === part.id);
-                      const completedTargets = step
-                        ? (completedSlotsByStep[step.id]?.length ?? 0)
-                        : 0;
-                      const targetCount = step ? getStepTargetCount(step.id) : 0;
-                      return (
-                        <InventoryPart
-                          key={part.id}
-                          part={part}
-                          placed={usedPartIds.has(part.id)}
-                          selected={selectedPartId === part.id}
-                          completedTargets={completedTargets}
-                          targetCount={targetCount}
-                          onSelect={selectPart}
-                        />
-                      );
-                    })}
-                  </InventoryGrid>
-                </Stack>
-              </WorkPanel>
-            </Stack>
-
-            <WorkPanel data-area="main" surface="inverse" aria-labelledby="assembly-stage-title">
-              <Stack gap={4}>
-                <Inline wrap style={{ justifyContent: 'space-between' }}>
-                  <div>
-                    <SectionTitle id="assembly-stage-title">装配工位</SectionTitle>
-                    <SectionText style={{ color: 'rgba(243, 247, 249, 0.72)' }}>
-                      当前工序目标以全息高亮显示。可旋转查看，点击目标位完成安装。
-                    </SectionText>
-                  </div>
-                  <StatusBadge tone={isFinished ? 'success' : 'warning'}>
-                    {isFinished ? '装配完成' : '工艺校验中'}
-                  </StatusBadge>
-                </Inline>
-
-                <AssemblyScene3D
-                  placedByStep={placedByStep}
-                  completedSlotsByStep={completedSlotsByStep}
-                  currentStepId={currentStep?.id ?? null}
-                  activeSlotId={activeSlotId}
-                  onSelectSlot={selectSlot}
-                />
-              </Stack>
-            </WorkPanel>
-          </AssemblyWorkspace>
-
-          <DetailGrid>
-            <WorkPanel aria-labelledby="steps-title">
-              <Stack gap={3}>
-                <div>
-                  <SectionTitle id="steps-title">工艺步骤</SectionTitle>
-                  <SectionText>
-                    完成当前工序后才会开放下一步，质检结果在操作完成后显示。
-                  </SectionText>
-                </div>
-                <ScrollBody>
-                  <StepList>
-                    {flowSteps.map((step, index) => {
-                      const complete = Boolean(placedByStep[step.id]);
-                      const active = step.id === currentStep?.id;
-                      const completedTargets = completedSlotsByStep[step.id]?.length ?? 0;
-                      const targetCount = getStepTargetCount(step.id);
-                      return (
-                        <StepCard
-                          key={step.id}
-                          active={active}
-                          complete={complete}
-                          aria-current={active ? 'step' : undefined}
-                        >
-                          <Inline wrap style={{ justifyContent: 'space-between' }}>
-                            <strong>
-                              {index + 1}. {step.title}
-                            </strong>
-                            <StatusBadge tone={complete ? 'success' : active ? 'info' : 'neutral'}>
-                              {complete
-                                ? '已完成'
-                                : active && targetCount > 1
-                                  ? `${completedTargets}/${targetCount} 目标`
+                <OverlayBody>
+                  {activeOverlay === 'steps' ? (
+                    <Stack gap={3}>
+                      <div>
+                        <SectionTitle>八步装配工艺</SectionTitle>
+                        <SectionText>完成当前工序后开放下一步，完成项保留质检记录。</SectionText>
+                      </div>
+                      <StepList>
+                        {flowSteps.map((step, index) => {
+                          const complete = Boolean(placedByStep[step.id]);
+                          const active = step.id === currentStep?.id;
+                          const completedTargets = completedSlotsByStep[step.id]?.length ?? 0;
+                          const targetCount = getStepTargetCount(step.id);
+                          return (
+                            <StepCard
+                              key={step.id}
+                              active={active}
+                              complete={complete}
+                              aria-current={active ? 'step' : undefined}
+                            >
+                              <Inline wrap style={{ justifyContent: 'space-between' }}>
+                                <strong>
+                                  {index + 1}. {step.title}
+                                </strong>
+                                <StatusBadge
+                                  tone={complete ? 'success' : active ? 'info' : 'neutral'}
+                                >
+                                  {complete
+                                    ? '已完成'
+                                    : active && targetCount > 1
+                                      ? `${completedTargets}/${targetCount} 目标`
+                                      : active
+                                        ? step.slot
+                                        : '待执行'}
+                                </StatusBadge>
+                              </Inline>
+                              <SectionText>
+                                {complete
+                                  ? `质检记录：${step.inspection}`
                                   : active
-                                    ? step.slot
-                                    : '待执行'}
-                            </StatusBadge>
-                          </Inline>
-                          <SectionText>
-                            {complete
-                              ? `质检记录：${step.inspection}`
-                              : active
-                                ? step.instruction
-                                : '完成前序工序后继续。'}
-                          </SectionText>
-                        </StepCard>
-                      );
-                    })}
-                  </StepList>
-                </ScrollBody>
-              </Stack>
-            </WorkPanel>
+                                    ? step.instruction
+                                    : '完成前序工序后继续。'}
+                              </SectionText>
+                            </StepCard>
+                          );
+                        })}
+                      </StepList>
+                    </Stack>
+                  ) : null}
 
-            <WorkPanel aria-labelledby="logs-title">
-              <Stack gap={3}>
-                <div>
-                  <SectionTitle id="logs-title">操作记录</SectionTitle>
-                  <SectionText>保留最近的工序、工位和质检反馈，便于复盘。</SectionText>
-                </div>
-                <ScrollBody>
-                  <LogList>
-                    {logs.map((entry, index) => (
-                      <LogItem key={`${entry}-${index}`}>{entry}</LogItem>
-                    ))}
-                  </LogList>
-                </ScrollBody>
-              </Stack>
-            </WorkPanel>
-          </DetailGrid>
+                  {activeOverlay === 'logs' ? (
+                    <Stack gap={3}>
+                      <div>
+                        <SectionTitle>操作与质检记录</SectionTitle>
+                        <SectionText>保留最近的工序、工位和质检反馈，便于复盘。</SectionText>
+                      </div>
+                      <LogList>
+                        {logs.map((entry, index) => (
+                          <LogItem key={`${entry}-${index}`}>{entry}</LogItem>
+                        ))}
+                      </LogList>
+                    </Stack>
+                  ) : null}
+
+                  {activeOverlay === 'result' ? (
+                    <Stack gap={4}>
+                      <FeedbackBanner tone="success" title="全部装配工序完成">
+                        八个工序均已通过质检。可关闭结果查看最终模型，或重新开始训练。
+                      </FeedbackBanner>
+                      <StepList>
+                        {flowSteps.map((step, index) => (
+                          <StepCard key={step.id} active={false} complete>
+                            <Inline wrap style={{ justifyContent: 'space-between' }}>
+                              <strong>
+                                {index + 1}. {step.title}
+                              </strong>
+                              <StatusBadge tone="success">已完成</StatusBadge>
+                            </Inline>
+                            <SectionText>质检记录：{step.inspection}</SectionText>
+                          </StepCard>
+                        ))}
+                      </StepList>
+                    </Stack>
+                  ) : null}
+                </OverlayBody>
+
+                {activeOverlay === 'result' ? (
+                  <OverlayFooter>
+                    <Button type="button" variant="secondary" onClick={closeOverlay}>
+                      关闭查看模型
+                    </Button>
+                    <Button type="button" onClick={resetAssembly}>
+                      重新开始
+                    </Button>
+                  </OverlayFooter>
+                ) : null}
+              </OverlaySurface>
+            </>
+          ) : null}
         </>
       ) : null}
     </Page>

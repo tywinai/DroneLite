@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import styled from '@emotion/styled';
 import { Canvas } from '@react-three/fiber';
 import { ContactShadows, OrbitControls } from '@react-three/drei';
+import { ArrowCounterClockwise, ArrowsOut, Cube } from '@phosphor-icons/react';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
-import { Button, Inline } from '@/components/ui/primitives';
+import { IconButton } from '@/components/ui/primitives';
 import { getAssemblyRenderItems } from './model';
 import { AssemblySceneFallback } from './AssemblySceneFallback';
 import { AssemblyModel } from './scene/AssemblyModel';
@@ -13,7 +14,8 @@ const Shell = styled.div`
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  height: clamp(430px, 54vw, 620px);
+  height: 100%;
+  min-height: 560px;
   overflow: hidden;
   border: 1px solid rgba(222, 236, 244, 0.16);
   border-radius: ${({ theme }) => theme.radii.md};
@@ -25,15 +27,40 @@ const Shell = styled.div`
   );
 
   @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
-    height: 430px;
+    min-height: 540px;
   }
 `;
 
-const Toolbar = styled(Inline)`
+const Toolbar = styled.div`
   position: absolute;
-  top: 12px;
-  left: 12px;
+  right: 12px;
+  bottom: 126px;
   z-index: 5;
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid rgba(222, 236, 244, 0.2);
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: rgba(8, 24, 35, 0.84);
+  backdrop-filter: blur(10px);
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    bottom: 132px;
+  }
+`;
+
+const SceneButton = styled(IconButton)`
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  border-color: transparent;
+  background: transparent;
+  color: rgba(243, 247, 249, 0.78);
+
+  &:hover:not(:disabled) {
+    background: rgba(243, 247, 249, 0.12);
+    color: ${({ theme }) => theme.colors.textInverse};
+  }
 `;
 
 function supportsWebGL() {
@@ -96,13 +123,29 @@ export function AssemblyScene3D({
 
   return (
     <Shell aria-label="可旋转的爆炸式装配工作台">
-      <Toolbar wrap>
-        <Button type="button" variant="secondary" onClick={() => controls.current?.reset()}>
-          复位视角
-        </Button>
-        <Button type="button" variant="secondary" onClick={() => setExploded((value) => !value)}>
-          {exploded ? '合体视图' : '分解视图'}
-        </Button>
+      <Toolbar aria-label="装配场景控制">
+        <SceneButton
+          type="button"
+          variant="ghost"
+          aria-label="复位视角"
+          title="复位视角"
+          onClick={() => controls.current?.reset()}
+        >
+          <ArrowCounterClockwise weight="bold" aria-hidden="true" />
+        </SceneButton>
+        <SceneButton
+          type="button"
+          variant="ghost"
+          aria-label={exploded ? '切换到合体视图' : '切换到分解视图'}
+          title={exploded ? '合体视图' : '分解视图'}
+          onClick={() => setExploded((value) => !value)}
+        >
+          {exploded ? (
+            <Cube weight="bold" aria-hidden="true" />
+          ) : (
+            <ArrowsOut weight="bold" aria-hidden="true" />
+          )}
+        </SceneButton>
       </Toolbar>
       <Canvas
         camera={{ position: [4.8, 3.8, 4.8], fov: 38 }}

@@ -301,6 +301,65 @@ Good: full canvas plus overlay drawers and stage-gate dialogs. Base: a compact
 text stage action with icon-only generic tools. Bad: a permanent `320px` task
 sidebar, a second course progress section, or hiding the non-pointer connector.
 
+## Assembly Workbench and Equipment Rail
+
+The assembly route treats the 3D/fallback scene as the primary workbench. The
+current step remains in a compact scene HUD, while materials stay in a
+persistent game-style equipment rail at the bottom of the scene. Steps and
+operation logs are lower-frequency tools and open in overlay drawers; they must
+not resize or remount the scene.
+
+- Render the material rail inside the workbench with a zero-minimum horizontal
+  track, fixed-width slots, `overflow-x: auto`, and scroll snapping. The page
+  itself must not become horizontally scrollable.
+- Expose textual `recommended`, `selected`, partial target progress, and
+  `installed` states. Color may reinforce these states but cannot be the only
+  signal.
+- Keep the current required material visible when the step advances by
+  scrolling the recommended slot with `block: 'nearest'` and
+  `inline: 'nearest'`. Do not move the page viewport.
+- Reserve a shared bottom safe area above the rail for transient feedback,
+  WebGL scene controls, and fallback notices. A new bottom overlay must update
+  every scene variant, not only the Canvas path.
+- Generic scene actions such as camera reset and assembled/exploded view use
+  icon buttons with `aria-label` and `title`. Material names, targets, and the
+  install action retain text.
+- Route equipment-slot selection, the HUD install action, 3D ghost clicks, and
+  fallback target clicks through the same `attemptInstallation` validation
+  path. Layout refactors must not duplicate or bypass assembly rules.
+
+```tsx
+<aside aria-label="装配物料栏">
+  <ul
+    ref={equipmentRailRef}
+    tabIndex={0}
+    aria-label="装配物料，可左右滚动"
+  >
+    {inventory.map((part) => (
+      <li key={part.id}>
+        <MaterialSlot
+          recommended={currentStep?.partId === part.id}
+          selected={selectedPartId === part.id}
+          onClick={() => selectPart(part.id)}
+        />
+      </li>
+    ))}
+  </ul>
+</aside>
+```
+
+Required assertions cover eight directly reachable material buttons, textual
+recommended/selected/installed state, the non-pointer install path, multi-target
+progress, drawer focus restoration, and reset confirmation. Browser checks at
+`1440x1000` and `390x844` must verify that the rail scrolls internally, the body
+does not exceed viewport width, the mobile workbench remains within one screen,
+and bottom drawers still end at the viewport edge.
+
+Good: full-height scene, persistent horizontally scrollable equipment rail, and
+overlay steps/logs. Base: compact material slots with visible text states and a
+thin native scrollbar. Bad: reopening a material drawer for every step, a
+permanent side inventory, or positioning scene controls underneath the rail.
+
 ## Pointer-first Flight Controls
 
 Flight pages use one normalized `FlightControlInput` for keyboard, Gamepad,

@@ -6,13 +6,18 @@ const Scene = styled.div`
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  min-height: clamp(430px, 54vw, 620px);
+  height: 100%;
+  min-height: 560px;
   overflow: hidden;
   border-radius: ${({ theme }) => theme.radii.md};
   background:
     linear-gradient(rgba(134, 170, 197, 0.11) 1px, transparent 1px),
     linear-gradient(90deg, rgba(134, 170, 197, 0.11) 1px, transparent 1px), #102333;
   background-size: 24px 24px;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    min-height: 540px;
+  }
 `;
 
 const Arm = styled.div<{ $rotate: number }>`
@@ -80,12 +85,18 @@ const SlotButton = styled.button<{
 const Notice = styled.div`
   position: absolute;
   right: 12px;
-  bottom: 12px;
+  bottom: 126px;
+  max-width: min(360px, calc(100% - 120px));
   padding: 8px 10px;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.1);
   color: rgba(240, 247, 250, 0.76);
   font-size: 11px;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    bottom: 132px;
+    max-width: calc(100% - 24px);
+  }
 `;
 
 export function AssemblySceneFallback({
