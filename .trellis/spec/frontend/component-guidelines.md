@@ -168,6 +168,42 @@ auto-height mobile summary with a horizontally scrolling rail. Bad: separate
 application and course identity blocks, a second progress section, or a
 permanent stage sidebar that narrows the model.
 
+### Structure model geometry and responsive camera contract
+
+The Structure and Assembly pages share the same `PartRenderer` geometry. Use
+programmatic hard-edged geometry for load paths (chamfered plates, truss rails,
+mounting ears, fasteners) and reserve curved geometry for functional transitions
+(motor bells, propeller blades, GPS discs, vibration balls, and landing-leg
+bends). Repeated truss members must be generated from station coordinates rather
+than four hand-written arm trees.
+
+Selection feedback for a compound structural part must not outline every small
+member. Pass `selectionOutline={false}` to repeated beams and show the selected
+state through material emphasis and the part label; keep a restrained outline on
+the center plates and major housings. Components dimmed as `context` or `system`
+must suppress their edge overlays entirely; transparent edge fragments read as
+floating noise rather than useful structure.
+
+```tsx
+<EngineeringBox
+  size={[length, height, thickness]}
+  selectionOutline={false}
+  selected={selected}
+  dimmed={dimmed}
+/>
+```
+
+When the real Canvas is narrower than the desktop workbench, move the camera
+farther away and widen the OrbitControls distance range instead of scaling down
+or removing model details. The complete rotor span must remain inside the
+390px viewport in both assembled and exploded modes; validate the actual WebGL
+Canvas because the fallback does not expose camera clipping errors.
+
+Good: one shared curved landing-leg shell with an inset reinforcement groove.
+Base: short flat segments joined with a small fillet where a curved profile is
+not needed. Bad: a cylindrical/sliding skid that hides the payload clearance,
+or a selected frame whose every truss edge becomes a bright outline.
+
 ## Data-driven 3D Training Pages
 
 Interactive 3D scenes are progressively enhanced, not the only learning path.

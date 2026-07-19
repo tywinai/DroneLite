@@ -18,8 +18,12 @@ const Shell = styled.div`
   overflow: hidden;
   border: 1px solid rgba(222, 236, 244, 0.16);
   border-radius: ${({ theme }) => theme.radii.md};
-  background:
-    radial-gradient(circle at 50% 30%, rgba(39, 91, 120, 0.82) 0%, rgba(16, 35, 51, 0.96) 56%, #081722 100%);
+  background: radial-gradient(
+    circle at 50% 30%,
+    rgba(39, 91, 120, 0.82) 0%,
+    rgba(16, 35, 51, 0.96) 56%,
+    #081722 100%
+  );
 `;
 
 const Toolbar = styled(Inline)`
@@ -64,8 +68,8 @@ export function StructureScene3D(props: {
 }) {
   const controls = useRef<OrbitControlsImpl>(null);
   const webgl = useMemo(supportsWebGL, []);
-  const [compactCamera, setCompactCamera] = useState(() =>
-    typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
+  const [compactCamera, setCompactCamera] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
   );
 
   useEffect(() => {
@@ -78,7 +82,7 @@ export function StructureScene3D(props: {
 
   if (!webgl) return <StructureSceneFallback {...props} />;
   const cameraPosition: [number, number, number] = compactCamera
-    ? [6.2, 4.9, 6.2]
+    ? [8.8, 6.8, 8.8]
     : [4.8, 3.8, 4.8];
   return (
     <Shell aria-label="可旋转的精细化 Quad X 结构教学模型">
@@ -93,7 +97,13 @@ export function StructureScene3D(props: {
           <ArrowCounterClockwise weight="bold" aria-hidden="true" />
         </ResetButton>
       </Toolbar>
-      <Canvas key={compactCamera ? 'compact-camera' : 'desktop-camera'} camera={{ position: cameraPosition, fov: 38 }} dpr={[1, 1.5]} frameloop="demand" shadows>
+      <Canvas
+        key={compactCamera ? 'compact-camera' : 'desktop-camera'}
+        camera={{ position: cameraPosition, fov: 38 }}
+        dpr={[1, 1.5]}
+        frameloop="demand"
+        shadows
+      >
         <color attach="background" args={['#0c2231']} />
         <fog attach="fog" args={['#0c2231', 9.5, 15]} />
         <ambientLight intensity={0.48} />
@@ -114,18 +124,37 @@ export function StructureScene3D(props: {
         <directionalLight position={[-4, 3.5, -3]} intensity={0.68} color="#71b8db" />
         <pointLight position={[0, 3.5, -4.5]} intensity={0.48} color="#f4cf76" />
         <gridHelper args={[10, 20, '#31566c', '#1c3a4d']} position={[0, -0.84, 0]} />
-        <mesh position={[0, -0.87, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow raycast={() => null}>
+        <mesh
+          position={[0, -0.87, 0]}
+          rotation={[-Math.PI / 2, 0, 0]}
+          receiveShadow
+          raycast={() => null}
+        >
           <planeGeometry args={[12, 12]} />
-          <meshStandardMaterial color="#0b1c27" roughness={0.96} metalness={0.08} transparent opacity={0.82} />
+          <meshStandardMaterial
+            color="#0b1c27"
+            roughness={0.96}
+            metalness={0.08}
+            transparent
+            opacity={0.82}
+          />
         </mesh>
-        <ContactShadows position={[0, -0.82, 0]} opacity={0.46} scale={7.8} blur={2.4} far={4.8} resolution={512} frames={1} />
+        <ContactShadows
+          position={[0, -0.82, 0]}
+          opacity={0.46}
+          scale={7.8}
+          blur={2.4}
+          far={4.8}
+          resolution={512}
+          frames={1}
+        />
         <QuadXTeachingModel {...props} />
         <OrbitControls
           ref={controls}
           makeDefault
           enablePan={false}
-          minDistance={4.4}
-          maxDistance={10}
+          minDistance={compactCamera ? 6.5 : 4.4}
+          maxDistance={compactCamera ? 20 : 10}
           minPolarAngle={0.32}
           maxPolarAngle={1.44}
           target={[0, 0.05, 0]}

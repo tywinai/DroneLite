@@ -294,7 +294,7 @@ export const assemblyScenes: AssemblyScenePart[] = [
     companions: [
       {
         primitive: 'landing',
-        color: '#334854',
+        color: '#8998a3',
         position: [0, 0, 0],
         scale: [1, 1, 1],
         explodedOffset: [0, -0.34, 0],

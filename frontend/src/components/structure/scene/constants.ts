@@ -41,6 +41,10 @@ export const primitiveLabels: Record<ScenePrimitive, string> = {
 export const materialColors = {
   carbon: '#26343d',
   carbonEdge: '#70838f',
+  frameRed: '#b84640',
+  frameWhite: '#d8dddf',
+  boardBlack: '#1d272d',
+  boardGold: '#cfb35b',
   aluminum: '#a9bac4',
   fastener: '#d6e0e5',
   rubber: '#17242c',
@@ -53,6 +57,10 @@ export const materialColors = {
   wirePhaseC: '#d66b65',
   highlight: '#f4cf76',
 } as const;
+
+export function frameArmColor(station: MotorStation) {
+  return station.position[2] < 0 ? materialColors.frameRed : materialColors.frameWhite;
+}
 
 export function addVectors(a: Vector3Tuple, b: Vector3Tuple): Vector3Tuple {
   return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { motorStations, primitiveLabels } from './constants';
+import { frameArmColor, materialColors, motorStations, primitiveLabels } from './constants';
 
 describe('Quad X teaching model configuration', () => {
   it('keeps the PX4 Quad X station and rotation mapping', () => {
@@ -14,5 +14,14 @@ describe('Quad X teaching model configuration', () => {
   it('provides a distinct teaching label for every controlled primitive', () => {
     expect(Object.keys(primitiveLabels)).toHaveLength(14);
     expect(new Set(Object.values(primitiveLabels)).size).toBe(14);
+  });
+
+  it('uses red front arms and white rear arms as a stable direction cue', () => {
+    expect(motorStations.map((station) => [station.id, frameArmColor(station)])).toEqual([
+      ['M1', materialColors.frameRed],
+      ['M2', materialColors.frameWhite],
+      ['M3', materialColors.frameRed],
+      ['M4', materialColors.frameWhite],
+    ]);
   });
 });
