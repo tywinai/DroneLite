@@ -3,7 +3,10 @@ import type { StructureComponentDefinition, StructureViewMode } from './model';
 
 const Scene = styled.div`
   position: relative;
-  min-height: 430px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
   overflow: hidden;
   border-radius: ${({ theme }) => theme.radii.md};
   background:

@@ -1,8 +1,9 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import styled from '@emotion/styled';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Button, EmptyState, ErrorState, Inline, LoadingState, Panel, Stack, StatusBadge } from '@/components/ui/primitives';
+import { ArrowsOut, BookOpenText, Check, Compass, Cube, CubeFocus, ListBullets, TreeStructure, X } from '@phosphor-icons/react';
+import { Button, EmptyState, ErrorState, IconButton, Inline, LoadingState, Panel, Stack, StatusBadge } from '@/components/ui/primitives';
 import { FeedbackBanner, TrainingHeader, WorkPanel } from '@/components/workbench';
 import { fetchModuleSnapshot } from '@/services/api';
 import { ComponentInspector } from '@/components/structure/ComponentInspector';
@@ -12,7 +13,21 @@ import { RelationshipLab } from '@/components/structure/RelationshipLab';
 import { SystemExplorer } from '@/components/structure/SystemExplorer';
 import { buildTrainingResult, calculateAssessment, parseStructureCourse, sourceLabels, type AssessmentResult, type CourseMode, type StructureViewMode } from '@/components/structure/model';
 
-const Page = styled(Stack)`width: 100%; min-width: 0; gap: ${({ theme }) => theme.spacing[3]};`;
+const Page = styled(Stack)`
+  width: 100%;
+  min-width: 0;
+  height: calc(
+    100dvh - ${({ theme }) => theme.sizes.trainingTopbar} - ${({ theme }) => theme.spacing[5]} -
+      ${({ theme }) => theme.spacing[5]}
+  );
+  min-height: 680px;
+  gap: ${({ theme }) => theme.spacing[3]};
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    height: max(640px, calc(100dvh - 188px));
+    min-height: 640px;
+  }
+`;
 const ModeSwitch = styled.div`
   display: flex;
   align-self: center;
@@ -35,15 +50,343 @@ const ExploreNotice = styled.div`
   color: ${({ theme }) => theme.colors.text};
   font-size: 13px;
 `;
-const ModeButton = styled(Button)<{ $active: boolean }>`border-color: ${({ theme, $active }) => $active ? theme.colors.accent : theme.colors.borderStrong}; background: ${({ theme, $active }) => $active ? theme.colors.accentSubtle : theme.colors.surface}; color: ${({ theme }) => theme.colors.text};`;
-const Layout = styled.div`width: 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 350px); gap: ${({ theme }) => theme.spacing[4]}; align-items: start; & > * { min-width: 0; } @media (max-width: 1050px) { grid-template-columns: minmax(0, 1fr); }`;
+const ModeButton = styled(Button)<{ $active: boolean }>`
+  min-height: 34px;
+  padding: 0 11px;
+  border-color: ${({ theme, $active }) => $active ? theme.colors.accent : theme.colors.borderStrong};
+  background: ${({ theme, $active }) => $active ? theme.colors.accentSubtle : theme.colors.surface};
+  color: ${({ theme }) => theme.colors.text};
+  font-size: 13px;
+
+  svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    min-height: 44px;
+  }
+`;
 const StagePanel = styled(WorkPanel)`h2, h3 { margin: 0; font-size: 18px; } p { line-height: 1.7; }`;
-const ViewTabs = styled(Inline)`overflow-x: auto; padding-bottom: 2px;`;
+const ViewTabs = styled(Inline)`
+  gap: 4px;
+  overflow-x: auto;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    width: 100%;
+
+    & > button {
+      flex: 1;
+      min-width: max-content;
+    }
+  }
+`;
+const ViewButton = styled.button<{ $active: boolean }>`
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid ${({ theme, $active }) => $active ? theme.colors.accent : theme.colors.borderStrong};
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: ${({ theme, $active }) => $active ? theme.colors.accent : theme.colors.surface};
+  color: ${({ theme, $active }) => $active ? theme.colors.textInverse : theme.colors.text};
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    border-color: ${({ theme }) => theme.colors.accent};
+  }
+
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    min-height: 44px;
+  }
+`;
 const Choice = styled.button<{ $active: boolean }>`min-height: 56px; padding: 10px 12px; border: 1px solid ${({ theme, $active }) => $active ? theme.colors.accent : theme.colors.border}; border-radius: ${({ theme }) => theme.radii.sm}; background: ${({ theme, $active }) => $active ? theme.colors.accentSubtle : theme.colors.surface}; color: ${({ theme }) => theme.colors.text}; text-align: left; cursor: pointer;`;
 const ComponentGrid = styled.div`display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: ${({ theme }) => theme.spacing[2]};`;
 const StandardCard = styled(Panel)`padding: 12px;`;
+const Workbench = styled.div`
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+`;
+const ModelPanel = styled(WorkPanel)`
+  position: relative;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+`;
+const ModelHeader = styled.div`
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 6;
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.spacing[3]};
+  padding: 10px ${({ theme }) => theme.spacing[3]};
+  background: linear-gradient(180deg, rgba(8, 24, 35, 0.94) 0%, rgba(8, 24, 35, 0.72) 76%, transparent 100%);
 
-const viewLabels: Record<StructureViewMode, string> = { assembled: '整机视图', exploded: '爆炸视图', systems: '系统分层' };
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    align-items: stretch;
+    flex-direction: column;
+  }
+`;
+const ModelTitle = styled.div`
+  min-width: 0;
+
+  strong {
+    display: block;
+    font-size: 15px;
+  }
+
+  span {
+    display: block;
+    margin-top: 3px;
+    color: ${({ theme }) => theme.colors.textInverse};
+    font-size: 12px;
+    opacity: 0.68;
+  }
+`;
+const ModelStage = styled.div`
+  position: relative;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+`;
+const SceneViewport = styled.div`
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+
+  & > div {
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    & > div {
+      min-height: 0;
+    }
+  }
+`;
+const ToolDock = styled.div`
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 6;
+  display: grid;
+  grid-template-columns: repeat(4, 34px);
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid ${({ theme }) => theme.colors.borderStrong};
+  border-radius: ${({ theme }) => theme.radii.md};
+  background: ${({ theme }) => theme.colors.surfaceRaised};
+  box-shadow: ${({ theme }) => theme.shadows.overlay};
+  backdrop-filter: blur(10px);
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    position: static;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    gap: ${({ theme }) => theme.spacing[2]};
+    overflow-x: auto;
+    padding: 6px ${({ theme }) => theme.spacing[2]};
+    border-width: 1px 0 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+`;
+const ToolButton = styled.button<{ $active: boolean }>`
+  width: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid ${({ theme, $active }) => ($active ? theme.colors.accent : 'transparent')};
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: ${({ theme, $active }) => ($active ? theme.colors.surface : 'transparent')};
+  color: ${({ theme, $active }) => ($active ? theme.colors.accent : theme.colors.textMuted)};
+  cursor: pointer;
+
+  &:hover {
+    color: ${({ theme }) => theme.colors.accent};
+    background: ${({ theme }) => theme.colors.surface};
+  }
+
+  svg {
+    flex: 0 0 auto;
+    width: 17px;
+    height: 17px;
+  }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+
+    svg {
+      width: 18px;
+      height: 18px;
+    }
+  }
+`;
+const OverlayBackdrop = styled.button`
+  position: fixed;
+  inset: ${({ theme }) => theme.sizes.trainingTopbar} 0 0;
+  z-index: ${({ theme }) => theme.zIndex.drawerBackdrop};
+  border: 0;
+  background: ${({ theme }) => theme.colors.overlay};
+  cursor: default;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    inset: 0;
+  }
+`;
+const OverlaySurface = styled.aside<{ $dialog: boolean }>`
+  position: fixed;
+  z-index: ${({ theme }) => theme.zIndex.drawer};
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  background: ${({ theme }) => theme.colors.surface};
+  color: ${({ theme }) => theme.colors.text};
+  box-shadow: ${({ theme }) => theme.shadows.overlay};
+
+  ${({ $dialog, theme }) => $dialog
+    ? `
+      top: 50%;
+      left: 50%;
+      width: min(460px, calc(100vw - 32px));
+      max-height: calc(100dvh - 32px);
+      border: 1px solid ${theme.colors.border};
+      border-radius: ${theme.radii.md};
+      transform: translate(-50%, -50%);
+    `
+    : `
+      top: ${theme.sizes.trainingTopbar};
+      right: 0;
+      bottom: 0;
+      width: min(460px, calc(100vw - ${theme.sizes.sidebarCollapsed}));
+      border-left: 1px solid ${theme.colors.border};
+    `}
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    ${({ $dialog, theme }) => $dialog
+      ? ''
+      : `
+        top: auto;
+        left: 0;
+        width: 100%;
+        max-height: min(82dvh, 720px);
+        border-top: 1px solid ${theme.colors.border};
+        border-left: 0;
+        border-radius: ${theme.radii.md} ${theme.radii.md} 0 0;
+      `}
+  }
+`;
+const OverlayHeader = styled.div`
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme }) => theme.spacing[3]};
+  padding: ${({ theme }) => theme.spacing[3]} ${({ theme }) => theme.spacing[4]};
+  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+
+  strong {
+    font-size: 15px;
+  }
+`;
+const OverlayClose = styled(IconButton)`
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+`;
+const OverlayBody = styled.div`
+  min-height: 0;
+  overflow: auto;
+  padding: ${({ theme }) => theme.spacing[4]};
+`;
+const DrawerFooter = styled.div`
+  display: flex;
+  gap: ${({ theme }) => theme.spacing[2]};
+  padding: ${({ theme }) => theme.spacing[3]} ${({ theme }) => theme.spacing[4]};
+  border-top: 1px solid ${({ theme }) => theme.colors.border};
+  background: ${({ theme }) => theme.colors.surfaceRaised};
+
+  & > button {
+    flex: 1;
+  }
+`;
+const DirectoryHeading = styled.div`
+  margin-bottom: ${({ theme }) => theme.spacing[4]};
+
+  h2 {
+    margin: 0;
+    font-size: 18px;
+  }
+
+  p {
+    margin: 6px 0 0;
+    color: ${({ theme }) => theme.colors.textMuted};
+    font-size: 13px;
+    line-height: 1.6;
+  }
+`;
+const ResultSummary = styled.div`
+  display: grid;
+  gap: ${({ theme }) => theme.spacing[3]};
+
+  dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: ${({ theme }) => theme.spacing[2]} ${({ theme }) => theme.spacing[4]};
+    margin: 0;
+  }
+
+  dt {
+    color: ${({ theme }) => theme.colors.textMuted};
+  }
+
+  dd {
+    margin: 0;
+    text-align: right;
+    font-weight: 650;
+  }
+`;
+
+type OverlayView = 'task' | 'directory' | 'inspector' | 'result';
+
+const viewOptions = [
+  { id: 'assembled', label: '整机', Icon: CubeFocus },
+  { id: 'exploded', label: '爆炸', Icon: ArrowsOut },
+  { id: 'systems', label: '分层', Icon: TreeStructure },
+] satisfies Array<{ id: StructureViewMode; label: string; Icon: typeof CubeFocus }>;
 const StructureScene3D = lazy(() => import('@/components/structure/StructureScene3D').then((module) => ({ default: module.StructureScene3D })));
 
 export default function StructurePage() {
@@ -63,6 +406,53 @@ export default function StructurePage() {
   const [completedScenarioIds, setCompletedScenarioIds] = useState<Set<string>>(new Set());
   const [assessmentAnswers, setAssessmentAnswers] = useState<Record<string, string>>({});
   const [assessmentResult, setAssessmentResult] = useState<AssessmentResult | null>(null);
+  const [overlayView, setOverlayView] = useState<OverlayView | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const overlayRef = useRef<HTMLElement>(null);
+  const lastTriggerRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!overlayView) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const focusFrame = window.requestAnimationFrame(() => {
+      if (!overlayRef.current?.contains(document.activeElement)) {
+        closeButtonRef.current?.focus();
+      }
+    });
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOverlayView(null);
+        lastTriggerRef.current?.focus();
+        return;
+      }
+
+      if (event.key !== 'Tab') return;
+      const focusable = Array.from(
+        overlayRef.current?.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        ) ?? []
+      );
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) return;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.cancelAnimationFrame(focusFrame);
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [overlayView]);
 
   if (query.isLoading) return <LoadingState label="正在加载结构认知课程" />;
   if (query.isError) return <ErrorState description={query.error instanceof Error ? query.error.message : '无法读取结构认知课程。'} onRetry={() => void query.refetch()} />;
@@ -87,6 +477,7 @@ export default function StructurePage() {
     setSelectedComponentId(id);
     setVisitedComponentIds((current) => new Set(current).add(id));
     if (component) setSelectedSystemId(component.systemId);
+    setOverlayView('inspector');
   };
   const previewSystem = (id: string) => {
     setSelectedSystemId(id);
@@ -98,6 +489,15 @@ export default function StructurePage() {
     const component = course.components.find((item) => item.id === id);
     setSelectedComponentId(id);
     if (component) setSelectedSystemId(component.systemId);
+    setOverlayView('inspector');
+  };
+  const openOverlay = (view: OverlayView, trigger?: HTMLElement | null) => {
+    lastTriggerRef.current = trigger ?? null;
+    setOverlayView((current) => current === view ? null : view);
+  };
+  const closeOverlay = () => {
+    setOverlayView(null);
+    lastTriggerRef.current?.focus();
   };
   const canCompleteStage = activeStage.id === 'intro' ||
     (activeStage.id === 'orientation' && orientationAnswer === 'front-arrow') ||
@@ -138,16 +538,24 @@ export default function StructurePage() {
               type="button"
               $active={mode === 'guided'}
               aria-pressed={mode === 'guided'}
-              onClick={() => setMode('guided')}
+              onClick={() => {
+                setMode('guided');
+                setOverlayView('task');
+              }}
             >
+              <BookOpenText weight="bold" aria-hidden="true" />
               引导课程
             </ModeButton>
             <ModeButton
               type="button"
               $active={mode === 'explore'}
               aria-pressed={mode === 'explore'}
-              onClick={() => setMode('explore')}
+              onClick={() => {
+                setMode('explore');
+                setOverlayView('directory');
+              }}
             >
+              <Compass weight="bold" aria-hidden="true" />
               自由探索
             </ModeButton>
           </ModeSwitch>
@@ -168,7 +576,10 @@ export default function StructurePage() {
           activeId={activeStage.id}
           completedIds={completedStageIds}
           maxUnlockedIndex={maxUnlockedIndex}
-          onSelect={setActiveStageId}
+          onSelect={(id) => {
+            setActiveStageId(id);
+            setOverlayView('task');
+          }}
         />
       ) : (
         <ExploreNotice>
@@ -177,54 +588,163 @@ export default function StructurePage() {
         </ExploreNotice>
       )}
 
-      <Layout>
-        <Stack gap={4}>
-          <WorkPanel surface="inverse">
-            <Inline wrap style={{ justifyContent: 'space-between', marginBottom: 12 }}>
-              <div>
-                <strong>Quad X 程序化教学模型</strong>
-                <div style={{ marginTop: 4, fontSize: 12 }}>点击模型或右侧目录选择部件</div>
-              </div>
-              <ViewTabs>
-                {(Object.keys(viewLabels) as StructureViewMode[]).map((view) => (
-                  <Button
-                    key={view}
-                    type="button"
-                    variant={viewMode === view ? 'primary' : 'secondary'}
-                    onClick={() => setViewMode(view)}
-                  >
-                    {viewLabels[view]}
-                  </Button>
-                ))}
-              </ViewTabs>
-            </Inline>
-            <Suspense fallback={<LoadingState label="正在加载三维教学模型" />}>
-              <StructureScene3D
-                components={course.components}
-                selectedComponentId={selectedComponent.id}
-                selectedSystemId={viewMode === 'systems' ? selectedSystemId : null}
-                viewMode={viewMode}
-                onSelect={mode === 'guided' ? selectComponent : previewComponent}
-              />
-            </Suspense>
-          </WorkPanel>
-          {stageContent()}
-          {mode === 'guided' && activeStage.id !== 'assessment' ? (
-            <Button type="button" disabled={!canCompleteStage} onClick={completeStage}>
-              完成本阶段并继续
-            </Button>
-          ) : null}
-        </Stack>
-        <aside>
-          <ComponentInspector component={selectedComponent} system={selectedSystem} />
-          <Panel surface="subtle" style={{ marginTop: 14, padding: 14 }}>
-            <strong>本次训练结果</strong>
-            <div style={{ marginTop: 7, fontSize: 13 }}>课程版本：{trainingResult.courseVersion}</div>
-            <div style={{ marginTop: 4, fontSize: 13 }}>已完成任务：{trainingResult.completedScenarioIds.length}</div>
-            <div style={{ marginTop: 4, fontSize: 13 }}>结果仅用于当前训练，尚未保存到学习档案。</div>
-          </Panel>
-        </aside>
-      </Layout>
+      <Workbench>
+        <ModelPanel surface="inverse" aria-labelledby="structure-model-title">
+          <ModelHeader>
+            <ModelTitle>
+              <strong id="structure-model-title">Quad X 程序化教学模型</strong>
+              <span>PX4 Quad X · 机头前向 · M1–M4</span>
+            </ModelTitle>
+            <ViewTabs role="group" aria-label="模型视图">
+              {viewOptions.map(({ id, label, Icon }) => (
+                <ViewButton
+                  key={id}
+                  type="button"
+                  $active={viewMode === id}
+                  aria-label={`${label}视图`}
+                  title={`${label}视图`}
+                  aria-pressed={viewMode === id}
+                  onClick={() => setViewMode(id)}
+                >
+                  <Icon weight="bold" aria-hidden="true" />
+                  <span>{label}</span>
+                </ViewButton>
+              ))}
+            </ViewTabs>
+          </ModelHeader>
+          <ModelStage>
+            <SceneViewport>
+              <Suspense fallback={<LoadingState label="正在加载三维教学模型" />}>
+                <StructureScene3D
+                  components={course.components}
+                  selectedComponentId={selectedComponent.id}
+                  selectedSystemId={viewMode === 'systems' ? selectedSystemId : null}
+                  viewMode={viewMode}
+                  onSelect={mode === 'guided' ? selectComponent : previewComponent}
+                />
+              </Suspense>
+            </SceneViewport>
+            <ToolDock aria-label="结构工作台工具">
+              {([
+                ['task', '当前任务', BookOpenText],
+                ['directory', '部件目录', ListBullets],
+                ['inspector', '部件详情', Cube],
+                ['result', '训练结果', Check],
+              ] as const).map(([view, label, Icon]) => (
+                <ToolButton
+                  key={view}
+                  type="button"
+                  $active={overlayView === view}
+                  aria-pressed={overlayView === view}
+                  aria-controls="structure-workbench-overlay"
+                  aria-expanded={overlayView === view}
+                  aria-label={label}
+                  title={label}
+                  onClick={(event) => openOverlay(view, event.currentTarget)}
+                >
+                  <Icon weight="bold" aria-hidden="true" />
+                </ToolButton>
+              ))}
+            </ToolDock>
+          </ModelStage>
+        </ModelPanel>
+      </Workbench>
+
+      {overlayView ? (
+        <>
+          <OverlayBackdrop type="button" aria-label="关闭面板遮罩" onClick={closeOverlay} />
+          <OverlaySurface
+            ref={overlayRef}
+            id="structure-workbench-overlay"
+            $dialog={overlayView === 'result'}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="structure-overlay-title"
+          >
+            <OverlayHeader>
+              <strong id="structure-overlay-title">
+                {overlayView === 'task'
+                  ? (mode === 'guided' ? `当前任务 · ${activeStage.shortTitle}` : '自由探索')
+                  : overlayView === 'directory'
+                    ? '部件目录'
+                    : overlayView === 'inspector'
+                      ? '部件详情'
+                      : '本次训练结果'}
+              </strong>
+              <OverlayClose
+                ref={closeButtonRef}
+                type="button"
+                variant="ghost"
+                aria-label="关闭工作台面板"
+                title="关闭"
+                onClick={closeOverlay}
+              >
+                <X weight="bold" aria-hidden="true" />
+              </OverlayClose>
+            </OverlayHeader>
+            <OverlayBody>
+              {overlayView === 'task' ? stageContent() : null}
+              {overlayView === 'directory' ? (
+                <div>
+                  <DirectoryHeading>
+                    <h2>系统与部件</h2>
+                    <p>Quad X 参考部件按结构、动力、供电、飞控与通信系统组织。</p>
+                  </DirectoryHeading>
+                  <SystemExplorer
+                    systems={course.systems}
+                    selectedId={selectedSystemId}
+                    visitedIds={mode === 'guided' ? visitedSystemIds : new Set()}
+                    onSelect={mode === 'guided' ? selectSystem : previewSystem}
+                  />
+                  <ComponentGrid style={{ marginTop: 16 }}>
+                    {course.components
+                      .filter((item) => !selectedSystemId || item.systemId === selectedSystemId)
+                      .map((item) => (
+                        <Choice
+                          key={item.id}
+                          type="button"
+                          $active={item.id === selectedComponent.id}
+                          onClick={() => mode === 'guided' ? selectComponent(item.id) : previewComponent(item.id)}
+                        >
+                          <strong>{item.name}</strong>
+                          <div style={{ marginTop: 5, fontSize: 12 }}>{item.location}</div>
+                        </Choice>
+                      ))}
+                  </ComponentGrid>
+                </div>
+              ) : null}
+              {overlayView === 'inspector' ? (
+                <ComponentInspector component={selectedComponent} system={selectedSystem} />
+              ) : null}
+              {overlayView === 'result' ? (
+                <ResultSummary>
+                  <StatusBadge tone={assessmentResult?.passed ? 'success' : 'info'}>
+                    {assessmentResult ? `认知检查 ${assessmentResult.score}%` : '训练进行中'}
+                  </StatusBadge>
+                  <dl>
+                    <dt>课程版本</dt>
+                    <dd>{trainingResult.courseVersion}</dd>
+                    <dt>完成阶段</dt>
+                    <dd>{completedStageIds.size}/{course.stages.length}</dd>
+                    <dt>完成任务</dt>
+                    <dd>{trainingResult.completedScenarioIds.length}/{course.scenarios.length}</dd>
+                  </dl>
+                  <p style={{ margin: 0, color: 'inherit', lineHeight: 1.65 }}>
+                    结果仅用于当前训练，尚未保存到学习档案。
+                  </p>
+                </ResultSummary>
+              ) : null}
+            </OverlayBody>
+            {overlayView === 'task' && mode === 'guided' && activeStage.id !== 'assessment' ? (
+              <DrawerFooter>
+                <Button type="button" disabled={!canCompleteStage} onClick={completeStage}>
+                  完成本阶段并继续
+                </Button>
+              </DrawerFooter>
+            ) : null}
+          </OverlaySurface>
+        </>
+      ) : null}
     </Page>
   );
 }

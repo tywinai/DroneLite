@@ -1,32 +1,48 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import styled from '@emotion/styled';
 import { Canvas } from '@react-three/fiber';
 import { ContactShadows, OrbitControls } from '@react-three/drei';
+import { ArrowCounterClockwise } from '@phosphor-icons/react';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
-import { Button, Inline } from '@/components/ui/primitives';
+import { IconButton, Inline } from '@/components/ui/primitives';
 import type { StructureComponentDefinition, StructureViewMode } from './model';
 import { StructureSceneFallback } from './StructureSceneFallback';
 import { QuadXTeachingModel } from './scene/QuadXTeachingModel';
 
 const Shell = styled.div`
   position: relative;
-  height: clamp(430px, 58vh, 660px);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
   overflow: hidden;
   border: 1px solid rgba(222, 236, 244, 0.16);
   border-radius: ${({ theme }) => theme.radii.md};
   background:
     radial-gradient(circle at 50% 30%, rgba(39, 91, 120, 0.82) 0%, rgba(16, 35, 51, 0.96) 56%, #081722 100%);
-
-  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
-    height: 410px;
-  }
 `;
 
 const Toolbar = styled(Inline)`
   position: absolute;
-  top: 12px;
-  left: 12px;
+  bottom: 16px;
+  left: 16px;
   z-index: 5;
+`;
+const ResetButton = styled(IconButton)`
+  width: 36px;
+  min-height: 36px;
+  height: 36px;
+
+  svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    width: 44px;
+    min-height: 44px;
+    height: 44px;
+  }
 `;
 
 function supportsWebGL() {
@@ -48,20 +64,43 @@ export function StructureScene3D(props: {
 }) {
   const controls = useRef<OrbitControlsImpl>(null);
   const webgl = useMemo(supportsWebGL, []);
+  const [compactCamera, setCompactCamera] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 768px)').matches
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const media = window.matchMedia('(max-width: 768px)');
+    const onChange = (event: MediaQueryListEvent) => setCompactCamera(event.matches);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, []);
+
   if (!webgl) return <StructureSceneFallback {...props} />;
+  const cameraPosition: [number, number, number] = compactCamera
+    ? [6.2, 4.9, 6.2]
+    : [4.8, 3.8, 4.8];
   return (
     <Shell aria-label="可旋转的精细化 Quad X 结构教学模型">
       <Toolbar>
-        <Button type="button" variant="secondary" onClick={() => controls.current?.reset()}>复位视角</Button>
+        <ResetButton
+          type="button"
+          variant="secondary"
+          aria-label="复位视角"
+          title="复位视角"
+          onClick={() => controls.current?.reset()}
+        >
+          <ArrowCounterClockwise weight="bold" aria-hidden="true" />
+        </ResetButton>
       </Toolbar>
-      <Canvas camera={{ position: [4.8, 3.8, 4.8], fov: 38 }} dpr={[1, 1.5]} frameloop="demand" shadows>
+      <Canvas key={compactCamera ? 'compact-camera' : 'desktop-camera'} camera={{ position: cameraPosition, fov: 38 }} dpr={[1, 1.5]} frameloop="demand" shadows>
         <color attach="background" args={['#0c2231']} />
         <fog attach="fog" args={['#0c2231', 9.5, 15]} />
-        <ambientLight intensity={0.72} />
-        <hemisphereLight args={['#b9def1', '#17252d', 0.86]} />
+        <ambientLight intensity={0.48} />
+        <hemisphereLight args={['#b9def1', '#17252d', 0.62]} />
         <directionalLight
           position={[4.8, 7.2, 4.2]}
-          intensity={2.35}
+          intensity={2.7}
           castShadow
           shadow-mapSize-width={1024}
           shadow-mapSize-height={1024}
@@ -72,8 +111,8 @@ export function StructureScene3D(props: {
           shadow-camera-top={5}
           shadow-camera-bottom={-5}
         />
-        <directionalLight position={[-4, 3.5, -3]} intensity={0.92} color="#71b8db" />
-        <pointLight position={[0, 3.5, -4.5]} intensity={0.72} color="#f4cf76" />
+        <directionalLight position={[-4, 3.5, -3]} intensity={0.68} color="#71b8db" />
+        <pointLight position={[0, 3.5, -4.5]} intensity={0.48} color="#f4cf76" />
         <gridHelper args={[10, 20, '#31566c', '#1c3a4d']} position={[0, -0.84, 0]} />
         <mesh position={[0, -0.87, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow raycast={() => null}>
           <planeGeometry args={[12, 12]} />

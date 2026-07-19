@@ -14,14 +14,14 @@ const Nav = styled.nav`
 `;
 
 const Stage = styled.button<{ $active: boolean }>`
-  min-width: 148px;
-  min-height: 48px;
-  flex: 1 0 148px;
+  min-width: 126px;
+  min-height: 40px;
+  flex: 1 0 126px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: ${({ theme }) => theme.spacing[2]};
-  padding: 7px 10px;
+  padding: 5px 9px;
   border: 1px solid
     ${({ theme, $active }) => ($active ? theme.colors.accent : theme.colors.border)};
   border-radius: ${({ theme }) => theme.radii.sm};
@@ -43,6 +43,7 @@ const Stage = styled.button<{ $active: boolean }>`
 
   @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
     min-width: 132px;
+    min-height: 44px;
     flex-basis: 132px;
   }
 `;
@@ -54,6 +55,10 @@ const StageName = styled.strong`
   line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
+
+  @media (min-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    font-size: 12px;
+  }
 `;
 
 const StageState = styled.span<{ $active: boolean; $completed: boolean }>`

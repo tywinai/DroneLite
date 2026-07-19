@@ -32,6 +32,7 @@ describe('StructurePage', () => {
     renderPage();
 
     expect(await screen.findByText('从整机构型到系统协同')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '当前任务' }));
     expect(screen.getByText('课程导学与安全边界')).toBeInTheDocument();
     expect(screen.getByText(/桌面进行电机方向或输出检查时默认拆除桨叶/)).toBeInTheDocument();
     expect(await screen.findByLabelText('Quad X 结构教学替代视图')).toBeInTheDocument();
@@ -65,6 +66,31 @@ describe('StructurePage', () => {
     expect(screen.getByText(/不改变引导课程进度/)).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: '课程阶段' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /动力系统/ })).toBeInTheDocument();
+  });
+
+  it('keeps supporting content in dismissible workbench overlays', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(await screen.findByRole('region', { name: 'Quad X 程序化教学模型' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '当前任务' }));
+    expect(screen.getByRole('dialog', { name: '当前任务 · 导学' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Quad X 程序化教学模型' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '关闭工作台面板' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '部件目录' }));
+    expect(screen.getByRole('dialog', { name: '部件目录' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /动力系统/ })).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '训练结果' }));
+    expect(screen.getByRole('dialog', { name: '本次训练结果' })).toHaveTextContent('训练进行中');
   });
 
   it('reveals an error and retries the module query', async () => {
