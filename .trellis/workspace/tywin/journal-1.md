@@ -648,3 +648,36 @@
 ### Next Steps
 
 - None - task complete
+
+
+## Session 20: 完成 Assembly 主工作台与物料装备栏重构
+
+**Date**: 2026-07-19
+**Task**: 完成 Assembly 主工作台与物料装备栏重构
+**Branch**: `main`
+
+### Summary
+
+将装配实训重构为全尺寸三维主工作台，增加底部可横向滚动物料装备栏、覆盖式步骤与记录抽屉、紧凑场景控件和移动端单屏布局；完成全量测试、构建与浏览器验收。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `6709a01` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

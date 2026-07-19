@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 19
+- **Total Sessions**: 20
 - **Last Active**: 2026-07-19
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~650 | Active |
+| `journal-1.md` | ~683 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 20 | 2026-07-19 | 完成 Assembly 主工作台与物料装备栏重构 | `6709a01` | `main` |
 | 19 | 2026-07-19 | 完成 Circuit 主操作台重构 | `8b48304` | `main` |
 | 18 | 2026-07-19 | 完成装配实训模型精细化与操作优化 | `2dec53f` | `main` |
 | 17 | 2026-07-18 | 合并实训中心并精简访客登录入口 | `9075dd8` | `main` |
