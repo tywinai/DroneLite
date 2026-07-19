@@ -247,6 +247,60 @@ must not occupy a permanent grid column or stack below the canvas.
   probe-to-measurement transition, and the existing measure/evidence/diagnose
   closed loop.
 
+## Circuit Wiring Workbench
+
+The circuit route treats the React Flow surface as the persistent primary
+workbench. Task lists, keyboard/touch port selection, legends, and hardware
+disclaimers are contextual tools and must not occupy a permanent grid column
+or add document-flow sections below the canvas.
+
+- Size the workbench from the remaining training viewport: subtract the shared
+  `theme.sizes.trainingTopbar` and the main-content vertical padding. Do not
+  cap the desktop canvas with a fixed `700px`-style maximum.
+- Keep the complete wiring-stage graph visible behind the initial safety gate,
+  but keep validation and `nodesConnectable` driven by the active safety stage.
+  Presentation state must never bypass the electrical safety gate.
+- Safety and pre-power inspection use modal dialogs. Safety is blocking until
+  every required check is complete; inspection may close and reopen while the
+  final battery-connection graph remains the active canvas.
+- Use one mutually exclusive drawer state for `tasks`, `connector`, and
+  `reference`. Desktop drawers overlay from the right; mobile drawers overlay
+  from the bottom. Opening a drawer must not resize or remount React Flow.
+- Keep immediate connection feedback in a compact `aria-live` overlay because
+  polarity and voltage errors belong to the current action. Keep the structured
+  select-based connector path available for keyboard and touch users.
+- Generic canvas actions use compact icon buttons with `aria-label` and
+  `title`; stage transitions and subsystem names retain text.
+- Modal/drawer focus follows the shared overlay contract: focus the first
+  enabled control, trap Tab, close dismissible overlays on Escape, restore the
+  trigger, and lock body scrolling. A blocking safety dialog has no close path.
+
+```tsx
+type DrawerView = 'tasks' | 'connector' | 'reference';
+
+const activeView = mode === 'safety' ? wiringStage : activeStage;
+
+<ReactFlow
+  nodes={nodes}
+  nodesConnectable={checklistReady && mode !== 'safety'}
+/>
+
+<IconButton
+  aria-label="端口选择接线"
+  aria-controls="circuit-workbench-overlay"
+  aria-expanded={drawerView === 'connector'}
+/>
+```
+
+Required page assertions cover the non-dismissible initial safety dialog, the
+full wiring canvas remaining mounted behind it, drawer open/close plus focus
+restoration, the select-based connection path, inspection entry after wiring,
+and a `390x844` browser view without horizontal page overflow.
+
+Good: full canvas plus overlay drawers and stage-gate dialogs. Base: a compact
+text stage action with icon-only generic tools. Bad: a permanent `320px` task
+sidebar, a second course progress section, or hiding the non-pointer connector.
+
 ## Pointer-first Flight Controls
 
 Flight pages use one normalized `FlightControlInput` for keyboard, Gamepad,

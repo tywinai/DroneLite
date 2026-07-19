@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@emotion/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -52,32 +52,78 @@ describe('CircuitPage', () => {
     const user = userEvent.setup();
     renderPage();
 
-    expect(await screen.findByText('先完成安全隔离')).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: '安全隔离检查' })).toBeInTheDocument();
+    expect(screen.getByLabelText('自由布线工作台接线画布')).toBeInTheDocument();
+    expect(screen.queryByText('先完成安全隔离')).not.toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: '电路连接训练阶段' })).not.toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: '电路训练进度' })).toHaveAttribute('aria-valuenow', '0');
+    expect(screen.getByRole('progressbar', { name: '电路训练进度' })).toHaveAttribute(
+      'aria-valuenow',
+      '0'
+    );
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog', { name: '安全隔离检查' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('checkbox', { name: /电池断开/ }));
     await user.click(screen.getByRole('button', { name: '确认安全状态并开始布线' }));
-    expect(screen.getByRole('progressbar', { name: '电路训练进度' })).toHaveAttribute('aria-valuenow', '20');
+    expect(screen.queryByRole('dialog', { name: '安全隔离检查' })).not.toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: '电路训练进度' })).toHaveAttribute(
+      'aria-valuenow',
+      '20'
+    );
     expect(screen.getByRole('tab', { name: '主电' })).toBeEnabled();
     expect(screen.getByRole('tab', { name: '信号' })).toBeEnabled();
     expect(screen.getByRole('button', { name: /上电前检查/ })).toBeDisabled();
     await user.click(screen.getByRole('tab', { name: '信号' }));
     await user.click(screen.getByRole('tab', { name: '主电' }));
 
-    const source = screen.getByLabelText('端口选择起始端口');
-    const target = screen.getByLabelText('端口选择目标端口');
+    await user.click(screen.getByRole('button', { name: '端口选择接线' }));
+    const connectorDialog = screen.getByRole('dialog', { name: '端口选择接线' });
+    const source = within(connectorDialog).getByLabelText('端口选择起始端口');
+    const target = within(connectorDialog).getByLabelText('端口选择目标端口');
     await user.selectOptions(source, 'source-positive');
     await user.selectOptions(target, 'load-ground');
-    await user.click(screen.getByRole('button', { name: /验证并连接/ }));
+    await user.click(within(connectorDialog).getByRole('button', { name: /验证并连接/ }));
     expect(screen.getByText('极性错误')).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: '课程完成度' })).toHaveAttribute('aria-valuenow', '20');
+    expect(screen.getByRole('progressbar', { name: '电路训练进度' })).toHaveAttribute(
+      'aria-valuenow',
+      '20'
+    );
 
     await user.selectOptions(source, 'source-positive');
     await user.selectOptions(target, 'load-positive');
-    await user.click(screen.getByRole('button', { name: /验证并连接/ }));
+    await user.click(within(connectorDialog).getByRole('button', { name: /验证并连接/ }));
     expect(screen.getByText(/连接正确 · 正极连接/)).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: '课程完成度' })).toHaveAttribute('aria-valuenow', '40');
+    expect(screen.getByRole('progressbar', { name: '电路训练进度' })).toHaveAttribute(
+      'aria-valuenow',
+      '40'
+    );
+
+    await user.selectOptions(source, 'source-ground');
+    await user.selectOptions(target, 'load-ground');
+    await user.click(within(connectorDialog).getByRole('button', { name: /验证并连接/ }));
+    expect(screen.getByRole('button', { name: /上电前检查/ })).toBeEnabled();
+    await user.click(within(connectorDialog).getByRole('button', { name: '关闭工作台面板' }));
+    await user.click(screen.getByRole('button', { name: /上电前检查/ }));
+    expect(screen.getByRole('dialog', { name: '上电前检查' })).toBeInTheDocument();
+  });
+
+  it('opens auxiliary drawers without replacing the canvas and restores focus on close', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('checkbox', { name: /电池断开/ }));
+    await user.click(screen.getByRole('button', { name: '确认安全状态并开始布线' }));
+
+    const tasksButton = screen.getByRole('button', { name: '当前任务' });
+    await user.click(tasksButton);
+    expect(tasksButton).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByLabelText('自由布线工作台接线画布')).toBeInTheDocument();
+    const taskDialog = screen.getByRole('dialog', { name: '当前任务' });
+    await user.click(within(taskDialog).getByRole('button', { name: '关闭工作台面板' }));
+
+    await waitFor(() => expect(tasksButton).toHaveFocus());
+    expect(tasksButton).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('dialog', { name: '当前任务' })).not.toBeInTheDocument();
   });
 
   it('shows a query error and retries', async () => {
@@ -85,7 +131,12 @@ describe('CircuitPage', () => {
     vi.mocked(fetchModuleSnapshot)
       .mockRejectedValueOnce(new Error('电路数据不可用'))
       .mockResolvedValueOnce({
-        key: 'circuit', title: '电路连接', summary: '', status: 'ready', metrics: [], content: { ...circuitCourseFixture },
+        key: 'circuit',
+        title: '电路连接',
+        summary: '',
+        status: 'ready',
+        metrics: [],
+        content: { ...circuitCourseFixture },
       });
     renderPage();
 
@@ -96,7 +147,12 @@ describe('CircuitPage', () => {
 
   it('shows an explicit configuration error without fabricated fallback data', async () => {
     vi.mocked(fetchModuleSnapshot).mockResolvedValueOnce({
-      key: 'circuit', title: '电路连接', summary: '', status: 'ready', metrics: [], content: { components: [] },
+      key: 'circuit',
+      title: '电路连接',
+      summary: '',
+      status: 'ready',
+      metrics: [],
+      content: { components: [] },
     });
     renderPage();
 
