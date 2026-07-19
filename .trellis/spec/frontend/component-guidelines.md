@@ -359,6 +359,23 @@ or add document-flow sections below the canvas.
   select-based connector path available for keyboard and touch users.
 - Generic canvas actions use compact icon buttons with `aria-label` and
   `title`; stage transitions and subsystem names retain text.
+- Alternate circuit presentations such as topology and digital-twin modes are
+  views over the same connection state. They may change node types, physical
+  positions, background, and status rendering, but they must reuse the same
+  port ids, Handle ids, validation path, connected-rule set, stage, feedback,
+  and progress derivation.
+- A digital-twin full-system view is an equipment overview, not a second
+  topology report. Keep real connector labels and Handle targets, but use
+  compact physical connector banks, one-line auxiliary copy, and device-
+  specific hardware details. Do not let dense controllers become long stacks
+  of large port cards; preserve the frame bounds and turn the released area
+  into maintenance clearance between devices. Full placement guidance may
+  remain in `title`, the task drawer, or the connector drawer.
+- When a presentation or stage change remounts React Flow to obtain a fresh
+  `fitView`, pass the new mode's node collection on that first render. React
+  Flow measures and fits during mount; rendering the previous mode's nodes and
+  replacing them in an effect can leave larger physical nodes clipped even
+  though the data is correct.
 - Modal/drawer focus follows the shared overlay contract: focus the first
   enabled control, trap Tab, close dismissible overlays on Escape, restore the
   trigger, and lock body scrolling. A blocking safety dialog has no close path.
@@ -367,9 +384,13 @@ or add document-flow sections below the canvas.
 type DrawerView = 'tasks' | 'connector' | 'reference';
 
 const activeView = mode === 'safety' ? wiringStage : activeStage;
+const layoutKey = `${activeView.id}-${presentationMode}`;
+const visibleNodes = layoutState.key === layoutKey ? layoutState.nodes : baseNodes;
 
 <ReactFlow
-  nodes={nodes}
+  key={layoutKey}
+  nodes={visibleNodes}
+  fitView
   nodesConnectable={checklistReady && mode !== 'safety'}
 />
 
@@ -383,7 +404,11 @@ const activeView = mode === 'safety' ? wiringStage : activeStage;
 Required page assertions cover the non-dismissible initial safety dialog, the
 full wiring canvas remaining mounted behind it, drawer open/close plus focus
 restoration, the select-based connection path, inspection entry after wiring,
-and a `390x844` browser view without horizontal page overflow.
+presentation switching without state loss, and a `390x844` browser view without
+horizontal page overflow. Browser checks for a physical mode must switch into
+that mode at the target viewport and confirm all device bounds are visible;
+resizing a previously fitted desktop canvas alone does not test first-mount
+framing.
 
 Good: full canvas plus overlay drawers and stage-gate dialogs. Base: a compact
 text stage action with icon-only generic tools. Bad: a permanent `320px` task

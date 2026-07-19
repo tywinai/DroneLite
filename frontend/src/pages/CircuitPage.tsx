@@ -74,6 +74,8 @@ const wireColors: Record<CircuitPortType, string> = {
   'i2c-scl': '#14858a',
 };
 
+type CircuitPresentationMode = 'topology' | 'digital-twin';
+
 const PageShell = styled.div`
   min-width: 0;
   height: calc(
@@ -301,14 +303,17 @@ const ChecklistCopy = styled.span`
   }
 `;
 
-const CanvasShell = styled.div`
+const CanvasShell = styled.div<{ $presentation: CircuitPresentationMode }>`
   position: relative;
   width: 100%;
   height: 100%;
   min-height: 0;
   overflow: hidden;
   border-radius: inherit;
-  background: #eef4f7;
+  background: ${({ $presentation }) =>
+    $presentation === 'digital-twin'
+      ? 'radial-gradient(circle at 50% 46%, rgba(39, 83, 82, 0.34), transparent 38%), linear-gradient(145deg, #1a2a2e 0%, #101b1f 100%)'
+      : '#eef4f7'};
   overscroll-behavior: contain;
 
   .react-flow__attribution {
@@ -336,6 +341,10 @@ const CanvasShell = styled.div`
     animation: signal-flow 1.25s linear infinite;
   }
 
+  .twin-current-flow {
+    animation: twin-current-flow 1.1s linear infinite;
+  }
+
   .react-flow__handle-valid,
   .react-flow__handle-connecting {
     box-shadow: none;
@@ -347,40 +356,148 @@ const CanvasShell = styled.div`
     }
   }
 
+  @keyframes twin-current-flow {
+    to {
+      stroke-dashoffset: -28;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .react-flow__edge.signal-flow .react-flow__edge-path {
+    .react-flow__edge.signal-flow .react-flow__edge-path,
+    .twin-current-flow {
       animation: none;
     }
   }
 `;
 
-const OrientationMarker = styled.div`
+const PresentationDock = styled.div<{ $twin: boolean }>`
   position: absolute;
   z-index: 4;
   top: 12px;
   left: 50%;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 9px;
-  border: 1px solid ${({ theme }) => theme.colors.borderStrong};
-  border-radius: ${({ theme }) => theme.radii.xs};
-  background: rgba(255, 255, 255, 0.9);
-  color: ${({ theme }) => theme.colors.text};
-  font-size: 11px;
-  font-weight: 750;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid
+    ${({ theme, $twin }) => ($twin ? 'rgba(146, 207, 199, 0.34)' : theme.colors.borderStrong)};
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: ${({ $twin }) => ($twin ? 'rgba(8, 24, 27, 0.9)' : 'rgba(255, 255, 255, 0.92)')};
+  color: ${({ theme, $twin }) => ($twin ? theme.colors.textInverse : theme.colors.text)};
+  box-shadow: 0 8px 24px rgba(7, 20, 24, 0.16);
   transform: translateX(-50%);
-  pointer-events: none;
+  backdrop-filter: blur(10px);
 
   @media (max-width: 900px) {
     top: 112px;
   }
 `;
 
-const FeedbackCard = styled.div`
+const OrientationMarker = styled.span`
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 7px;
+  font-size: 10px;
+  font-weight: 780;
+  white-space: nowrap;
+`;
+
+const PresentationSwitch = styled.div`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+`;
+
+const PresentationButton = styled.button<{ $active: boolean; $twin: boolean }>`
+  min-height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 9px;
+  border: 1px solid
+    ${({ theme, $active, $twin }) =>
+      $active ? ($twin ? '#63c7bb' : theme.colors.accent) : 'transparent'};
+  border-radius: ${({ theme }) => theme.radii.xs};
+  background: ${({ theme, $active, $twin }) =>
+    $active ? ($twin ? 'rgba(53, 132, 123, 0.34)' : theme.colors.accentSubtle) : 'transparent'};
+  color: ${({ theme, $active, $twin }) =>
+    $active ? ($twin ? '#9ce7de' : theme.colors.accent) : 'inherit'};
+  font-size: 11px;
+  font-weight: 720;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:focus-visible {
+    outline: 3px solid ${({ theme }) => theme.colors.focusRing};
+    outline-offset: 2px;
+  }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    min-height: 40px;
+  }
+`;
+
+const TwinStatusHud = styled.div`
   position: absolute;
   z-index: 5;
-  bottom: 12px;
+  top: 14px;
+  right: 66px;
+  max-width: 250px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border: 1px solid rgba(121, 205, 193, 0.3);
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: rgba(8, 24, 27, 0.9);
+  color: ${({ theme }) => theme.colors.textInverse};
+  box-shadow: 0 10px 28px rgba(2, 12, 15, 0.28);
+  backdrop-filter: blur(10px);
+
+  strong,
+  small {
+    display: block;
+  }
+
+  strong {
+    font-size: 11px;
+  }
+
+  small {
+    margin-top: 2px;
+    color: rgba(220, 242, 240, 0.68);
+    font-size: 9px;
+    line-height: 1.3;
+  }
+
+  @media (max-width: 900px) {
+    top: auto;
+    right: auto;
+    left: 50%;
+    bottom: 64px;
+    transform: translateX(-50%);
+  }
+`;
+
+const TwinStatusLight = styled.span<{ $active: boolean; $warning: boolean }>`
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: ${({ $active, $warning }) => ($active ? '#5ce0a5' : $warning ? '#e6ad4a' : '#71858a')};
+  box-shadow: ${({ $active, $warning }) =>
+    $active
+      ? '0 0 0 4px rgba(92, 224, 165, 0.13), 0 0 16px rgba(92, 224, 165, 0.72)'
+      : $warning
+        ? '0 0 0 4px rgba(230, 173, 74, 0.12)'
+        : 'none'};
+`;
+
+const FeedbackCard = styled.div<{ $twin: boolean }>`
+  position: absolute;
+  z-index: 5;
+  bottom: ${({ $twin }) => ($twin ? '62px' : '12px')};
   left: 12px;
   width: min(520px, calc(100% - 260px));
   padding: ${({ theme }) => theme.spacing[3]};
@@ -399,7 +516,7 @@ const FeedbackCard = styled.div`
 
   @media (max-width: 760px) {
     width: calc(100% - 24px);
-    bottom: 64px;
+    bottom: ${({ $twin }) => ($twin ? '112px' : '64px')};
   }
 `;
 
@@ -789,6 +906,484 @@ const Pin = styled.span`
   text-align: center;
 `;
 
+const TwinFrameSurface = styled.div`
+  position: relative;
+  width: 1452px;
+  height: 1230px;
+  overflow: hidden;
+  border: 2px solid rgba(111, 190, 180, 0.22);
+  border-radius: 42px;
+  background:
+    linear-gradient(rgba(119, 181, 176, 0.055) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(119, 181, 176, 0.055) 1px, transparent 1px),
+    radial-gradient(circle at 50% 48%, rgba(49, 105, 101, 0.28), transparent 44%),
+    linear-gradient(145deg, rgba(23, 47, 50, 0.96), rgba(11, 28, 31, 0.98));
+  background-size: 40px 40px, 40px 40px, 100% 100%, 100% 100%;
+  box-shadow:
+    inset 0 0 90px rgba(0, 0, 0, 0.3),
+    0 30px 80px rgba(0, 0, 0, 0.2);
+  pointer-events: none;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 1180px;
+    height: 54px;
+    border: 1px solid rgba(150, 170, 177, 0.35);
+    border-radius: 18px;
+    background:
+      linear-gradient(180deg, rgba(129, 148, 157, 0.24), transparent 26%),
+      repeating-linear-gradient(90deg, #25343b 0 10px, #1b282e 10px 20px);
+    box-shadow:
+      0 12px 22px rgba(0, 0, 0, 0.34),
+      inset 0 0 0 8px rgba(9, 18, 22, 0.38);
+    transform-origin: center;
+  }
+
+  &::before {
+    transform: translate(-50%, -50%) rotate(36deg);
+  }
+
+  &::after {
+    transform: translate(-50%, -50%) rotate(-36deg);
+  }
+`;
+
+const TwinCenterPlate = styled.div`
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  width: 360px;
+  height: 330px;
+  border: 2px solid rgba(147, 166, 174, 0.38);
+  border-radius: 42px;
+  background:
+    radial-gradient(circle at 14% 16%, #aebac0 0 6px, #253038 7px 12px, transparent 13px),
+    radial-gradient(circle at 86% 16%, #aebac0 0 6px, #253038 7px 12px, transparent 13px),
+    radial-gradient(circle at 14% 84%, #aebac0 0 6px, #253038 7px 12px, transparent 13px),
+    radial-gradient(circle at 86% 84%, #aebac0 0 6px, #253038 7px 12px, transparent 13px),
+    repeating-linear-gradient(135deg, #26353c 0 8px, #1d2a30 8px 16px);
+  box-shadow:
+    0 24px 42px rgba(0, 0, 0, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transform: translate(-50%, -50%) rotate(45deg);
+`;
+
+const TwinMotorStation = styled.div<{ $x: 'left' | 'right'; $y: 'top' | 'bottom' }>`
+  position: absolute;
+  z-index: 1;
+  ${({ $x }) => ($x === 'left' ? 'left: 64px;' : 'right: 64px;')}
+  ${({ $y }) => ($y === 'top' ? 'top: 74px;' : 'bottom: 74px;')}
+  width: 112px;
+  height: 112px;
+  border: 9px solid #2f424a;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #9aa9b0 0 8px, #26343b 9px 25px, #c58c32 26px 38px, #17242a 39px 100%);
+  box-shadow:
+    0 20px 30px rgba(0, 0, 0, 0.34),
+    inset 0 0 0 5px rgba(255, 255, 255, 0.08);
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 176px;
+    height: 18px;
+    border-radius: 90% 12px;
+    background: linear-gradient(90deg, transparent, rgba(209, 177, 104, 0.7), transparent);
+    transform: translate(-50%, -50%) rotate(18deg);
+  }
+
+  &::after {
+    transform: translate(-50%, -50%) rotate(198deg);
+  }
+`;
+
+const TwinDevice = styled.div<{ $kind: DeviceKind; $energized: boolean }>`
+  position: relative;
+  width: ${({ $kind }) =>
+    $kind === 'fc'
+      ? '276px'
+      : $kind === 'pdb'
+        ? '256px'
+        : $kind === 'power'
+          ? '226px'
+          : $kind === 'gps'
+            ? '216px'
+            : '210px'};
+  overflow: visible;
+  border: 2px solid
+    ${({ $kind, $energized }) => ($energized ? '#5bd5a0' : chassisStyle[$kind].border)};
+  border-radius: ${({ $kind }) =>
+    $kind === 'gps' ? '32px 32px 16px 16px' : $kind === 'battery' ? '18px' : '10px'};
+  background: ${({ $kind }) => chassisStyle[$kind].bg};
+  color: ${({ $kind }) => chassisStyle[$kind].text};
+  box-shadow:
+    0 22px 38px rgba(2, 10, 14, 0.46),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    ${({ $energized }) =>
+      $energized ? '0 0 28px rgba(91, 213, 160, 0.22)' : '0 0 0 transparent'};
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 7px;
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  ${({ $kind }) =>
+    $kind === 'battery'
+      ? `
+        &::after {
+          content: '';
+          position: absolute;
+          inset: 18px 10px;
+          background: repeating-linear-gradient(0deg, transparent 0 30px, rgba(255,255,255,.1) 31px 33px);
+          pointer-events: none;
+        }
+      `
+      : ''}
+`;
+
+const TwinDeviceHead = styled.div`
+  position: relative;
+  z-index: 2;
+  min-height: 56px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 7px;
+  padding: 10px 12px 7px;
+
+  strong {
+    display: block;
+    font-size: 13px;
+    letter-spacing: 0.4px;
+  }
+
+  small {
+    display: block;
+    max-width: 170px;
+    margin-top: 3px;
+    overflow: hidden;
+    color: rgba(226, 238, 243, 0.58);
+    font-size: 8.5px;
+    line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+`;
+
+const TwinSilkscreen = styled.span`
+  flex: 0 0 auto;
+  padding: 2px 5px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 4px;
+  color: rgba(246, 250, 252, 0.86);
+  font-family: ${({ theme }) => theme.typography.mono};
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+`;
+
+const TwinHardwareBay = styled.div<{ $kind: DeviceKind }>`
+  position: relative;
+  z-index: 2;
+  height: ${({ $kind }) => ($kind === 'fc' || $kind === 'pdb' ? '50px' : '44px')};
+  overflow: hidden;
+  margin: 0 11px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 7px;
+  background:
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    rgba(0, 0, 0, 0.26);
+  background-size: 12px 12px;
+  box-shadow:
+    inset 0 0 18px rgba(0, 0, 0, 0.25),
+    0 1px 0 rgba(255, 255, 255, 0.04);
+`;
+
+const TwinMicroChip = styled.span<{ $wide?: boolean }>`
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: ${({ $wide }) => ($wide ? '62px' : '42px')};
+  height: ${({ $wide }) => ($wide ? '30px' : '34px')};
+  border: 2px solid #66747b;
+  border-radius: 4px;
+  background:
+    radial-gradient(circle at 28% 35%, rgba(255, 255, 255, 0.18) 0 2px, transparent 3px),
+    linear-gradient(145deg, #313b41, #151c20);
+  box-shadow:
+    0 5px 10px rgba(0, 0, 0, 0.32),
+    inset 0 0 0 2px rgba(0, 0, 0, 0.35);
+  transform: translate(-50%, -50%);
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: 5px;
+    bottom: 5px;
+    width: 7px;
+    background: repeating-linear-gradient(0deg, #aab4b8 0 2px, transparent 2px 5px);
+  }
+
+  &::before {
+    left: -8px;
+  }
+
+  &::after {
+    right: -8px;
+  }
+`;
+
+const TwinLedBank = styled.span<{ $energized: boolean }>`
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  display: flex;
+  gap: 5px;
+
+  &::before,
+  &::after {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: ${({ $energized }) => ($energized ? '#62e0a7' : '#d3a244')};
+    box-shadow: ${({ $energized }) => ($energized ? '0 0 9px rgba(98,224,167,.8)' : 'none')};
+  }
+
+  &::after {
+    background: ${({ $energized }) => ($energized ? '#5bb8ed' : '#52616a')};
+  }
+`;
+
+const TwinOrientationArrow = styled.span`
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  display: grid;
+  justify-items: center;
+  color: rgba(229, 241, 246, 0.86);
+  font-family: ${({ theme }) => theme.typography.mono};
+  font-size: 17px;
+  font-weight: 850;
+  line-height: 1;
+
+  small {
+    margin-top: 2px;
+    font-size: 7px;
+    letter-spacing: 0.8px;
+  }
+`;
+
+const TwinHeatSink = styled.span`
+  position: absolute;
+  inset: 9px 12px;
+  border-radius: 4px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.14), transparent 28%),
+    repeating-linear-gradient(90deg, #596168 0 7px, #23282d 7px 13px);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 6px 12px rgba(0, 0, 0, 0.28);
+`;
+
+const TwinCopperBus = styled.span`
+  position: absolute;
+  inset: 10px 12px;
+  border: 5px solid #b97535;
+  border-radius: 14px;
+  box-shadow:
+    inset 0 0 0 2px #5f3418,
+    0 0 0 2px rgba(225, 153, 77, 0.18);
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    width: 32px;
+    height: 8px;
+    background: linear-gradient(#da9b58, #7a451f);
+    transform: translateY(-50%);
+  }
+
+  &::before {
+    left: -6px;
+  }
+
+  &::after {
+    right: -6px;
+  }
+`;
+
+const TwinGpsPatch = styled.span`
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 72px;
+  height: 44px;
+  border: 3px solid #d5d7cb;
+  border-radius: 9px;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.45), transparent 42%),
+    #e8e6d5;
+  box-shadow:
+    0 6px 12px rgba(0, 0, 0, 0.3),
+    inset 0 0 0 2px #bbbba9;
+  transform: translate(-50%, -50%);
+`;
+
+const TwinBatteryCells = styled.span`
+  position: absolute;
+  inset: 9px 10px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+
+  &::before,
+  &::after {
+    content: '';
+    grid-column: span 2;
+    border-radius: 5px;
+    background: linear-gradient(145deg, #3b4f93, #172252);
+    box-shadow:
+      inset 0 0 0 2px rgba(255, 255, 255, 0.08),
+      0 5px 9px rgba(0, 0, 0, 0.24);
+  }
+`;
+
+const TwinRadioTrace = styled.span`
+  position: absolute;
+  inset: 10px;
+  background:
+    radial-gradient(circle at 17% 50%, #bd8240 0 5px, transparent 6px),
+    radial-gradient(circle at 83% 50%, #bd8240 0 5px, transparent 6px),
+    linear-gradient(90deg, transparent 12%, #a26c32 13% 15%, transparent 16% 84%, #a26c32 85% 87%, transparent 88%);
+`;
+
+const TwinPowerShunt = styled.span`
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 88px;
+  height: 22px;
+  border: 3px solid #aeb8bb;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #6f777c, #d6dcde 35% 65%, #6f777c);
+  box-shadow: 0 6px 10px rgba(0, 0, 0, 0.28);
+  transform: translate(-50%, -50%);
+`;
+
+const TwinConnectionState = styled.div<{ $energized: boolean }>`
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0 10px 5px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.24);
+  color: rgba(235, 245, 248, 0.72);
+  font-size: 9px;
+
+  &::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: ${({ $energized }) => ($energized ? '#5ce0a5' : '#dba348')};
+    box-shadow: ${({ $energized }) => ($energized ? '0 0 11px rgba(92,224,165,.8)' : 'none')};
+  }
+
+  span:first-of-type {
+    flex: 1;
+  }
+`;
+
+const TwinPortGrid = styled.div`
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+  padding: 7px 9px 9px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+`;
+
+const TwinPortColumn = styled.div`
+  display: grid;
+  align-content: start;
+  gap: 4px;
+`;
+
+const TwinPortRow = styled.div<{
+  $side: 'left' | 'right';
+  $active: boolean;
+  $target: boolean;
+  $used: boolean;
+  $dim: boolean;
+}>`
+  position: relative;
+  min-height: 24px;
+  display: grid;
+  grid-template-columns: ${({ $side }) => ($side === 'left' ? '14px minmax(0, 1fr)' : 'minmax(0, 1fr) 14px')};
+  align-items: center;
+  gap: 3px;
+  padding: 3px 4px;
+  border: 1px solid
+    ${({ $active, $target }) =>
+      $active ? '#efc866' : $target ? '#65d79b' : 'rgba(221, 232, 236, 0.17)'};
+  border-radius: 3px;
+  background: ${({ $active, $target }) =>
+    $active ? 'rgba(239, 200, 102, 0.15)' : $target ? 'rgba(101, 215, 155, 0.14)' : '#dce5e8'};
+  color: #1a2b34;
+  opacity: ${({ $dim }) => ($dim ? 0.28 : 1)};
+  box-shadow:
+    inset 0 -2px 0 rgba(91, 108, 116, 0.18),
+    ${({ $used }) =>
+      $used ? '0 0 0 1px rgba(91, 213, 160, 0.6)' : '0 0 0 transparent'};
+  font-size: 8.5px;
+  font-weight: 760;
+
+  span[data-port-copy] {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: ${({ $side }) => ($side === 'left' ? 'left' : 'right')};
+  }
+`;
+
+const TwinConnector = styled.span<{ $tone: string; $used: boolean }>`
+  width: 13px;
+  height: 16px;
+  display: block;
+  border: 1.5px solid #5e6a70;
+  border-radius: 2px 2px 4px 4px;
+  background:
+    linear-gradient(${({ $tone }) => $tone}, ${({ $tone }) => $tone}) center 3px / 4px 7px no-repeat,
+    linear-gradient(#f7fafb, #c4cfd3);
+  box-shadow:
+    inset 0 -3px 0 rgba(75, 88, 95, 0.18),
+    ${({ $used, $tone }) => ($used ? `0 0 10px ${$tone}` : 'none')};
+`;
+
 const TaskList = styled.div`
   display: grid;
   overflow-y: auto;
@@ -910,6 +1505,8 @@ interface WiringNodeData {
   validTargetIds: ReadonlySet<string>;
   usedPortIds: ReadonlySet<string>;
   focusPortIds: ReadonlySet<string> | null;
+  connectedPortCount: number;
+  energized: boolean;
 }
 
 const handleId = (portId: string) => `port:${portId}`;
@@ -924,6 +1521,14 @@ function balancePorts(ports: CircuitPort[]) {
   }));
 }
 
+function getPortVisualState(data: WiringNodeData, port: CircuitPort) {
+  const active = data.activeSourcePortId === port.id;
+  const target = data.validTargetIds.has(port.id);
+  const used = data.usedPortIds.has(port.id);
+  const dim = Boolean(data.focusPortIds && !data.focusPortIds.has(port.id) && !active && !target);
+  return { active, target, used, dim };
+}
+
 const WiringNode = ({ data }: NodeProps<WiringNodeData>) => {
   const leftPorts = data.ports.filter(({ side }) => side === 'left');
   const rightPorts = data.ports.filter(({ side }) => side === 'right');
@@ -931,10 +1536,7 @@ const WiringNode = ({ data }: NodeProps<WiringNodeData>) => {
   const shape = chassisStyle[kind].terminal;
 
   const renderPort = (port: CircuitPort) => {
-    const active = data.activeSourcePortId === port.id;
-    const target = data.validTargetIds.has(port.id);
-    const used = data.usedPortIds.has(port.id);
-    const dim = Boolean(data.focusPortIds && !data.focusPortIds.has(port.id) && !active && !target);
+    const { active, target, used, dim } = getPortVisualState(data, port);
     const terminal = <Terminal $tone={wireColors[port.type]} $shape={shape} aria-hidden="true" />;
     return (
       <PortRow
@@ -1004,6 +1606,163 @@ const WiringNode = ({ data }: NodeProps<WiringNodeData>) => {
   );
 };
 
+const TwinFrameNode = () => (
+  <TwinFrameSurface aria-label="Quad X 数字孪生机架">
+    <TwinCenterPlate aria-hidden="true" />
+    <TwinMotorStation $x="left" $y="top" aria-hidden="true" />
+    <TwinMotorStation $x="right" $y="top" aria-hidden="true" />
+    <TwinMotorStation $x="left" $y="bottom" aria-hidden="true" />
+    <TwinMotorStation $x="right" $y="bottom" aria-hidden="true" />
+  </TwinFrameSurface>
+);
+
+function TwinHardwareDetails({ kind, energized }: { kind: DeviceKind; energized: boolean }) {
+  return (
+    <TwinHardwareBay $kind={kind} aria-hidden="true">
+      {kind === 'fc' ? (
+        <>
+          <TwinOrientationArrow>↑<small>FRONT</small></TwinOrientationArrow>
+          <TwinMicroChip $wide />
+          <TwinLedBank $energized={energized} />
+        </>
+      ) : null}
+      {kind === 'pdb' ? (
+        <>
+          <TwinCopperBus />
+          <TwinMicroChip />
+          <TwinLedBank $energized={energized} />
+        </>
+      ) : null}
+      {kind === 'esc' ? (
+        <>
+          <TwinHeatSink />
+          <TwinLedBank $energized={energized} />
+        </>
+      ) : null}
+      {kind === 'power' ? (
+        <>
+          <TwinPowerShunt />
+          <TwinLedBank $energized={energized} />
+        </>
+      ) : null}
+      {kind === 'gps' ? (
+        <>
+          <TwinGpsPatch />
+          <TwinLedBank $energized={energized} />
+        </>
+      ) : null}
+      {kind === 'battery' ? (
+        <>
+          <TwinBatteryCells />
+          <TwinLedBank $energized={energized} />
+        </>
+      ) : null}
+      {kind === 'receiver' ? (
+        <>
+          <TwinRadioTrace />
+          <TwinMicroChip />
+          <TwinLedBank $energized={energized} />
+        </>
+      ) : null}
+    </TwinHardwareBay>
+  );
+}
+
+const TwinWiringNode = ({ data }: NodeProps<WiringNodeData>) => {
+  const leftPorts = data.ports.filter(({ side }) => side === 'left');
+  const rightPorts = data.ports.filter(({ side }) => side === 'right');
+  const kind = deviceKind(data.component.id);
+  const stateLabel = data.energized
+    ? '运行'
+    : data.connectedPortCount === 0
+      ? '未接线'
+      : data.connectedPortCount === data.ports.length
+        ? '待上电'
+        : '部分接线';
+
+  const renderPort = (port: CircuitPort) => {
+    const { active, target, used, dim } = getPortVisualState(data, port);
+    const connector = <TwinConnector $tone={wireColors[port.type]} $used={used} aria-hidden="true" />;
+    return (
+      <TwinPortRow
+        key={port.id}
+        $side={port.side}
+        $active={active}
+        $target={target}
+        $used={used}
+        $dim={dim}
+        title={`${port.label} · ${port.pin}`}
+      >
+        {port.side === 'left' ? (
+          <Handle
+            id={handleId(port.id)}
+            type="source"
+            position={Position.Left}
+            style={{
+              width: 18,
+              height: 20,
+              left: -9,
+              background: wireColors[port.type],
+              border: '2px solid #dce5e8',
+              borderRadius: 4,
+            }}
+          />
+        ) : null}
+        {port.side === 'left' ? connector : null}
+        <span data-port-copy>{port.label}</span>
+        {port.side === 'right' ? connector : null}
+        {port.side === 'right' ? (
+          <Handle
+            id={handleId(port.id)}
+            type="source"
+            position={Position.Right}
+            style={{
+              width: 18,
+              height: 20,
+              right: -9,
+              background: wireColors[port.type],
+              border: '2px solid #dce5e8',
+              borderRadius: 4,
+            }}
+          />
+        ) : null}
+      </TwinPortRow>
+    );
+  };
+
+  return (
+    <TwinDevice
+      $kind={kind}
+      $energized={data.energized}
+      aria-label={`${data.component.name}，${stateLabel}`}
+      title={data.component.location}
+    >
+      <ScrewHole $pos="tl" aria-hidden="true" />
+      <ScrewHole $pos="tr" aria-hidden="true" />
+      <ScrewHole $pos="bl" aria-hidden="true" />
+      <ScrewHole $pos="br" aria-hidden="true" />
+      {kind === 'esc' ? <Capacitor aria-hidden="true" /> : null}
+      {kind === 'receiver' || kind === 'gps' ? <Antenna aria-hidden="true" /> : null}
+      <TwinDeviceHead>
+        <div>
+          <strong>{data.component.name}</strong>
+          <small>{data.component.location}</small>
+        </div>
+        <TwinSilkscreen>{chassisStyle[kind].tag}</TwinSilkscreen>
+      </TwinDeviceHead>
+      <TwinHardwareDetails kind={kind} energized={data.energized} />
+      <TwinConnectionState $energized={data.energized}>
+        <span>{stateLabel}</span>
+        <span>{data.connectedPortCount}/{data.ports.length} PORTS</span>
+      </TwinConnectionState>
+      <TwinPortGrid>
+        <TwinPortColumn>{leftPorts.map(renderPort)}</TwinPortColumn>
+        <TwinPortColumn>{rightPorts.map(renderPort)}</TwinPortColumn>
+      </TwinPortGrid>
+    </TwinDevice>
+  );
+};
+
 // 不同线型的实际线规：动力线最粗，信号/数据线最细。
 const wireGauge: Record<CircuitPortType, number> = {
   vbat: 9,
@@ -1032,6 +1791,8 @@ const CircuitEdge = ({
   const lane = typeof data?.lane === 'number' ? data.lane : 0;
   const wireType = (data?.wireType as CircuitPortType | undefined) ?? 'pwm';
   const dim = Boolean(data?.dim);
+  const twin = data?.presentationMode === 'digital-twin';
+  const energized = Boolean(data?.energized);
   const core = (style?.stroke as string) ?? wireColors[wireType];
   const gauge = wireGauge[wireType] ?? 4;
   const width = dim ? Math.max(2, gauge * 0.6) : gauge;
@@ -1047,7 +1808,12 @@ const CircuitEdge = ({
   });
   const opacity = dim ? 0.26 : 1;
   return (
-    <g style={{ opacity }}>
+    <g
+      style={{
+        opacity,
+        filter: twin && energized ? `drop-shadow(0 0 5px ${core})` : undefined,
+      }}
+    >
       {/* 绝缘外皮 */}
       <path
         d={path}
@@ -1073,11 +1839,28 @@ const CircuitEdge = ({
         strokeLinejoin="round"
         transform="translate(0,-1)"
       />
+      {twin && energized ? (
+        <path
+          className="twin-current-flow"
+          d={path}
+          fill="none"
+          stroke="rgba(255,255,255,0.82)"
+          strokeWidth={Math.max(1.5, width * 0.24)}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeDasharray="4 10"
+          pointerEvents="none"
+        />
+      ) : null}
     </g>
   );
 };
 
-const nodeTypes = { wiringNode: WiringNode };
+const nodeTypes = {
+  wiringNode: WiringNode,
+  twinWiringNode: TwinWiringNode,
+  twinFrame: TwinFrameNode,
+};
 const edgeTypes = { circuitEdge: CircuitEdge };
 
 const stagePositions: Record<string, Record<string, { x: number; y: number }>> = {
@@ -1096,17 +1879,31 @@ const stagePositions: Record<string, Record<string, { x: number; y: number }>> =
   'final-inspection': { battery: { x: 100, y: 210 }, pdb: { x: 600, y: 210 } },
 };
 
+const twinStagePositions: Record<string, Record<string, { x: number; y: number }>> = {
+  wiring: {
+    ...stagePositions.wiring,
+    gps: { x: 645, y: 8 },
+    controller: { x: 615, y: 300 },
+    'power-module': { x: 220, y: 600 },
+    receiver: { x: 1098, y: 610 },
+    pdb: { x: 625, y: 850 },
+  },
+  'final-inspection': stagePositions['final-inspection'],
+};
+
 function buildStageNodes(
   course: CircuitCourseContent,
   view: Pick<CircuitStage | CircuitConnectionGroup, 'id' | 'componentIds' | 'connectionIds'>,
   activeSourcePortId: string | null,
   validTargetIds: ReadonlySet<string>,
   usedPortIds: ReadonlySet<string>,
-  focusPortIds: ReadonlySet<string> | null
-): Node<WiringNodeData>[] {
+  focusPortIds: ReadonlySet<string> | null,
+  presentationMode: CircuitPresentationMode,
+  energized: boolean
+): Node[] {
   const index = buildCircuitIndex(course);
   const stagePortIds = getConnectionPortIds(course, view.connectionIds);
-  return view.componentIds.flatMap((componentId, componentIndex) => {
+  const componentNodes = view.componentIds.flatMap((componentId, componentIndex) => {
     const component = index.components.get(componentId);
     if (!component) return [];
     const ports = balancePorts(component.ports.filter(({ id }) => stagePortIds.has(id)));
@@ -1117,21 +1914,51 @@ function buildStageNodes(
     return [
       {
         id: component.id,
-        type: 'wiringNode',
-        position: stagePositions[view.id]?.[component.id] ?? fallbackPosition,
-        draggable: true,
+        type: presentationMode === 'digital-twin' ? 'twinWiringNode' : 'wiringNode',
+        position:
+          (presentationMode === 'digital-twin'
+            ? twinStagePositions[view.id]?.[component.id]
+            : stagePositions[view.id]?.[component.id]) ?? fallbackPosition,
+        draggable: presentationMode === 'topology',
         selectable: false,
-        data: { component, ports, activeSourcePortId, validTargetIds, usedPortIds, focusPortIds },
+        zIndex: 2,
+        data: {
+          component,
+          ports,
+          activeSourcePortId,
+          validTargetIds,
+          usedPortIds,
+          focusPortIds,
+          connectedPortCount: ports.filter(({ id }) => usedPortIds.has(id)).length,
+          energized,
+        },
       },
     ];
   });
+
+  if (presentationMode !== 'digital-twin' || view.id !== 'wiring') return componentNodes;
+  return [
+    {
+      id: 'digital-twin-airframe',
+      type: 'twinFrame',
+      position: { x: 40, y: -20 },
+      draggable: false,
+      selectable: false,
+      connectable: false,
+      zIndex: -2,
+      data: {},
+    },
+    ...componentNodes,
+  ];
 }
 
 function buildStageEdges(
   course: CircuitCourseContent,
   view: Pick<CircuitStage | CircuitConnectionGroup, 'connectionIds'>,
   connectedRuleIds: readonly string[],
-  focusConnectionIds: ReadonlySet<string> | null
+  focusConnectionIds: ReadonlySet<string> | null,
+  presentationMode: CircuitPresentationMode,
+  energized: boolean
 ): Edge[] {
   const index = buildCircuitIndex(course);
   const pairCounts = new Map<string, number>();
@@ -1158,7 +1985,7 @@ function buildStageEdges(
         targetHandle: handleId(rule.toPortId),
         type: 'circuitEdge',
         className: signal && !dim ? 'signal-flow' : undefined,
-        data: { lane, wireType: rule.wireType, dim },
+        data: { lane, wireType: rule.wireType, dim, presentationMode, energized },
         style: { stroke: wireColors[rule.wireType] },
         zIndex: dim ? 1 : 2 + Math.abs(lane),
       },
@@ -1189,6 +2016,8 @@ function CircuitTraining({
   const inspectionStage =
     course.stages.find(({ id }) => id === 'final-inspection') ?? course.stages.at(-1)!;
   const [mode, setMode] = useState<CircuitMode>('safety');
+  const [presentationMode, setPresentationMode] =
+    useState<CircuitPresentationMode>('topology');
   // -1 表示“全部系统”，不聚焦任何子系统；>=0 时聚焦对应 group。
   const [activeGroupIndex, setActiveGroupIndex] = useState(-1);
   const [connectedRuleIds, setConnectedRuleIds] = useState<string[]>([]);
@@ -1296,19 +2125,52 @@ function CircuitTraining({
         activeSourcePortId,
         validTargetIds,
         usedPortIds,
-        focusPortIds
+        focusPortIds,
+        presentationMode,
+        courseComplete
       ),
-    [activeSourcePortId, activeView, course, focusPortIds, usedPortIds, validTargetIds]
+    [
+      activeSourcePortId,
+      activeView,
+      course,
+      courseComplete,
+      focusPortIds,
+      presentationMode,
+      usedPortIds,
+      validTargetIds,
+    ]
   );
-  const [layoutNodes, setLayoutNodes] = useState<Node<WiringNodeData>[]>(baseNodes);
+  const layoutKey = `${activeView.id}-${presentationMode}`;
+  const [layoutState, setLayoutState] = useState<{ key: string; nodes: Node[] }>(() => ({
+    key: layoutKey,
+    nodes: baseNodes,
+  }));
+  // React Flow 会在带新 key 的首次挂载时执行 fitView。切换表现模式或阶段时，
+  // 若仍传入上一帧的节点，新的物理化节点会在测量完成后超出旧边界并被裁切。
+  const layoutNodes = layoutState.key === layoutKey ? layoutState.nodes : baseNodes;
   const edges = useMemo(
-    () => buildStageEdges(course, activeView, connectedRuleIds, focusConnectionIds),
-    [activeView, connectedRuleIds, course, focusConnectionIds]
+    () =>
+      buildStageEdges(
+        course,
+        activeView,
+        connectedRuleIds,
+        focusConnectionIds,
+        presentationMode,
+        courseComplete
+      ),
+    [
+      activeView,
+      connectedRuleIds,
+      course,
+      courseComplete,
+      focusConnectionIds,
+      presentationMode,
+    ]
   );
 
   useEffect(() => {
-    setLayoutNodes(baseNodes);
-  }, [baseNodes]);
+    setLayoutState({ key: layoutKey, nodes: baseNodes });
+  }, [baseNodes, layoutKey]);
 
   const stagePorts = useMemo(
     () =>
@@ -1343,6 +2205,13 @@ function CircuitTraining({
       : `${activeStage.checklistIds.filter((id) => checkedSet.has(id)).length}/${activeStage.checklistIds.length} 项检查`;
   const focusConnectionList = focusGroup ? focusGroup.connectionIds : activeView.connectionIds;
   const viewProgressLabel = `${focusConnectionList.filter((id) => connectedSet.has(id)).length}/${focusConnectionList.length}`;
+  const twinWorkbenchState = courseComplete
+    ? { label: '系统已通电', detail: '最终主电已接入，设备与线束运行反馈已启用。', active: true, warning: false }
+    : mode === 'inspection'
+      ? { label: '上电前检查', detail: '保持电池隔离，完成极性、短路与紧固检查。', active: false, warning: true }
+      : mode === 'safety'
+        ? { label: '安全隔离', detail: '动力电池断开，工位等待安全确认。', active: false, warning: true }
+        : { label: '断电布线', detail: '当前仅建立线束连接，主电保持隔离。', active: false, warning: false };
 
   const changeMode = (nextMode: CircuitMode) => {
     if (nextMode === 'wiring' && !safetyComplete) return;
@@ -1526,16 +2395,25 @@ function CircuitTraining({
       />
 
       <WorkbenchStage>
-        <CanvasShell aria-label={`${activeView.title}接线画布`}>
+        <CanvasShell
+          $presentation={presentationMode}
+          aria-label={`${activeView.title}${presentationMode === 'digital-twin' ? '数字孪生仿真' : ''}接线画布`}
+        >
           <ReactFlowProvider>
             <ReactFlow
-              key={activeView.id}
+              key={layoutKey}
               nodes={layoutNodes}
               edges={edges}
               nodeTypes={nodeTypes}
               edgeTypes={edgeTypes}
               onNodesChange={(changes: NodeChange[]) =>
-                setLayoutNodes((current) => applyNodeChanges(changes, current))
+                setLayoutState((current) => ({
+                  key: layoutKey,
+                  nodes: applyNodeChanges(
+                    changes,
+                    current.key === layoutKey ? current.nodes : baseNodes
+                  ),
+                }))
               }
               onConnect={(connection) =>
                 attemptConnection(
@@ -1548,7 +2426,7 @@ function CircuitTraining({
               }
               onConnectEnd={() => setActiveSourcePortId(null)}
               isValidConnection={isValidDrop}
-              nodesDraggable
+              nodesDraggable={presentationMode === 'topology'}
               nodesConnectable={checklistReady && mode !== 'safety'}
               elementsSelectable={false}
               fitView
@@ -1556,7 +2434,7 @@ function CircuitTraining({
               connectionMode={ConnectionMode.Loose}
               connectionLineType={ConnectionLineType.SmoothStep}
               defaultEdgeOptions={{ type: 'circuitEdge', style: { strokeWidth: 3 } }}
-              minZoom={0.36}
+              minZoom={presentationMode === 'digital-twin' ? 0.2 : 0.36}
               maxZoom={1.7}
               zoomOnScroll={false}
               panOnScroll={false}
@@ -1565,7 +2443,16 @@ function CircuitTraining({
               panOnDrag
               zoomOnDoubleClick={false}
             >
-              <Background color="#b9cbd6" gap={24} size={1} variant={BackgroundVariant.Dots} />
+              <Background
+                color={presentationMode === 'digital-twin' ? '#426b68' : '#b9cbd6'}
+                gap={presentationMode === 'digital-twin' ? 48 : 24}
+                size={1}
+                variant={
+                  presentationMode === 'digital-twin'
+                    ? BackgroundVariant.Lines
+                    : BackgroundVariant.Dots
+                }
+              />
               <Controls showInteractive={false} position="bottom-right" />
             </ReactFlow>
           </ReactFlowProvider>
@@ -1642,9 +2529,31 @@ function CircuitTraining({
             </GroupTabs>
           ) : null}
 
-          <OrientationMarker>
-            <span aria-hidden="true">↑</span> 机头 / FRONT
-          </OrientationMarker>
+          <PresentationDock $twin={presentationMode === 'digital-twin'}>
+            <OrientationMarker>
+              <span aria-hidden="true">↑</span> 机头 / FRONT
+            </OrientationMarker>
+            <PresentationSwitch role="group" aria-label="工作台显示模式">
+              <PresentationButton
+                type="button"
+                $active={presentationMode === 'topology'}
+                $twin={false}
+                aria-pressed={presentationMode === 'topology'}
+                onClick={() => setPresentationMode('topology')}
+              >
+                拓扑视图
+              </PresentationButton>
+              <PresentationButton
+                type="button"
+                $active={presentationMode === 'digital-twin'}
+                $twin
+                aria-pressed={presentationMode === 'digital-twin'}
+                onClick={() => setPresentationMode('digital-twin')}
+              >
+                仿真视图
+              </PresentationButton>
+            </PresentationSwitch>
+          </PresentationDock>
 
           <ToolDock aria-label="电路工作台工具">
             <ToolButton
@@ -1711,7 +2620,7 @@ function CircuitTraining({
               variant="ghost"
               aria-label="恢复设备布局"
               title="恢复设备布局"
-              onClick={() => setLayoutNodes(baseNodes)}
+              onClick={() => setLayoutState({ key: layoutKey, nodes: baseNodes })}
             >
               <ArrowCounterClockwise weight="bold" aria-hidden="true" />
             </ToolButton>
@@ -1726,8 +2635,25 @@ function CircuitTraining({
             </ToolButton>
           </ActionDock>
 
+          {presentationMode === 'digital-twin' ? (
+            <TwinStatusHud aria-live="polite">
+              <TwinStatusLight
+                $active={twinWorkbenchState.active}
+                $warning={twinWorkbenchState.warning}
+                aria-hidden="true"
+              />
+              <div>
+                <strong>数字孪生工位 · {twinWorkbenchState.label}</strong>
+                <small>{twinWorkbenchState.detail}</small>
+              </div>
+            </TwinStatusHud>
+          ) : null}
+
           {feedback ? (
-            <FeedbackCard aria-live={feedback.tone === 'danger' ? 'assertive' : 'polite'}>
+            <FeedbackCard
+              $twin={presentationMode === 'digital-twin'}
+              aria-live={feedback.tone === 'danger' ? 'assertive' : 'polite'}
+            >
               <StatusBadge tone={feedback.tone}>{feedback.title}</StatusBadge>
               <div>{feedback.explanation}</div>
               {feedback.risk ? (

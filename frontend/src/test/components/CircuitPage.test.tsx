@@ -126,6 +126,54 @@ describe('CircuitPage', () => {
     expect(screen.queryByRole('dialog', { name: '当前任务' })).not.toBeInTheDocument();
   });
 
+  it('switches between topology and digital-twin views without resetting wiring progress', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const topologyButton = await screen.findByRole('button', { name: '拓扑视图' });
+    const twinButton = screen.getByRole('button', { name: '仿真视图' });
+    expect(topologyButton).toHaveAttribute('aria-pressed', 'true');
+    expect(twinButton).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByLabelText('自由布线工作台接线画布')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('checkbox', { name: /电池断开/ }));
+    await user.click(screen.getByRole('button', { name: '确认安全状态并开始布线' }));
+    await user.click(screen.getByRole('button', { name: '端口选择接线' }));
+    const connectorDialog = screen.getByRole('dialog', { name: '端口选择接线' });
+    await user.selectOptions(
+      within(connectorDialog).getByLabelText('端口选择起始端口'),
+      'source-positive'
+    );
+    await user.selectOptions(
+      within(connectorDialog).getByLabelText('端口选择目标端口'),
+      'load-positive'
+    );
+    await user.click(within(connectorDialog).getByRole('button', { name: /验证并连接/ }));
+    expect(screen.getByRole('progressbar', { name: '电路训练进度' })).toHaveAttribute(
+      'aria-valuenow',
+      '40'
+    );
+    await user.click(within(connectorDialog).getByRole('button', { name: '关闭工作台面板' }));
+
+    await user.click(twinButton);
+    expect(twinButton).toHaveAttribute('aria-pressed', 'true');
+    expect(topologyButton).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByLabelText('自由布线工作台数字孪生仿真接线画布')).toBeInTheDocument();
+    expect(screen.getByText('数字孪生工位 · 断电布线')).toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: '电路训练进度' })).toHaveAttribute(
+      'aria-valuenow',
+      '40'
+    );
+
+    await user.click(topologyButton);
+    expect(screen.getByLabelText('自由布线工作台接线画布')).toBeInTheDocument();
+    expect(screen.queryByText('数字孪生工位 · 断电布线')).not.toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: '电路训练进度' })).toHaveAttribute(
+      'aria-valuenow',
+      '40'
+    );
+  });
+
   it('shows a query error and retries', async () => {
     const user = userEvent.setup();
     vi.mocked(fetchModuleSnapshot)
