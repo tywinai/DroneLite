@@ -210,6 +210,28 @@ width can otherwise become the grid's min-content width and create mobile
 horizontal overflow even though the WebGL fallback looks correct. Browser
 checks must inspect the real Canvas box at 390px, not only a fallback screenshot.
 
+When the 3D model is the primary training workspace, size the page from the
+remaining viewport and let the workbench, scene stage, WebGL shell, and fallback
+all inherit `height: 100%` with `min-height: 0`. Put compact model identity and
+view controls in a positioned HUD over the scene instead of subtracting a fixed
+header plus a `vh`-capped Canvas. Validate the fallback at the same dimensions,
+then inspect a real Canvas because headless browsers may intentionally choose
+the non-WebGL path.
+
+```tsx
+const Page = styled.div`
+  height: calc(
+    100dvh - ${({ theme }) => theme.sizes.trainingTopbar} - ${({ theme }) => theme.spacing[5]} -
+      ${({ theme }) => theme.spacing[5]}
+  );
+`;
+const Stage = styled.section`
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+`;
+```
+
 ## Fixed-step Flight Training Pages
 
 Flight training scenes follow a stricter separation than ordinary animated
@@ -226,6 +248,72 @@ Flight training scenes follow a stricter separation than ordinary animated
 - Mock the lazy 3D module in page tests and test the pure core independently.
 - A WebGL failure must preserve controls, task feedback, telemetry, and scoring
   through an accessible fallback driven by the same state.
+
+### Game-style Flight Workbench
+
+The routed Flight page treats the 3D/fallback scene as the persistent primary
+workspace. Controls and high-frequency state overlay the scene; they must not
+create a permanent sidebar or document-flow panels that reduce the scene.
+
+- Size the workbench from the remaining training viewport and let both
+  `FlightScene3D` and `FlightSceneFallback` fill the same parent box with
+  `width: 100%`, `height: 100%`, and `min-width: 0`.
+- Render one translucent top monitor for current stage, short task context,
+  ground/flight state, height, vertical speed, horizontal speed, heading, and
+  battery. Do not stack separate mission and telemetry cards. Keep hover or
+  overall progress as the monitor's thin bottom line.
+- Present pilot-facing values as compact instruments rather than plain report
+  cards: altitude may show target-relative scale, vertical speed shows
+  climb/descent direction, heading includes a cardinal cue, and battery uses a
+  remaining-capacity bar with warning color. Desktop may also show pitch/roll
+  through a compact artificial horizon; mobile keeps numeric attitude in the
+  data drawer when the top monitor has insufficient width. Motor output,
+  training metrics, and logs remain diagnostic drawer content.
+- On mobile, keep the same monitor and telemetry DOM contract, hide the long
+  task sentence/status badge, and use explicit short stage labels such as
+  `检查`, `解锁`, and `降落` instead of allowing the stage name to become an
+  ambiguous ellipsis.
+- Keep camera and tool actions in compact icon docks with accessible names.
+  The mission segment owns a translucent dropdown for task stages and flight
+  data/records. The upper-right dock therefore contains only three camera
+  modes plus a separately grouped reset action. Desktop places this horizontal
+  dock in the bottom command safe area, balancing the centered Space/assist/
+  landing controls; mobile keeps the dock at the upper right and may collapse
+  it into two vertical groups so it does not compete with the stick deck.
+- Stage actions inside the desktop monitor use compact icon-plus-short-label
+  controls (`检查`, `解锁`, `起飞`, `结果`) around `30px` high. Preserve the full
+  operation name through `aria-label` and `title`; mobile may retain the fuller
+  text action above the sticks.
+  Keep the current safety/flight action as text: desktop composes it into the
+  mission segment of the top monitor, while mobile keeps it above the sticks.
+- Keep both Mode 2 sticks mounted at all times. Desktop places them in the
+  lower corners; mobile uses a two-stick bottom deck. Disabled sticks remain
+  visible with reduced emphasis so their location does not move after arming.
+- Keep the Space attitude-center command in the bottom center. Flight assist
+  mode changes the dynamics contract but is not a frequent safety action, so
+  place its select inside the mission/data dropdown instead of permanently
+  occupying the bottom command row.
+- Once motors are armed, desktop keeps a visible landing request in that
+  central control row; it must not require opening the mission/data menu or a
+  drawer. Mobile keeps the stage action immediately above the stick deck, and
+  open drawers retain a second landing path.
+- Put preflight checks and results in dialogs. Put stages in the mission drawer;
+  combine non-duplicated attitude/motor diagnostics, metrics, and logs in one
+  data drawer. Do not repeat the monitor's height, speed, heading, or battery
+  values inside that drawer. Opening an overlay must not resize/remount the
+  scene or remove the armed landing path.
+
+Required page tests assert the single monitor contains both mission and key
+telemetry content, controls remain mounted before arming, overlay focus is
+restored, and the safety landing action remains available inside tool drawers.
+Browser checks at `1440x1000` and `390x844` must verify the workbench fills the
+available area, the monitor remains compact, and `body` does not exceed the
+viewport width.
+
+Good: one approximately `48px` monitor plus scene-edge controls and overlay
+tools. Base: shortened mobile stage text with all key readings still present.
+Bad: separate stacked mission/telemetry HUD cards, a permanent `380px` sidebar,
+or moving the sticks into a drawer.
 
 ## Fault Diagnostic Console
 
@@ -372,6 +460,8 @@ interface VirtualFlightControlsProps {
   disabled: boolean;
   activeKeys: ReadonlySet<string>;
   onInputChange: (patch: Partial<FlightControlInput>) => void;
+  variant?: 'panel' | 'hud';
+  centerAccessory?: ReactNode;
 }
 ```
 
@@ -387,9 +477,15 @@ interface VirtualFlightControlsProps {
   keyboard/button path (`activeKeys` and Space center command).
 - Render knob positions from `input`, never from component-local axis state, so
   Gamepad and training transitions cannot drift from the visual control.
-- Keep progress and stage navigation in a compact horizontal stage rail. On
-  narrow screens only the rail may scroll; it must not widen the page or push
-  the primary flight workspace below the first viewport.
+- `variant="hud"` changes only density, colors, spacing, and responsive track
+  size. It must reuse the same pointer handlers, axis patches, `activeKeys`,
+  disabled semantics, and `onInputChange` calls as the default `panel` variant.
+- `centerAccessory` composes a page-owned secondary control beside the Space
+  command. It may provide presentation and its own page state, but it must not
+  receive or duplicate `FlightControlInput` axes.
+- Keep progress and full stage navigation outside this input component. The
+  game-style page uses the top monitor and mission drawer; controls must not
+  widen the page or push the primary flight workspace below the first viewport.
 
 Required assertions cover pointer coordinate clamping, left throttle hold /
 yaw release, right attitude release, independent pointer IDs, keyboard focus
@@ -397,8 +493,9 @@ inside form controls, active key feedback, disabled state, and a 390px viewport
 without page overflow.
 
 Good: `onInputChange({ yaw: 0 })` on left-stick release and a knob derived from
-`leftStickPosition(input)`. Bad: resetting the full input object on release or
-keeping a second axis state inside the component.
+`leftStickPosition(input)`, with `variant="hud"` supplied only as a presentation
+choice. Bad: resetting the full input object on release, keeping a second axis
+state inside the component, or branching input semantics by variant.
 
 ## Reference Models and Programmatic Reconstruction
 

@@ -8,6 +8,12 @@ function renderControls({
   disabled = false,
   activeKeys = new Set<string>(),
   onInputChange = vi.fn(),
+  variant = 'panel',
+}: {
+  disabled?: boolean;
+  activeKeys?: Set<string>;
+  onInputChange?: ReturnType<typeof vi.fn>;
+  variant?: 'panel' | 'hud';
 } = {}) {
   render(
     <ThemeProvider theme={theme}>
@@ -16,6 +22,7 @@ function renderControls({
         disabled={disabled}
         activeKeys={activeKeys}
         onInputChange={onInputChange}
+        variant={variant}
       />
     </ThemeProvider>
   );
@@ -106,5 +113,15 @@ describe('VirtualFlightControls', () => {
       'true'
     );
     expect(screen.getByRole('button', { name: 'Space 姿态回中' })).toBeDisabled();
+  });
+
+  it('supports the HUD presentation without changing the control contract', () => {
+    renderControls({ variant: 'hud' });
+
+    expect(
+      screen.getByRole('group', { name: '左摇杆：油门 · 偏航' }).parentElement
+    ).toHaveAttribute('data-variant', 'hud');
+    expect(screen.getByTestId('left-stick-track')).toHaveAttribute('aria-disabled', 'false');
+    expect(screen.getByRole('button', { name: 'Space 姿态回中' })).toBeEnabled();
   });
 });
