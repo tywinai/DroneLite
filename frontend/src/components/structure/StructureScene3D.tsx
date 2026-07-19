@@ -49,6 +49,8 @@ const ResetButton = styled(IconButton)`
   }
 `;
 
+const groundPlaneY = -0.94;
+
 function supportsWebGL() {
   if (typeof window === 'undefined' || !window.WebGLRenderingContext) return false;
   try {
@@ -123,9 +125,9 @@ export function StructureScene3D(props: {
         />
         <directionalLight position={[-4, 3.5, -3]} intensity={0.68} color="#71b8db" />
         <pointLight position={[0, 3.5, -4.5]} intensity={0.48} color="#f4cf76" />
-        <gridHelper args={[10, 20, '#31566c', '#1c3a4d']} position={[0, -0.84, 0]} />
+        <gridHelper args={[10, 20, '#31566c', '#1c3a4d']} position={[0, groundPlaneY + 0.006, 0]} />
         <mesh
-          position={[0, -0.87, 0]}
+          position={[0, groundPlaneY, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
           receiveShadow
           raycast={() => null}
@@ -140,7 +142,7 @@ export function StructureScene3D(props: {
           />
         </mesh>
         <ContactShadows
-          position={[0, -0.82, 0]}
+          position={[0, groundPlaneY + 0.012, 0]}
           opacity={0.46}
           scale={7.8}
           blur={2.4}
