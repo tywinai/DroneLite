@@ -46,6 +46,9 @@ export function ModelLabels({
   const selectedOrigin = addVectors(selectedComponent.scene.position, offsetFor(selectedComponent, viewMode));
   const selectedAnchor = addVectors(selectedOrigin, [0, 0.86, 0]);
   const motorLabelFactor = viewMode === 'exploded' ? 0.68 : 0.88;
+  const showMotorTeaching =
+    selectedComponent.scene.primitive === 'motor-group' ||
+    selectedComponent.scene.primitive === 'propeller-group';
   return (
     <group>
       <Line points={[[0, 0.1, -2.05], [0, 0.1, -2.48]]} color={materialColors.highlight} lineWidth={2} raycast={() => null} />
@@ -55,12 +58,16 @@ export function ModelLabels({
       </mesh>
       <Label position={[0, 0.45, -2.46]} accent>机头 · FRONT</Label>
 
-      {motorStations.map((station) => (
-        <group key={station.id}>
-          <DirectionArc position={[station.position[0], 0.48, station.position[2]]} clockwise={station.rotation === 'CW'} />
-          <Label position={[station.position[0] * motorLabelFactor, 0.82, station.position[2] * motorLabelFactor]}>{station.id} · {station.rotation}</Label>
-        </group>
-      ))}
+      {showMotorTeaching
+        ? motorStations.map((station) => (
+            <group key={station.id}>
+              <DirectionArc position={[station.position[0], 0.48, station.position[2]]} clockwise={station.rotation === 'CW'} />
+              <Label position={[station.position[0] * motorLabelFactor, 0.82, station.position[2] * motorLabelFactor]}>
+                {station.id} · {station.rotation}
+              </Label>
+            </group>
+          ))
+        : null}
 
       <Line points={[selectedOrigin, selectedAnchor]} color={materialColors.highlight} lineWidth={1.5} raycast={() => null} />
       <Label position={selectedAnchor} accent>{selectedComponent.name}</Label>

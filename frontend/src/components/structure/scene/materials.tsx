@@ -64,7 +64,7 @@ export function EngineeringMaterial({
       transparent={transparent}
       opacity={ghostOpacity ?? Math.min(opacity, dimmedOpacity)}
       depthWrite={!transparent}
-      wireframe={ghost === 'inactive'}
+      wireframe={false}
     />
   );
 }

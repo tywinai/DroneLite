@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { Edges, RoundedBox } from '@react-three/drei';
 import { DoubleSide, Shape } from 'three';
 import type { ScenePrimitive } from '../model';
@@ -17,8 +17,15 @@ interface PartProps {
   dimmed: false | 'context' | 'system';
 }
 
+const PartRenderPolicyContext = createContext({ showDecorativeEdges: true });
+
+function PartEdges({ color, threshold, scale }: { color: string; threshold: number; scale: number }) {
+  const { showDecorativeEdges } = useContext(PartRenderPolicyContext);
+  return showDecorativeEdges ? <Edges color={color} threshold={threshold} scale={scale} /> : null;
+}
+
 function SelectionEdges({ selected }: { selected: boolean }) {
-  return selected ? <Edges color={materialColors.highlight} threshold={20} scale={1.035} /> : null;
+  return selected ? <PartEdges color={materialColors.highlight} threshold={20} scale={1.035} /> : null;
 }
 
 function EngineeringBox({
@@ -68,8 +75,8 @@ function EngineeringBox({
       receiveShadow={receiveShadow}
     >
       <EngineeringMaterial color={color} kind={kind} dimmed={dimmed} selected={selected} />
-      {showEdges && (!dimmed || selected) ? (
-        <Edges
+      {showEdges && selected && selectionOutline ? (
+        <PartEdges
           color={edgeColor}
           threshold={28}
           scale={selected && selectionOutline ? 1.012 : 1.003}
@@ -114,7 +121,6 @@ function ChamferedPlate({
   positionY,
   chamfer,
   color,
-  edgeColor,
   selected,
   dimmed,
 }: {
@@ -124,7 +130,6 @@ function ChamferedPlate({
   positionY: number;
   chamfer: number;
   color: string;
-  edgeColor: string;
   selected: boolean;
   dimmed: PartProps['dimmed'];
 }) {
@@ -161,11 +166,9 @@ function ChamferedPlate({
         ]}
       />
       <EngineeringMaterial color={color} kind="carbon" dimmed={dimmed} selected={selected} />
-      <Edges
-        color={selected ? materialColors.highlight : edgeColor}
-        threshold={24}
-        scale={selected ? 1.018 : 1.004}
-      />
+      {selected ? (
+        <PartEdges color={materialColors.highlight} threshold={24} scale={1.018} />
+      ) : null}
     </mesh>
   );
 }
@@ -251,7 +254,7 @@ function MotorMountPlate({
           ]}
         />
         <EngineeringMaterial color={color} kind="plastic" selected={selected} dimmed={dimmed} />
-        <Edges color={materialColors.carbonEdge} threshold={26} scale={1.003} />
+        {selected ? <PartEdges color={materialColors.highlight} threshold={26} scale={1.012} /> : null}
       </mesh>
       <mesh position={[0, 0.105, 0]} castShadow>
         <cylinderGeometry args={[0.18, 0.21, 0.045, 16]} />
@@ -446,7 +449,7 @@ function LandingLegShell({
           ]}
         />
         <EngineeringMaterial color={color} kind="plastic" selected={selected} dimmed={dimmed} />
-        <Edges color={materialColors.carbonEdge} threshold={28} scale={1.002} />
+        {selected ? <PartEdges color={materialColors.highlight} threshold={28} scale={1.012} /> : null}
       </mesh>
       {[-0.116, 0.116].flatMap((positionZ) => [
         <FlatBeam
@@ -501,7 +504,6 @@ function FramePart({ color: _color, selected, dimmed }: PartProps) {
         positionY={-0.17}
         chamfer={0.2}
         color={materialColors.carbon}
-        edgeColor="#8299a5"
         selected={selected}
         dimmed={dimmed}
       />
@@ -512,7 +514,6 @@ function FramePart({ color: _color, selected, dimmed }: PartProps) {
         positionY={0.06}
         chamfer={0.2}
         color={materialColors.boardBlack}
-        edgeColor={materialColors.boardGold}
         selected={selected}
         dimmed={dimmed}
       />
@@ -1211,11 +1212,14 @@ export function PartRenderer({
   primitive,
   stationId,
   ghost = false,
+  cleanRender = false,
   ...props
 }: PartProps & {
   primitive: ScenePrimitive;
   stationId?: string;
   ghost?: EngineeringGhostMode;
+  /** Assembly uses material-defined silhouettes instead of per-submesh edge overlays. */
+  cleanRender?: boolean;
 }) {
   let part: ReactNode = null;
   switch (primitive) {
@@ -1262,5 +1266,9 @@ export function PartRenderer({
       part = <PayloadPart {...props} />;
       break;
   }
-  return <EngineeringRenderMode ghost={ghost}>{part}</EngineeringRenderMode>;
+  return (
+    <PartRenderPolicyContext.Provider value={{ showDecorativeEdges: !cleanRender }}>
+      <EngineeringRenderMode ghost={ghost}>{part}</EngineeringRenderMode>
+    </PartRenderPolicyContext.Provider>
+  );
 }

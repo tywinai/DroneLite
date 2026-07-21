@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from '@emotion/styled';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -38,6 +38,7 @@ import {
   type FlightTrainingStage,
 } from '@/components/flight/model';
 import { VirtualFlightControls } from '@/components/flight/VirtualFlightControls';
+import { FlightScene3D } from '@/components/flight/FlightScene3D';
 import { useFlightInput } from '@/components/flight/useFlightInput';
 import { useFlightSimulation } from '@/components/flight/useFlightSimulation';
 import {
@@ -47,10 +48,6 @@ import {
   degrees,
   mixMotorOutputs,
 } from '@/components/flight/simulation';
-
-const FlightScene3D = lazy(() =>
-  import('@/components/flight/FlightScene3D').then((module) => ({ default: module.FlightScene3D }))
-);
 
 type ManualCheckKey = 'propellers' | 'mode' | 'sensors' | 'controls';
 type DrawerView = 'mission' | 'records';
@@ -1227,16 +1224,14 @@ function TrainingWorkspace({ content }: { content: FlightTrainingContent }) {
       />
 
       <FlightWorkbench aria-label="飞行仿真主工作台">
-        <Suspense fallback={<LoadingState label="正在加载三维飞行训练场" />}>
-          <FlightScene3D
-            stateRef={stateRef}
-            state={state}
-            trail={snapshot.trail}
-            cameraMode={cameraMode}
-            content={content}
-            motorOutputs={motors}
-          />
-        </Suspense>
+        <FlightScene3D
+          stateRef={stateRef}
+          state={state}
+          trail={snapshot.trail}
+          cameraMode={cameraMode}
+          content={content}
+          motorOutputs={motors}
+        />
 
         <FlightMonitor aria-label="飞行任务与关键遥测">
           <MissionSegment>

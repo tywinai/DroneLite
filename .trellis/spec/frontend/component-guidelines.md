@@ -210,6 +210,30 @@ Base: short flat segments joined with a small fillet where a curved profile is
 not needed. Bad: a cylindrical/sliding skid that hides the payload clearance,
 or a selected frame whose every truss edge becomes a bright outline.
 
+### Assembly render policy and responsive camera contract
+
+Assembly reuses `PartRenderer`, but it must opt into `cleanRender` for both
+installed parts and placement targets. This preserves the structure lesson's
+selection edge overlays while suppressing decorative `Edges` in an assembly
+workbench, where per-submesh outlines look like detached fragments rather than
+physical construction detail. Ghost targets use transparent PBR materials with
+`wireframe={false}`; active-state recognition comes from the single target
+label and restrained emissive color, never from a wireframe duplicate.
+
+The assembly camera must react to the actual Canvas width. At `<= 560px`, move
+the perspective camera farther away and widen its FOV before reducing model
+detail. Verify the default frame at `390x844` contains every arm and landing
+leg with no page-level horizontal overflow, then reset the viewport before
+finishing browser validation.
+
+```tsx
+<PartRenderer primitive={scene.primitive} cleanRender ghost="inactive" {...partProps} />
+```
+
+Good: one controlled active target label and material-defined silhouettes.
+Bad: a line-frame on every inactive target, or a mobile camera that crops the
+outer arm/landing-leg span.
+
 ## Data-driven 3D Training Pages
 
 Interactive 3D scenes are progressively enhanced, not the only learning path.

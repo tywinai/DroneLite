@@ -12,7 +12,6 @@ import { Line } from '@react-three/drei';
 import { Quaternion, Vector3 } from 'three';
 import type { FlightCameraMode, FlightTrainingContent, Vector3Tuple } from './model';
 import type { FlightState } from './simulation';
-import { FlightSceneFallback } from './FlightSceneFallback';
 import { AltitudeReference } from './scene/AltitudeReference';
 import { FlightDroneModel } from './scene/FlightDroneModel';
 
@@ -30,6 +29,19 @@ const Shell = styled.div`
   @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
     min-height: 600px;
   }
+`;
+
+const SceneUnavailable = styled.div`
+  display: grid;
+  width: 100%;
+  height: 100%;
+  min-height: 620px;
+  place-items: center;
+  border: 1px solid rgba(225, 236, 243, 0.16);
+  border-radius: ${({ theme }) => theme.radii.md};
+  background: #102f43;
+  color: ${({ theme }) => theme.colors.textInverse};
+  font-size: 14px;
 `;
 
 function CameraRig({
@@ -355,12 +367,10 @@ export function FlightScene3D({
   motorOutputs,
 }: FlightScene3DProps) {
   const webgl = useMemo(supportsWebGL, []);
-  const fallback = (
-    <FlightSceneFallback state={state} trail={trail} cameraMode={cameraMode} content={content} />
-  );
-  if (!webgl) return fallback;
+  const unavailable = <SceneUnavailable>真实三维飞行场暂不可用</SceneUnavailable>;
+  if (!webgl) return unavailable;
   return (
-    <SceneErrorBoundary fallback={fallback}>
+    <SceneErrorBoundary fallback={unavailable}>
       <Shell aria-label="学校无人机规范飞行训练场">
         <Canvas camera={{ position: [5.8, 3.5, 7.2], fov: 46 }} dpr={[1, 1.5]} shadows>
           <color attach="background" args={['#86afbf']} />

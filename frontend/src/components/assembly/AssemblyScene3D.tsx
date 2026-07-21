@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import styled from '@emotion/styled';
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useThree } from '@react-three/fiber';
 import { ContactShadows, OrbitControls } from '@react-three/drei';
 import { ArrowCounterClockwise, ArrowsOut, Cube } from '@phosphor-icons/react';
+import { PerspectiveCamera } from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { IconButton } from '@/components/ui/primitives';
 import { getAssemblyRenderItems } from './model';
@@ -73,6 +74,20 @@ function supportsWebGL() {
   }
 }
 
+function ResponsiveAssemblyCamera() {
+  const { camera, size, invalidate } = useThree();
+
+  useEffect(() => {
+    const compact = size.width <= 560;
+    camera.position.set(compact ? 6.9 : 5.2, compact ? 4.7 : 3.7, compact ? 6.9 : 5.2);
+    if (camera instanceof PerspectiveCamera) camera.fov = compact ? 44 : 36;
+    camera.updateProjectionMatrix();
+    invalidate();
+  }, [camera, invalidate, size.width]);
+
+  return null;
+}
+
 export function AssemblyScene3D({
   placedByStep,
   completedSlotsByStep,
@@ -86,6 +101,7 @@ export function AssemblyScene3D({
   activeSlotId: string | null;
   onSelectSlot: (slotId: string) => void;
 }) {
+  const groundY = -1.22;
   const controls = useRef<OrbitControlsImpl>(null);
   const webgl = useMemo(supportsWebGL, []);
   const [exploded, setExploded] = useState(true);
@@ -148,11 +164,12 @@ export function AssemblyScene3D({
         </SceneButton>
       </Toolbar>
       <Canvas
-        camera={{ position: [4.8, 3.8, 4.8], fov: 38 }}
+        camera={{ position: [5.2, 3.7, 5.2], fov: 36 }}
         dpr={[1, 1.5]}
         frameloop="demand"
         shadows
       >
+        <ResponsiveAssemblyCamera />
         <color attach="background" args={['#0c2231']} />
         <fog attach="fog" args={['#0c2231', 9.5, 15]} />
         <ambientLight intensity={0.72} />
@@ -172,9 +189,9 @@ export function AssemblyScene3D({
         />
         <directionalLight position={[-4, 3.5, -3]} intensity={0.92} color="#71b8db" />
         <pointLight position={[0, 3.5, -4.5]} intensity={0.72} color="#f4cf76" />
-        <gridHelper args={[10, 20, '#31566c', '#1c3a4d']} position={[0, -0.84, 0]} />
+        <gridHelper args={[10, 20, '#31566c', '#1c3a4d']} position={[0, groundY + 0.03, 0]} />
         <mesh
-          position={[0, -0.87, 0]}
+          position={[0, groundY, 0]}
           rotation={[-Math.PI / 2, 0, 0]}
           receiveShadow
           raycast={() => null}
@@ -189,7 +206,7 @@ export function AssemblyScene3D({
           />
         </mesh>
         <ContactShadows
-          position={[0, -0.82, 0]}
+          position={[0, groundY + 0.05, 0]}
           opacity={0.46}
           scale={7.8}
           blur={2.4}
@@ -210,8 +227,8 @@ export function AssemblyScene3D({
           ref={controls}
           makeDefault
           enablePan={false}
-          minDistance={4.4}
-          maxDistance={10}
+          minDistance={4.8}
+          maxDistance={11}
           minPolarAngle={0.32}
           maxPolarAngle={1.44}
           target={[0, 0.05, 0]}

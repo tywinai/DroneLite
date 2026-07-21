@@ -23,6 +23,7 @@ export function AssemblyPartGeometry({
           selected={selected}
           dimmed={false}
           ghost={ghost}
+          cleanRender
         />
       </group>
       {target.stationId && scene.targetCompanion ? (
@@ -37,6 +38,7 @@ export function AssemblyPartGeometry({
             selected={selected}
             dimmed={false}
             ghost={ghost}
+            cleanRender
           />
         </group>
       ) : null}
@@ -59,6 +61,7 @@ export function AssemblyPartGeometry({
                 selected={selected}
                 dimmed={false}
                 ghost={ghost}
+                cleanRender
               />
             </group>
           ))
