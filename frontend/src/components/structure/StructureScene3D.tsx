@@ -49,7 +49,7 @@ const ResetButton = styled(IconButton)`
   }
 `;
 
-const groundPlaneY = -0.94;
+const groundPlaneY = -1.24;
 
 function supportsWebGL() {
   if (typeof window === 'undefined' || !window.WebGLRenderingContext) return false;
@@ -85,7 +85,7 @@ export function StructureScene3D(props: {
   if (!webgl) return <StructureSceneFallback {...props} />;
   const cameraPosition: [number, number, number] = compactCamera
     ? [8.8, 6.8, 8.8]
-    : [4.8, 3.8, 4.8];
+    : [5.55, 4.4, 5.55];
   return (
     <Shell aria-label="可旋转的精细化 Quad X 结构教学模型">
       <Toolbar>

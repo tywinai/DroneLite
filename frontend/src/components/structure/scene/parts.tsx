@@ -328,17 +328,24 @@ function TrussArm({
         ];
       })}
       {samples.map((sample, index) => (
-        <TrussBeam
-          key={`cross-${index}`}
-          from={[sample.x, -sample.halfWidth]}
-          to={[sample.x, sample.halfWidth]}
-          positionY={0.036}
-          color={color}
-          selected={selected}
-          dimmed={dimmed}
-          thickness={0.04}
-          height={0.09}
-        />
+        <group key={`station-${index}`}>
+          <TrussBeam
+            from={[sample.x, -sample.halfWidth]}
+            to={[sample.x, sample.halfWidth]}
+            positionY={0.036}
+            color={color}
+            selected={selected}
+            dimmed={dimmed}
+            thickness={0.04}
+            height={0.09}
+          />
+          {[-sample.halfWidth, sample.halfWidth].map((z) => (
+            <mesh key={z} position={[sample.x, 0.092, z]} castShadow>
+              <cylinderGeometry args={[0.032, 0.032, 0.024, 10]} />
+              <EngineeringMaterial color="#303c43" kind="metal" dimmed={dimmed} />
+            </mesh>
+          ))}
+        </group>
       ))}
       <EngineeringBox
         size={[0.48, 0.13, 0.62]}
@@ -411,12 +418,12 @@ function LandingLegShell({
 }) {
   const shape = useMemo(() => {
     const outline = new Shape();
-    outline.moveTo(1.34, 0.015);
-    outline.lineTo(1.56, 0.015);
-    outline.bezierCurveTo(1.65, -0.18, 1.77, -0.61, 1.94, -0.78);
-    outline.lineTo(1.86, -0.9);
-    outline.bezierCurveTo(1.69, -0.76, 1.6, -0.43, 1.49, -0.22);
-    outline.lineTo(1.34, -0.07);
+    outline.moveTo(1.28, 0.015);
+    outline.lineTo(1.52, 0.015);
+    outline.bezierCurveTo(1.73, -0.18, 1.96, -0.78, 2.16, -1.04);
+    outline.lineTo(2.06, -1.17);
+    outline.bezierCurveTo(1.78, -0.91, 1.61, -0.49, 1.42, -0.2);
+    outline.lineTo(1.28, -0.07);
     outline.closePath();
     return outline;
   }, []);
@@ -444,8 +451,8 @@ function LandingLegShell({
       {[-0.116, 0.116].flatMap((positionZ) => [
         <FlatBeam
           key={`upper-${positionZ}`}
-          from={[1.47, -0.105]}
-          to={[1.65, -0.4]}
+          from={[1.42, -0.105]}
+          to={[1.73, -0.58]}
           positionZ={positionZ}
           width={0.027}
           depth={0.014}
@@ -455,8 +462,8 @@ function LandingLegShell({
         />,
         <FlatBeam
           key={`lower-${positionZ}`}
-          from={[1.65, -0.4]}
-          to={[1.85, -0.76]}
+          from={[1.73, -0.58]}
+          to={[2.03, -1.02]}
           positionZ={positionZ}
           width={0.027}
           depth={0.014}
@@ -566,7 +573,7 @@ function LandingPart({ color, selected, dimmed }: PartProps) {
           <LandingLegShell color={color} selected={selected} dimmed={dimmed} />
           <FlatBeam
             from={[1.32, -0.09]}
-            to={[1.7, -0.56]}
+            to={[1.95, -1.0]}
             width={0.062}
             depth={0.16}
             color={materialColors.aluminum}
@@ -575,7 +582,7 @@ function LandingPart({ color, selected, dimmed }: PartProps) {
           />
           <EngineeringBox
             size={[0.32, 0.085, 0.27]}
-            position={[1.92, -0.86, 0]}
+            position={[2.1, -1.13, 0]}
             rotation={[0, 0, -0.16]}
             color={materialColors.rubber}
             kind="rubber"
@@ -648,6 +655,10 @@ function MotorUnit({
         <cylinderGeometry args={[0.19, 0.23, 0.055, 16]} />
         <EngineeringMaterial color="#26333a" kind="metal" dimmed={dimmed} selected={selected} />
       </mesh>
+      <mesh position={[0, 0.168, 0]} castShadow>
+        <cylinderGeometry args={[0.105, 0.118, 0.025, 18]} />
+        <EngineeringMaterial color="#172126" kind="metal" dimmed={dimmed} />
+      </mesh>
       <mesh position={[0, 0.23, 0]} castShadow>
         <cylinderGeometry args={[0.035, 0.035, 0.18, 16]} />
         <EngineeringMaterial color={materialColors.fastener} kind="metal" dimmed={dimmed} />
@@ -694,7 +705,20 @@ function PropellerBlade({
   }, [clockwise]);
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]} castShadow>
-      <shapeGeometry args={[shape, 4]} />
+      <extrudeGeometry
+        args={[
+          shape,
+          {
+            depth: 0.024,
+            bevelEnabled: true,
+            bevelSegments: 1,
+            bevelSize: 0.006,
+            bevelThickness: 0.006,
+            curveSegments: 5,
+            steps: 1,
+          },
+        ]}
+      />
       <EngineeringMaterial
         color={selected ? color : '#263139'}
         kind="plastic"
@@ -786,7 +810,7 @@ function BatteryPart({ color, selected, dimmed }: PartProps) {
     <group>
       <EngineeringBox
         size={[1.65, 1.35, 1.55]}
-        color={color}
+        color="#242d32"
         kind="plastic"
         radius={0.045}
         smoothness={1}
@@ -796,9 +820,17 @@ function BatteryPart({ color, selected, dimmed }: PartProps) {
       {[-0.42, 0, 0.42].map((y) => (
         <mesh key={y} position={[0, y, 0.782]} castShadow>
           <boxGeometry args={[1.5, 0.025, 0.025]} />
-          <EngineeringMaterial color="#7d3037" kind="plastic" dimmed={dimmed} />
+          <EngineeringMaterial color={color} kind="plastic" dimmed={dimmed} />
         </mesh>
       ))}
+      <mesh position={[0, -0.52, 0.786]} castShadow>
+        <boxGeometry args={[1.12, 0.32, 0.028]} />
+        <EngineeringMaterial color="#3d484d" kind="plastic" dimmed={dimmed} />
+      </mesh>
+      <mesh position={[0, -0.52, 0.806]} castShadow>
+        <boxGeometry args={[0.62, 0.11, 0.012]} />
+        <EngineeringMaterial color="#d8dfd9" kind="plastic" dimmed={dimmed} />
+      </mesh>
       <mesh position={[0, 0.71, 0]} castShadow>
         <boxGeometry args={[0.23, 0.08, 1.72]} />
         <EngineeringMaterial color={materialColors.rubber} kind="rubber" dimmed={dimmed} />
@@ -846,6 +878,18 @@ function PdbPart({ color, selected, dimmed }: PartProps) {
         >
           <cylinderGeometry args={[0.08, 0.08, 0.08, 16]} />
           <EngineeringMaterial color={materialColors.copper} kind="metal" dimmed={dimmed} />
+        </mesh>
+      ))}
+      {[-0.42, 0.42].flatMap((x) => [-0.16, 0.16].map((z) => (
+        <mesh key={`${x}-${z}`} position={[x, 0.55, z]} castShadow>
+          <cylinderGeometry args={[0.055, 0.055, 0.052, 16]} />
+          <EngineeringMaterial color={materialColors.copper} kind="metal" dimmed={dimmed} />
+        </mesh>
+      )))}
+      {[-0.34, 0, 0.34].map((offset) => (
+        <mesh key={offset} position={[offset, 0.552, 0]} castShadow>
+          <boxGeometry args={[0.052, 0.035, 0.88]} />
+          <EngineeringMaterial color="#b79042" kind="metal" dimmed={dimmed} />
         </mesh>
       ))}
       <mesh position={[0, 0.55, 0]} castShadow>
@@ -938,6 +982,16 @@ function FlightControllerPart({ color, selected, dimmed }: PartProps) {
           <EngineeringMaterial color="#283842" kind="plastic" dimmed={dimmed} />
         </mesh>
       ))}
+      {[-0.44, -0.22, 0, 0.22, 0.44].map((x) => (
+        <mesh key={x} position={[x, 0.775, -0.12]} castShadow>
+          <boxGeometry args={[0.1, 0.016, 0.38]} />
+          <EngineeringMaterial color="#0b1115" kind="plastic" dimmed={dimmed} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.79, 0.34]} castShadow>
+        <boxGeometry args={[0.48, 0.04, 0.12]} />
+        <EngineeringMaterial color="#b9d6cd" kind="plastic" dimmed={dimmed} />
+      </mesh>
       {[-0.7, 0.7].flatMap((x) =>
         [-0.6, 0.6].map((z) => (
           <Fastener key={`${x}-${z}`} position={[x, 0.82, z]} selected={selected} dimmed={dimmed} />
@@ -975,6 +1029,10 @@ function VibrationMountPart({ color, selected, dimmed }: PartProps) {
                 selected={selected}
               />
             </mesh>
+            <mesh position={[0, 0.14, 0]} castShadow>
+              <cylinderGeometry args={[0.075, 0.075, 0.12, 12]} />
+              <EngineeringMaterial color={materialColors.aluminum} kind="metal" dimmed={dimmed} />
+            </mesh>
           </group>
         ))
       )}
@@ -985,10 +1043,20 @@ function VibrationMountPart({ color, selected, dimmed }: PartProps) {
 function GpsPart({ color, selected, dimmed }: PartProps) {
   return (
     <group>
+      <mesh position={[0, -2.69, 0]} castShadow>
+        <cylinderGeometry args={[0.31, 0.34, 0.08, 20]} />
+        <EngineeringMaterial color="#1b282f" kind="plastic" dimmed={dimmed} />
+      </mesh>
       <mesh position={[0, -1.45, 0]} castShadow>
         <cylinderGeometry args={[0.14, 0.18, 2.6, 18]} />
         <EngineeringMaterial color={materialColors.aluminum} kind="metal" dimmed={dimmed} />
       </mesh>
+      {[-0.12, 0.12].map((x) => (
+        <mesh key={x} position={[x, -1.46, 0]} rotation={[0, 0, x > 0 ? -0.18 : 0.18]} castShadow>
+          <boxGeometry args={[0.026, 2.28, 0.028]} />
+          <EngineeringMaterial color="#6b7b83" kind="metal" dimmed={dimmed} />
+        </mesh>
+      ))}
       <mesh castShadow>
         <cylinderGeometry args={[0.9, 0.9, 0.34, 32]} />
         <EngineeringMaterial
@@ -1001,7 +1069,15 @@ function GpsPart({ color, selected, dimmed }: PartProps) {
       </mesh>
       <mesh position={[0, 0.2, 0]} castShadow>
         <cylinderGeometry args={[0.76, 0.8, 0.07, 32]} />
+        <EngineeringMaterial color="#20292b" kind="plastic" dimmed={dimmed} />
+      </mesh>
+      <mesh position={[0, 0.25, 0.08]} castShadow>
+        <boxGeometry args={[0.58, 0.018, 0.28]} />
         <EngineeringMaterial color={color} kind="plastic" dimmed={dimmed} />
+      </mesh>
+      <mesh position={[0, 0.255, 0.24]} castShadow>
+        <boxGeometry args={[0.48, 0.024, 0.1]} />
+        <EngineeringMaterial color="#c7d2cf" kind="plastic" dimmed={dimmed} />
       </mesh>
       <mesh position={[0, 0.26, -0.32]} rotation={[-Math.PI / 2, 0, 0]}>
         <coneGeometry args={[0.2, 0.52, 3]} />

@@ -199,6 +199,12 @@ or removing model details. The complete rotor span must remain inside the
 390px viewport in both assembled and exploded modes; validate the actual WebGL
 Canvas because the fallback does not expose camera clipping errors.
 
+When a structural change increases the lowest or highest model extent (for
+example, longer landing legs), update the scene ground-plane constant in the
+same change and verify a cold-loaded Canvas. Hot-reloaded `OrbitControls` may
+retain a prior camera pose, so using only its reset state can hide default-frame
+clipping or ground penetration.
+
 Good: one shared curved landing-leg shell with an inset reinforcement groove.
 Base: short flat segments joined with a small fillet where a curved profile is
 not needed. Bad: a cylindrical/sliding skid that hides the payload clearance,
