@@ -103,12 +103,11 @@ const WorkbenchStage = styled.section`
 const GroupTabs = styled.div`
   position: absolute;
   z-index: 5;
-  top: 64px;
-  left: 12px;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
-  max-width: calc(100% - 76px);
   gap: 2px;
-  overflow-x: auto;
   padding: 3px;
   border: 1px solid rgba(18, 44, 53, 0.2);
   border-radius: ${({ theme }) => theme.radii.sm};
@@ -147,7 +146,7 @@ const SectionHeader = styled.div`
   margin-bottom: ${({ theme }) => theme.spacing[3]};
 `;
 
-const StageHud = styled.div`
+const StageHud = styled.button`
   position: absolute;
   z-index: 5;
   top: 12px;
@@ -163,6 +162,14 @@ const StageHud = styled.div`
   background: rgba(245, 249, 250, 0.94);
   box-shadow: 0 8px 24px rgba(16, 39, 48, 0.12);
   backdrop-filter: blur(10px);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: left;
+
+  &:hover {
+    background: rgba(235, 242, 245, 0.96);
+    box-shadow: 0 10px 28px rgba(16, 39, 48, 0.16);
+  }
 
   & > div:first-of-type {
     min-width: 0;
@@ -187,6 +194,22 @@ const StageHud = styled.div`
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+`;
+
+const StageTasksDropdown = styled.div`
+  position: absolute;
+  z-index: 5;
+  top: 58px;
+  left: 12px;
+  width: min(460px, calc(100% - 24px));
+  max-height: min(520px, calc(100vh - 120px));
+  overflow-y: auto;
+  padding: 12px;
+  border: 1px solid rgba(18, 44, 53, 0.2);
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: rgba(245, 249, 250, 0.98);
+  box-shadow: 0 12px 32px rgba(16, 39, 48, 0.18);
+  backdrop-filter: blur(12px);
 `;
 
 const CompactButton = styled(Button)`
@@ -264,42 +287,83 @@ const SectionText = styled.p`
 
 const Checklist = styled.div`
   display: grid;
-  margin-top: ${({ theme }) => theme.spacing[4]};
-  border-top: 1px solid ${({ theme }) => theme.colors.border};
+  gap: ${({ theme }) => theme.spacing[3]};
+  margin-top: ${({ theme }) => theme.spacing[5]};
 `;
 
 const ChecklistRow = styled.label`
+  position: relative;
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr);
-  gap: ${({ theme }) => theme.spacing[3]};
-  padding: ${({ theme }) => theme.spacing[3]} 0;
-  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: ${({ theme }) => theme.spacing[4]};
+  padding: ${({ theme }) => theme.spacing[4]} ${({ theme }) => theme.spacing[5]};
+  border: 2px solid ${({ theme }) => theme.colors.border};
+  border-radius: 12px;
+  background: ${({ theme }) => theme.colors.surface};
   cursor: pointer;
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 
-  input {
-    width: 20px;
-    height: 20px;
-    margin: 2px 0 0;
-    accent-color: ${({ theme }) => theme.colors.accent};
+  &:hover {
+    border-color: ${({ theme }) => theme.colors.accent};
+    background: ${({ theme }) => theme.colors.surfaceRaised};
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    transform: translateY(-1px);
   }
 
-  input:disabled {
-    cursor: not-allowed;
+  &:has(input:checked) {
+    border-color: ${({ theme }) => theme.colors.success};
+    background: linear-gradient(135deg, ${({ theme }) => theme.colors.successSubtle} 0%, ${({ theme }) => theme.colors.surface} 100%);
+  }
+
+  input {
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    border: 2px solid ${({ theme }) => theme.colors.borderStrong};
+    border-radius: 6px;
+    cursor: pointer;
+    appearance: none;
+    background: ${({ theme }) => theme.colors.surface};
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+
+    &:checked {
+      border-color: ${({ theme }) => theme.colors.success};
+      background: ${({ theme }) => theme.colors.success};
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'%3E%3C/polyline%3E%3C/svg%3E");
+      background-position: center;
+      background-repeat: no-repeat;
+      background-size: 18px;
+    }
+
+    &:focus-visible {
+      outline: 3px solid ${({ theme }) => theme.colors.focusRing};
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
   }
 `;
 
 const ChecklistCopy = styled.span`
   display: grid;
-  gap: 4px;
+  gap: 6px;
 
   strong {
-    font-size: 14px;
+    color: ${({ theme }) => theme.colors.text};
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.4;
   }
 
   span {
     color: ${({ theme }) => theme.colors.textMuted};
     font-size: 13px;
-    line-height: 1.55;
+    line-height: 1.6;
   }
 `;
 
@@ -312,7 +376,7 @@ const CanvasShell = styled.div<{ $presentation: CircuitPresentationMode }>`
   border-radius: inherit;
   background: ${({ $presentation }) =>
     $presentation === 'digital-twin'
-      ? 'radial-gradient(circle at 50% 46%, rgba(39, 83, 82, 0.34), transparent 38%), linear-gradient(145deg, #1a2a2e 0%, #101b1f 100%)'
+      ? 'linear-gradient(180deg, #152126 0%, #0d1518 100%)'
       : '#eef4f7'};
   overscroll-behavior: contain;
 
@@ -344,6 +408,32 @@ const CanvasShell = styled.div<{ $presentation: CircuitPresentationMode }>`
   .twin-current-flow {
     animation: twin-current-flow 1.1s linear infinite;
   }
+
+  /*
+   * React Flow 默认 edges 层在 nodes 层之下，单条 edge 的 zIndex 无法压过节点。
+   * 仿真视图必须把 edges 容器抬到 nodes 之上，接线才不会被设备卡片盖住。
+   * handles 仍在节点上，通过更高 z-index 保持可点。
+   */
+  ${({ $presentation }) =>
+    $presentation === 'digital-twin'
+      ? `
+    .react-flow__viewport .react-flow__edges {
+      z-index: 6 !important;
+    }
+    .react-flow__viewport .react-flow__nodes {
+      z-index: 3 !important;
+    }
+    .react-flow__handle {
+      z-index: 8 !important;
+    }
+    .react-flow__edge {
+      pointer-events: stroke;
+    }
+    .react-flow__edge-interaction {
+      stroke-width: 20;
+    }
+  `
+      : ''}
 
   .react-flow__handle-valid,
   .react-flow__handle-connecting {
@@ -443,18 +533,14 @@ const TwinStatusHud = styled.div`
   z-index: 5;
   top: 14px;
   right: 66px;
-  max-width: 250px;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 7px;
-  padding: 6px 9px;
+  max-width: 280px;
+  padding: 8px 10px;
   border: 1px solid rgba(121, 205, 193, 0.3);
   border-radius: ${({ theme }) => theme.radii.sm};
-  background: rgba(8, 24, 27, 0.9);
+  background: rgba(8, 24, 27, 0.92);
   color: ${({ theme }) => theme.colors.textInverse};
   box-shadow: 0 10px 28px rgba(2, 12, 15, 0.28);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(12px);
 
   strong,
   small {
@@ -481,6 +567,65 @@ const TwinStatusHud = styled.div`
   }
 `;
 
+const TwinStatusHeader = styled.div`
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 7px;
+`;
+
+const TwinLegendPanel = styled.div`
+  position: absolute;
+  z-index: 5;
+  bottom: 64px;
+  left: 12px;
+  width: auto;
+  max-width: 220px;
+  padding: 10px 14px;
+  border: 1px solid rgba(121, 205, 193, 0.3);
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: rgba(8, 24, 27, 0.92);
+  color: ${({ theme }) => theme.colors.textInverse};
+  box-shadow: 0 10px 28px rgba(2, 12, 15, 0.28);
+  backdrop-filter: blur(12px);
+  font-size: 9px;
+  line-height: 1.4;
+
+  h4 {
+    margin: 0 0 8px;
+    color: rgba(220, 242, 240, 0.85);
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    color: rgba(220, 242, 240, 0.68);
+    white-space: nowrap;
+  }
+
+  li:last-child {
+    margin-bottom: 0;
+  }
+`;
+
+const TwinLegendSwatch = styled.span<{ $color: string }>`
+  width: 20px;
+  height: 3px;
+  border-radius: 2px;
+  background: ${({ $color }) => $color};
+  box-shadow: 0 0 4px ${({ $color }) => $color}66;
+`;
+
 const TwinStatusLight = styled.span<{ $active: boolean; $warning: boolean }>`
   width: 12px;
   height: 12px;
@@ -494,13 +639,37 @@ const TwinStatusLight = styled.span<{ $active: boolean; $warning: boolean }>`
         : 'none'};
 `;
 
+const FeedbackCloseButton = styled.button`
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 4px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: ${({ theme }) => theme.colors.textMuted};
+  cursor: pointer;
+  transition: all 0.15s ease;
+
+  &:hover {
+    background: rgba(18, 44, 53, 0.08);
+    color: ${({ theme }) => theme.colors.text};
+  }
+
+  &:focus-visible {
+    outline: 2px solid #1a7fa0;
+    outline-offset: 1px;
+  }
+`;
+
 const FeedbackCard = styled.div<{ $twin: boolean }>`
   position: absolute;
   z-index: 5;
   bottom: ${({ $twin }) => ($twin ? '62px' : '12px')};
   left: 12px;
-  width: min(520px, calc(100% - 260px));
+  width: min(380px, calc(100% - 260px));
   padding: ${({ theme }) => theme.spacing[3]};
+  padding-right: 40px;
   border: 1px solid rgba(18, 44, 53, 0.18);
   border-radius: ${({ theme }) => theme.radii.sm};
   background: rgba(245, 249, 250, 0.94);
@@ -735,46 +904,77 @@ const ScrewHole = styled.span<{ $pos: 'tl' | 'tr' | 'bl' | 'br' }>`
   ${({ $pos }) => ($pos === 'tl' || $pos === 'tr' ? 'top: 7px;' : 'bottom: 7px;')}
 `;
 
-// ESC 上的电解电容
+// ESC 上的电解电容：壳体 + 顶盖绝缘环 + 引脚暗示
 const Capacitor = styled.span`
   position: absolute;
-  top: -9px;
+  top: -10px;
   right: 16px;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
-  background: radial-gradient(circle at 40% 30%, #4a505a, #23272e 68%);
+  background:
+    radial-gradient(circle at 38% 30%, rgba(255, 255, 255, 0.22) 0 2px, transparent 3px),
+    radial-gradient(circle at 40% 30%, #5a616c, #1c2128 70%);
   border: 1px solid #2a2f36;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
+  box-shadow:
+    0 3px 6px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 3px;
+    left: 50%;
+    width: 10px;
+    height: 3px;
+    border-radius: 1px;
+    background: rgba(200, 210, 220, 0.35);
+    transform: translateX(-50%);
+  }
 
   &::after {
     content: '';
     position: absolute;
     inset: 6px;
     border-radius: 50%;
-    border-top: 2px solid rgba(255, 255, 255, 0.5);
+    border-top: 2px solid rgba(255, 255, 255, 0.55);
   }
 `;
 
-// 接收机 / GPS 的天线
+// 接收机 / GPS 的天线：杆 + 球头 + 底座
 const Antenna = styled.span`
   position: absolute;
-  top: -22px;
+  top: -24px;
   right: 18px;
   width: 3px;
-  height: 24px;
+  height: 26px;
   border-radius: 3px;
-  background: linear-gradient(#8b93a0, #4b515b);
+  background: linear-gradient(180deg, #a8b0bc, #4b515b 70%, #2a3036);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
 
   &::before {
     content: '';
     position: absolute;
-    top: -5px;
-    left: -2px;
-    width: 7px;
-    height: 7px;
+    top: -6px;
+    left: -3px;
+    width: 9px;
+    height: 9px;
     border-radius: 50%;
-    background: #cdd4dd;
+    background:
+      radial-gradient(circle at 35% 30%, #f0f3f6, #9aa3ad 70%);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    bottom: -2px;
+    left: -3px;
+    width: 9px;
+    height: 5px;
+    border-radius: 2px;
+    background: #3a424a;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
   }
 `;
 
@@ -906,106 +1106,380 @@ const Pin = styled.span`
   text-align: center;
 `;
 
+/* 仿真视图机架：俯视 Quad X，机臂必须连到四角电机座，否则不像整机 */
+/* 仿真视图机架：加强深度感与边缘暗角 */
 const TwinFrameSurface = styled.div`
   position: relative;
   width: 1452px;
   height: 1230px;
-  overflow: hidden;
-  border: 2px solid rgba(111, 190, 180, 0.22);
-  border-radius: 42px;
+  overflow: visible;
+  border: 2px solid rgba(140, 160, 170, 0.18);
+  border-radius: 32px;
   background:
-    linear-gradient(rgba(119, 181, 176, 0.055) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(119, 181, 176, 0.055) 1px, transparent 1px),
-    radial-gradient(circle at 50% 48%, rgba(49, 105, 101, 0.28), transparent 44%),
-    linear-gradient(145deg, rgba(23, 47, 50, 0.96), rgba(11, 28, 31, 0.98));
-  background-size: 40px 40px, 40px 40px, 100% 100%, 100% 100%;
+    radial-gradient(ellipse 75% 65% at 50% 48%, rgba(45, 68, 74, 0.32), rgba(8, 18, 22, 0.95) 78%),
+    linear-gradient(145deg, #14201f 0%, #0a1214 100%);
   box-shadow:
-    inset 0 0 90px rgba(0, 0, 0, 0.3),
-    0 30px 80px rgba(0, 0, 0, 0.2);
+    inset 0 0 120px rgba(0, 0, 0, 0.55),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.04),
+    0 28px 52px rgba(0, 0, 0, 0.32);
   pointer-events: none;
+
+  /* 边缘暗角强化深度 */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(
+      ellipse 85% 80% at 50% 50%,
+      transparent 0%,
+      rgba(0, 0, 0, 0.25) 82%,
+      rgba(0, 0, 0, 0.42) 100%
+    );
+    pointer-events: none;
+  }
+`;
+
+/*
+ * 仿真视图统一光源：左上45°入射，所有投影朝右下方向。
+ * 机臂几何：画布 1452×1230，电机中心距画布中心约 780px。
+ * 半臂必须 ≥ 780，故全长取 1580，保证端头压到电机座下方。
+ */
+const TwinArm = styled.div<{ $rotate: number }>`
+  position: absolute;
+  z-index: 0;
+  top: 50%;
+  left: 50%;
+  width: 1580px;
+  height: 78px;
+  border: 1px solid rgba(140, 160, 168, 0.48);
+  border-radius: 16px;
+  background:
+    /* 碳纤编织纹理：斜向交叉编织图案 */
+    repeating-linear-gradient(
+      45deg,
+      #2a383f 0,
+      #2a383f 3px,
+      #1e2a30 3px,
+      #1e2a30 6px,
+      #324148 6px,
+      #324148 9px,
+      #1e2a30 9px,
+      #1e2a30 12px
+    ),
+    repeating-linear-gradient(
+      -45deg,
+      transparent 0,
+      transparent 3px,
+      rgba(0, 0, 0, 0.15) 3px,
+      rgba(0, 0, 0, 0.15) 6px,
+      transparent 6px,
+      transparent 12px
+    ),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, transparent 28%),
+    linear-gradient(180deg, #45565f 0%, #2a383f 40%, #182228 100%);
+  box-shadow:
+    /* 统一光源：左上→右下投影 */
+    12px 16px 28px rgba(0, 0, 0, 0.42),
+    6px 8px 12px rgba(0, 0, 0, 0.28),
+    inset -1px -2px 0 rgba(0, 0, 0, 0.35),
+    inset 1px 1px 0 rgba(255, 255, 255, 0.12);
+  transform: translate(-50%, -50%) rotate(${({ $rotate }) => $rotate}deg);
+  transform-origin: center;
+
+  /* 中心线束槽 */
+  &::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 7%;
+    right: 7%;
+    height: 12px;
+    border-radius: 6px;
+    background: linear-gradient(180deg, #05090b, #1a2429 55%, #0b1215);
+    box-shadow:
+      inset 0 1px 2px rgba(0, 0, 0, 0.7),
+      0 0 0 1px rgba(255, 255, 255, 0.04);
+    transform: translateY(-50%);
+  }
+
+  /* 两侧结构加劲肋，强化“实心机臂”轮廓 */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 10px 6%;
+    border-radius: 8px;
+    border: 1px solid rgba(180, 200, 208, 0.08);
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.03) 20%,
+      transparent 50%,
+      rgba(255, 255, 255, 0.03) 80%,
+      transparent 100%
+    );
+    pointer-events: none;
+  }
+`;
+
+/* 中心板与机臂交接处的连接件（机臂根部加强） */
+const TwinHubJoint = styled.div<{ $rotate: number }>`
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 50%;
+  width: 220px;
+  height: 92px;
+  border: 1px solid rgba(150, 170, 178, 0.35);
+  border-radius: 18px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), transparent 40%),
+    linear-gradient(180deg, #3d4e56 0%, #243038 100%);
+  box-shadow:
+    8px 12px 18px rgba(0, 0, 0, 0.32),
+    inset -1px -1px 0 rgba(0, 0, 0, 0.25),
+    inset 1px 1px 0 rgba(255, 255, 255, 0.1);
+  transform: translate(-50%, -50%) rotate(${({ $rotate }) => $rotate}deg);
+  transform-origin: center;
 
   &::before,
   &::after {
     content: '';
     position: absolute;
     top: 50%;
-    left: 50%;
-    width: 1180px;
-    height: 54px;
-    border: 1px solid rgba(150, 170, 177, 0.35);
-    border-radius: 18px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    /* 六角螺丝头：中心高光 + 十字槽 */
     background:
-      linear-gradient(180deg, rgba(129, 148, 157, 0.24), transparent 26%),
-      repeating-linear-gradient(90deg, #25343b 0 10px, #1b282e 10px 20px);
+      linear-gradient(0deg, rgba(0, 0, 0, 0.4) 48%, transparent 48% 52%, rgba(0, 0, 0, 0.4) 52%),
+      linear-gradient(90deg, rgba(0, 0, 0, 0.4) 48%, transparent 48% 52%, rgba(0, 0, 0, 0.4) 52%),
+      radial-gradient(circle at 35% 30%, #d8e0e5, #7a868f 70%);
     box-shadow:
-      0 12px 22px rgba(0, 0, 0, 0.34),
-      inset 0 0 0 8px rgba(9, 18, 22, 0.38);
-    transform-origin: center;
+      inset -1px -1px 2px rgba(0, 0, 0, 0.35),
+      1px 1px 0 rgba(255, 255, 255, 0.15);
+    transform: translateY(-50%);
   }
 
   &::before {
-    transform: translate(-50%, -50%) rotate(36deg);
+    left: 14px;
   }
 
   &::after {
-    transform: translate(-50%, -50%) rotate(-36deg);
+    right: 14px;
   }
 `;
 
 const TwinCenterPlate = styled.div`
   position: absolute;
-  z-index: 1;
+  z-index: 2;
   top: 50%;
   left: 50%;
-  width: 360px;
-  height: 330px;
-  border: 2px solid rgba(147, 166, 174, 0.38);
-  border-radius: 42px;
+  width: 300px;
+  height: 300px;
+  border: 1.5px solid rgba(150, 170, 178, 0.45);
+  border-radius: 28px;
   background:
-    radial-gradient(circle at 14% 16%, #aebac0 0 6px, #253038 7px 12px, transparent 13px),
-    radial-gradient(circle at 86% 16%, #aebac0 0 6px, #253038 7px 12px, transparent 13px),
-    radial-gradient(circle at 14% 84%, #aebac0 0 6px, #253038 7px 12px, transparent 13px),
-    radial-gradient(circle at 86% 84%, #aebac0 0 6px, #253038 7px 12px, transparent 13px),
-    repeating-linear-gradient(135deg, #26353c 0 8px, #1d2a30 8px 16px);
+    /* 四角螺孔：六角螺丝头+十字槽 */
+    radial-gradient(circle at 14% 14%, transparent 0 3px, #34424a 4px 9px, transparent 10px),
+    radial-gradient(circle at 86% 14%, transparent 0 3px, #34424a 4px 9px, transparent 10px),
+    radial-gradient(circle at 14% 86%, transparent 0 3px, #34424a 4px 9px, transparent 10px),
+    radial-gradient(circle at 86% 86%, transparent 0 3px, #34424a 4px 9px, transparent 10px),
+    linear-gradient(160deg, #364850 0%, #1c272c 100%);
   box-shadow:
-    0 24px 42px rgba(0, 0, 0, 0.38),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    14px 18px 30px rgba(0, 0, 0, 0.38),
+    inset -1px -2px 0 rgba(0, 0, 0, 0.28),
+    inset 1px 1px 0 rgba(255, 255, 255, 0.12),
+    /* 边缘微高光 */
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
   transform: translate(-50%, -50%) rotate(45deg);
-`;
 
-const TwinMotorStation = styled.div<{ $x: 'left' | 'right'; $y: 'top' | 'bottom' }>`
-  position: absolute;
-  z-index: 1;
-  ${({ $x }) => ($x === 'left' ? 'left: 64px;' : 'right: 64px;')}
-  ${({ $y }) => ($y === 'top' ? 'top: 74px;' : 'bottom: 74px;')}
-  width: 112px;
-  height: 112px;
-  border: 9px solid #2f424a;
-  border-radius: 50%;
-  background:
-    radial-gradient(circle, #9aa9b0 0 8px, #26343b 9px 25px, #c58c32 26px 38px, #17242a 39px 100%);
-  box-shadow:
-    0 20px 30px rgba(0, 0, 0, 0.34),
-    inset 0 0 0 5px rgba(255, 255, 255, 0.08);
-
-  &::before,
-  &::after {
+  /* 中心堆叠凹槽：强化"设备压在机架上"的立体感 */
+  &::before {
     content: '';
     position: absolute;
     top: 50%;
     left: 50%;
-    width: 176px;
-    height: 18px;
-    border-radius: 90% 12px;
-    background: linear-gradient(90deg, transparent, rgba(209, 177, 104, 0.7), transparent);
-    transform: translate(-50%, -50%) rotate(18deg);
+    width: 280px;
+    height: 520px;
+    border-radius: 20px;
+    background: radial-gradient(
+      ellipse 90% 45% at 50% 50%,
+      rgba(0, 0, 0, 0.35) 0%,
+      rgba(0, 0, 0, 0.18) 40%,
+      transparent 70%
+    );
+    transform: translate(-50%, -50%) rotate(-45deg);
+    filter: blur(8px);
+    pointer-events: none;
+    z-index: -1;
   }
 
+  /* 螺丝细节层：六角头+十字槽 */
   &::after {
-    transform: translate(-50%, -50%) rotate(198deg);
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      /* 左上螺丝 */
+      radial-gradient(circle at 14% 14%, #c5cdd2 0 3.5px, transparent 4px),
+      linear-gradient(0deg, rgba(0, 0, 0, 0.35) 13.2% 14.8%, transparent 13.2% 14.8%) 14% 14% / 4px 4px,
+      linear-gradient(90deg, rgba(0, 0, 0, 0.35) 13.2% 14.8%, transparent 13.2% 14.8%) 14% 14% / 4px 4px,
+      /* 右上螺丝 */
+      radial-gradient(circle at 86% 14%, #c5cdd2 0 3.5px, transparent 4px),
+      linear-gradient(0deg, rgba(0, 0, 0, 0.35) 85.2% 86.8%, transparent 85.2% 86.8%) 86% 14% / 4px 4px,
+      linear-gradient(90deg, rgba(0, 0, 0, 0.35) 85.2% 86.8%, transparent 85.2% 86.8%) 86% 14% / 4px 4px,
+      /* 左下螺丝 */
+      radial-gradient(circle at 14% 86%, #c5cdd2 0 3.5px, transparent 4px),
+      linear-gradient(0deg, rgba(0, 0, 0, 0.35) 13.2% 14.8%, transparent 13.2% 14.8%) 14% 86% / 4px 4px,
+      linear-gradient(90deg, rgba(0, 0, 0, 0.35) 13.2% 14.8%, transparent 13.2% 14.8%) 14% 86% / 4px 4px,
+      /* 右下螺丝 */
+      radial-gradient(circle at 86% 86%, #c5cdd2 0 3.5px, transparent 4px),
+      linear-gradient(0deg, rgba(0, 0, 0, 0.35) 85.2% 86.8%, transparent 85.2% 86.8%) 86% 86% / 4px 4px,
+      linear-gradient(90deg, rgba(0, 0, 0, 0.35) 85.2% 86.8%, transparent 85.2% 86.8%) 86% 86% / 4px 4px;
+    background-repeat: no-repeat;
+    pointer-events: none;
   }
 `;
 
+const TwinFrontLabel = styled.span`
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  color: rgba(210, 228, 234, 0.62);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: 2px;
+  white-space: nowrap;
+  text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35);
+  transform: translate(-50%, -50%) rotate(-45deg) translateY(-34px);
+  pointer-events: none;
+  z-index: 3;
+`;
+
+
+/* 电机方形安装板：承接机臂端头与电机座 */
+const TwinMotorMount = styled.div<{ $x: 'left' | 'right'; $y: 'top' | 'bottom' }>`
+  position: absolute;
+  z-index: 1;
+  ${({ $x }) => ($x === 'left' ? 'left: 48px;' : 'right: 48px;')}
+  ${({ $y }) => ($y === 'top' ? 'top: 58px;' : 'bottom: 58px;')}
+  width: 136px;
+  height: 136px;
+  border: 1px solid rgba(150, 170, 178, 0.35);
+  border-radius: 18px;
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.08), transparent 42%),
+    linear-gradient(160deg, #3a4a52 0%, #1e2a30 100%);
+  box-shadow:
+    10px 14px 20px rgba(0, 0, 0, 0.34),
+    inset -1px -1px 0 rgba(0, 0, 0, 0.25),
+    inset 1px 1px 0 rgba(255, 255, 255, 0.08);
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 10px;
+    border-radius: 12px;
+    border: 1px dashed rgba(170, 190, 198, 0.18);
+  }
+
+  /* 四角固定螺丝：六角头+金属高光 */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background:
+      radial-gradient(circle at 16% 16%, #b5bfc5 0 2.5px, transparent 3px),
+      linear-gradient(45deg, rgba(255, 255, 255, 0.6) 15.5% 16.5%, transparent 15.5% 16.5%) 16% 16% / 3px 3px,
+      radial-gradient(circle at 84% 16%, #b5bfc5 0 2.5px, transparent 3px),
+      linear-gradient(45deg, rgba(255, 255, 255, 0.6) 83.5% 84.5%, transparent 83.5% 84.5%) 84% 16% / 3px 3px,
+      radial-gradient(circle at 16% 84%, #b5bfc5 0 2.5px, transparent 3px),
+      linear-gradient(45deg, rgba(255, 255, 255, 0.6) 15.5% 16.5%, transparent 15.5% 16.5%) 16% 84% / 3px 3px,
+      radial-gradient(circle at 84% 84%, #b5bfc5 0 2.5px, transparent 3px),
+      linear-gradient(45deg, rgba(255, 255, 255, 0.6) 83.5% 84.5%, transparent 83.5% 84.5%) 84% 84% / 3px 3px;
+    background-repeat: no-repeat;
+    pointer-events: none;
+  }
+`;
+
+/* 无桨电机座：压在安装板上，加刻印参数与金属高光 */
+const TwinMotorStation = styled.div<{
+  $x: 'left' | 'right';
+  $y: 'top' | 'bottom';
+  $label: string;
+  $spin: 'CW' | 'CCW';
+  $energized?: boolean;
+}>`
+  position: absolute;
+  z-index: 3;
+  ${({ $x }) => ($x === 'left' ? 'left: 62px;' : 'right: 62px;')}
+  ${({ $y }) => ($y === 'top' ? 'top: 72px;' : 'bottom: 72px;')}
+  width: 108px;
+  height: 108px;
+  border: 6px solid #3a4c54;
+  border-radius: 50%;
+  background:
+    /* 轴心螺母：金属高光 */
+    radial-gradient(circle at 50% 50%, #eef3f6 0 5px, #d5dde2 6px 6.5px, #748088 7px 10px, transparent 11px),
+    radial-gradient(circle at 50% 50%, #1d282d 0 22px, transparent 23px),
+    radial-gradient(circle at 50% 50%, #4a5c64 0 36px, #2e3d45 37px 44px, #182228 45px 100%);
+  box-shadow:
+    10px 12px 22px rgba(0, 0, 0, 0.38),
+    inset -1px -2px 0 rgba(0, 0, 0, 0.32),
+    inset 1px 1px 0 rgba(255, 255, 255, 0.07),
+    ${({ $energized }) =>
+      $energized
+        ? '0 0 0 2px rgba(91, 213, 160, 0.4), 0 0 16px rgba(91, 213, 160, 0.22)'
+        : 'none'};
+
+  /* 四颗安装螺丝：金属高光 */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 12px;
+    border-radius: 50%;
+    border: 1px solid rgba(180, 195, 202, 0.22);
+    background:
+      radial-gradient(circle at 20% 20%, #adb9c0 0 2px, transparent 2.5px),
+      linear-gradient(135deg, rgba(255, 255, 255, 0.5) 19.5% 20.5%, transparent 19.5% 20.5%) 20% 20% / 2.5px 2.5px,
+      radial-gradient(circle at 80% 20%, #adb9c0 0 2px, transparent 2.5px),
+      linear-gradient(135deg, rgba(255, 255, 255, 0.5) 79.5% 80.5%, transparent 79.5% 80.5%) 80% 20% / 2.5px 2.5px,
+      radial-gradient(circle at 20% 80%, #adb9c0 0 2px, transparent 2.5px),
+      linear-gradient(135deg, rgba(255, 255, 255, 0.5) 19.5% 20.5%, transparent 19.5% 20.5%) 20% 80% / 2.5px 2.5px,
+      radial-gradient(circle at 80% 80%, #adb9c0 0 2px, transparent 2.5px),
+      linear-gradient(135deg, rgba(255, 255, 255, 0.5) 79.5% 80.5%, transparent 79.5% 80.5%) 80% 80% / 2.5px 2.5px;
+    background-repeat: no-repeat;
+    pointer-events: none;
+  }
+
+  /* 电机位号 + 参数刻印 */
+  &::after {
+    content: '${({ $label }) => $label} · ${({ $spin }) => $spin}\\A2207 2400KV';
+    position: absolute;
+    left: 50%;
+    bottom: -32px;
+    padding: 3px 7px;
+    border: 1px solid rgba(120, 145, 152, 0.3);
+    border-radius: 4px;
+    background: rgba(10, 18, 22, 0.92);
+    color: rgba(210, 228, 234, 0.88);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    line-height: 1.4;
+    white-space: pre;
+    text-align: center;
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.5);
+    transform: translateX(-50%);
+    box-shadow: 2px 2px 6px rgba(0, 0, 0, 0.35);
+  }
+`;
+
+/* 设备卡片：统一光源投影 + AO接触阴影 + 高度分层 */
 const TwinDevice = styled.div<{ $kind: DeviceKind; $energized: boolean }>`
   position: relative;
   width: ${({ $kind }) =>
@@ -1026,12 +1500,43 @@ const TwinDevice = styled.div<{ $kind: DeviceKind; $energized: boolean }>`
   background: ${({ $kind }) => chassisStyle[$kind].bg};
   color: ${({ $kind }) => chassisStyle[$kind].text};
   box-shadow:
-    0 22px 38px rgba(2, 10, 14, 0.46),
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    /* 高度分层：GPS最高(28px)、FC/接收机中等(18px)、PDB/ESC最低(12px) */
+    ${({ $kind }) =>
+      $kind === 'gps'
+        ? '16px 28px 42px rgba(0, 0, 0, 0.52), 8px 14px 20px rgba(0, 0, 0, 0.38)'
+        : $kind === 'fc' || $kind === 'receiver'
+          ? '12px 18px 32px rgba(0, 0, 0, 0.48), 6px 10px 16px rgba(0, 0, 0, 0.32)'
+          : '8px 12px 24px rgba(0, 0, 0, 0.44), 4px 6px 12px rgba(0, 0, 0, 0.28)'},
+    inset -1px -2px 0 rgba(0, 0, 0, 0.22),
+    inset 1px 1px 0 rgba(255, 255, 255, 0.12),
     ${({ $energized }) =>
-      $energized ? '0 0 28px rgba(91, 213, 160, 0.22)' : '0 0 0 transparent'};
+      $energized
+        ? '0 0 0 1px rgba(91, 213, 160, 0.35), 0 0 28px rgba(91, 213, 160, 0.28)'
+        : '0 0 0 transparent'};
+  transition: box-shadow 0.25s ease, border-color 0.25s ease;
 
+  /* AO环境光遮蔽：底边接触阴影 */
   &::before {
+    content: '';
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: -6px;
+    height: 8px;
+    border-radius: 50%;
+    background: radial-gradient(
+      ellipse 100% 50% at 50% 50%,
+      rgba(0, 0, 0, 0.45) 0%,
+      rgba(0, 0, 0, 0.25) 40%,
+      transparent 70%
+    );
+    filter: blur(3px);
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  /* 内边框 */
+  &::after {
     content: '';
     position: absolute;
     inset: 7px;
@@ -1040,16 +1545,22 @@ const TwinDevice = styled.div<{ $kind: DeviceKind; $energized: boolean }>`
     pointer-events: none;
   }
 
+  /* PCB 类器件叠网点纹理 + 环氧树脂反光 */
+  ${({ $kind }) =>
+    $kind === 'pdb' || $kind === 'power' || $kind === 'fc'
+      ? `
+        background-image:
+          radial-gradient(ellipse 60% 40% at 30% 25%, rgba(255, 255, 255, 0.08), transparent 70%),
+          radial-gradient(rgba(255,255,255,0.045) 1px, transparent 1px),
+          ${chassisStyle[$kind].bg};
+        background-size: 100% 100%, 10px 10px, 100% 100%;
+      `
+      : ''}
+
   ${({ $kind }) =>
     $kind === 'battery'
       ? `
-        &::after {
-          content: '';
-          position: absolute;
-          inset: 18px 10px;
-          background: repeating-linear-gradient(0deg, transparent 0 30px, rgba(255,255,255,.1) 31px 33px);
-          pointer-events: none;
-        }
+        /* 电池扎带已在 TwinBatteryCells 里实现 */
       `
       : ''}
 `;
@@ -1148,6 +1659,37 @@ const TwinMicroChip = styled.span<{ $wide?: boolean }>`
   }
 `;
 
+/* 芯片运算指示：通电时中心闪烁微光 */
+const TwinChipActivity = styled.span<{ $energized: boolean }>`
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: ${({ $energized }) =>
+    $energized ? 'rgba(120, 180, 220, 0.5)' : 'rgba(80, 95, 105, 0.35)'};
+  box-shadow: ${({ $energized }) =>
+    $energized ? '0 0 8px rgba(120, 180, 220, 0.7)' : 'none'};
+  transform: translate(-50%, -50%);
+  animation: ${({ $energized }) =>
+    $energized ? 'twin-chip-pulse 1.2s ease-in-out infinite' : 'none'};
+
+  @keyframes twin-chip-pulse {
+    0%,
+    100% {
+      opacity: 0.6;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+`;
+
 const TwinLedBank = styled.span<{ $energized: boolean }>`
   position: absolute;
   top: 9px;
@@ -1161,12 +1703,40 @@ const TwinLedBank = styled.span<{ $energized: boolean }>`
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: ${({ $energized }) => ($energized ? '#62e0a7' : '#d3a244')};
-    box-shadow: ${({ $energized }) => ($energized ? '0 0 9px rgba(98,224,167,.8)' : 'none')};
+    background: ${({ $energized }) => ($energized ? '#62e0a7' : '#6a5640')};
+    box-shadow: ${({ $energized }) =>
+      $energized
+        ? '0 0 0 2px rgba(98,224,167,.18), 0 0 10px rgba(98,224,167,.85)'
+        : 'inset 0 0 0 1px rgba(0,0,0,.35)'};
+    animation: ${({ $energized }) => ($energized ? 'twin-led-breathe 1.8s ease-in-out infinite' : 'none')};
   }
 
   &::after {
-    background: ${({ $energized }) => ($energized ? '#5bb8ed' : '#52616a')};
+    background: ${({ $energized }) => ($energized ? '#5bb8ed' : '#3d4a52')};
+    box-shadow: ${({ $energized }) =>
+      $energized
+        ? '0 0 0 2px rgba(91,184,237,.16), 0 0 9px rgba(91,184,237,.75)'
+        : 'inset 0 0 0 1px rgba(0,0,0,.35)'};
+    animation-delay: 0.35s;
+  }
+
+  @keyframes twin-led-breathe {
+    0%,
+    100% {
+      filter: brightness(0.85);
+      opacity: 0.82;
+    }
+    50% {
+      filter: brightness(1.2);
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &::before,
+    &::after {
+      animation: none;
+    }
   }
 `;
 
@@ -1189,44 +1759,125 @@ const TwinOrientationArrow = styled.span`
   }
 `;
 
-const TwinHeatSink = styled.span`
+const TwinHeatSink = styled.span<{ $energized?: boolean }>`
   position: absolute;
-  inset: 9px 12px;
-  border-radius: 4px;
+  inset: 8px 11px;
+  border-radius: 5px;
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.14), transparent 28%),
-    repeating-linear-gradient(90deg, #596168 0 7px, #23282d 7px 13px);
+    linear-gradient(180deg, rgba(255, 255, 255, 0.18), transparent 30%),
+    linear-gradient(90deg, transparent 0 2px, rgba(0, 0, 0, 0.25) 2px 3px),
+    repeating-linear-gradient(90deg, #6a737a 0 6px, #2a3036 6px 11px),
+    /* 通电发热时加暗红渐变 */
+    ${({ $energized }) =>
+      $energized
+        ? 'radial-gradient(ellipse 60% 50% at 50% 50%, rgba(200, 80, 60, 0.15), transparent 70%)'
+        : 'transparent'};
   box-shadow:
-    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
-    0 6px 12px rgba(0, 0, 0, 0.28);
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.28),
+    0 6px 12px rgba(0, 0, 0, 0.3);
+
+  &::before {
+    content: 'BLHeli_32\\A40A ESC';
+    position: absolute;
+    left: 6px;
+    top: 50%;
+    color: rgba(210, 220, 226, 0.42);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 6px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    line-height: 1.5;
+    white-space: pre;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+    transform: translateY(-50%);
+  }
+
+  &::after {
+    content: 'HS';
+    position: absolute;
+    right: 5px;
+    bottom: 3px;
+    color: rgba(200, 210, 216, 0.4);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 7px;
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    text-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+  }
 `;
 
-const TwinCopperBus = styled.span`
+const TwinCopperBus = styled.span<{ $energized?: boolean }>`
   position: absolute;
-  inset: 10px 12px;
-  border: 5px solid #b97535;
+  inset: 9px 11px;
+  border: 5px solid #c4843c;
   border-radius: 14px;
+  background:
+    linear-gradient(180deg, rgba(255, 210, 150, 0.18), transparent 40%),
+    linear-gradient(145deg, #8a4e1f, #5a3014),
+    /* 通电时铜排微亮 */
+    ${({ $energized }) =>
+      $energized
+        ? 'radial-gradient(ellipse 70% 60% at 50% 50%, rgba(225, 160, 80, 0.22), transparent 75%)'
+        : 'transparent'};
   box-shadow:
     inset 0 0 0 2px #5f3418,
-    0 0 0 2px rgba(225, 153, 77, 0.18);
+    0 0 0 2px rgba(225, 153, 77, 0.18),
+    inset 1px 1px 0 rgba(255, 220, 170, 0.25),
+    inset -1px -1px 0 rgba(0, 0, 0, 0.35),
+    ${({ $energized }) => ($energized ? '0 0 12px rgba(225, 153, 77, 0.25)' : 'none')};
 
   &::before,
   &::after {
     content: '';
     position: absolute;
     top: 50%;
-    width: 32px;
-    height: 8px;
-    background: linear-gradient(#da9b58, #7a451f);
+    width: 34px;
+    height: 9px;
+    border-radius: 2px;
+    background: linear-gradient(180deg, #e0a868, #7a451f);
+    box-shadow: 1px 1px 2px rgba(0, 0, 0, 0.35);
     transform: translateY(-50%);
   }
 
   &::before {
-    left: -6px;
+    left: -7px;
   }
 
   &::after {
-    right: -6px;
+    right: -7px;
+  }
+`;
+
+/* 线束扎带环：在PDB铜排两侧绘制黄色扎带 */
+const TwinCableTie = styled.span<{ $side: 'left' | 'right' }>`
+  position: absolute;
+  ${({ $side }) => ($side === 'left' ? 'left: 6px;' : 'right: 6px;')}
+  top: 50%;
+  width: 8px;
+  height: 32px;
+  border: 2px solid #d4a83e;
+  border-radius: 4px;
+  background:
+    linear-gradient(180deg, rgba(255, 230, 140, 0.25), transparent 40%),
+    linear-gradient(180deg, #e8b84a 0%, #c49235 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 190, 0.35),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    1px 1px 2px rgba(0, 0, 0, 0.25);
+  transform: translateY(-50%);
+
+  /* 扎带纹理 */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 2px;
+    border-radius: 2px;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent 0 3px,
+      rgba(0, 0, 0, 0.15) 3px 4px
+    );
   }
 `;
 
@@ -1234,35 +1885,111 @@ const TwinGpsPatch = styled.span`
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 72px;
-  height: 44px;
-  border: 3px solid #d5d7cb;
-  border-radius: 9px;
+  width: 78px;
+  height: 48px;
+  border: 2px solid #c9cbbd;
+  border-radius: 10px;
   background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.45), transparent 42%),
-    #e8e6d5;
+    /* 陶瓷贴片天线：交叉银浆网格 */
+    linear-gradient(90deg, transparent 47%, rgba(90, 95, 88, 0.28) 48% 52%, transparent 53%),
+    linear-gradient(0deg, transparent 47%, rgba(90, 95, 88, 0.28) 48% 52%, transparent 53%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.55), transparent 46%),
+    linear-gradient(180deg, #f0efe4, #d8d6c4);
   box-shadow:
-    0 6px 12px rgba(0, 0, 0, 0.3),
-    inset 0 0 0 2px #bbbba9;
+    0 7px 14px rgba(0, 0, 0, 0.32),
+    inset 0 0 0 2px #b2b3a4,
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
   transform: translate(-50%, -50%);
+
+  &::before {
+    content: 'PATCH';
+    position: absolute;
+    left: 50%;
+    bottom: 4px;
+    color: rgba(70, 78, 72, 0.55);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 7px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    transform: translateX(-50%);
+  }
+`;
+
+/* GPS定位状态LED：搜星时慢闪、定位后常亮 */
+const TwinGpsStatusLed = styled.span<{ $energized: boolean }>`
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: ${({ $energized }) => ($energized ? '#4a9eff' : '#3a4548')};
+  box-shadow: ${({ $energized }) =>
+    $energized
+      ? '0 0 0 2px rgba(74, 158, 255, 0.25), 0 0 10px rgba(74, 158, 255, 0.7), inset 0 0 3px rgba(255, 255, 255, 0.6)'
+      : 'inset 0 0 0 1px rgba(0, 0, 0, 0.35)'};
+  animation: ${({ $energized }) => ($energized ? 'gps-lock-blink 1.5s ease-in-out infinite' : 'none')};
+
+  @keyframes gps-lock-blink {
+    0%,
+    100% {
+      opacity: 0.4;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
 `;
 
 const TwinBatteryCells = styled.span`
   position: absolute;
-  inset: 9px 10px;
+  inset: 8px 10px;
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 5px;
+  gap: 4px;
 
-  &::before,
+  /* LiPo 标签：参数 + 警告 */
+  &::before {
+    content: '⚠ LiPo 4S\\A1500mAh 14.8V\\A100C';
+    position: absolute;
+    top: -16px;
+    left: 6px;
+    padding: 3px 6px;
+    border: 1.5px solid rgba(220, 60, 60, 0.6);
+    border-radius: 4px;
+    background:
+      linear-gradient(180deg, rgba(255, 80, 80, 0.22), rgba(200, 50, 50, 0.18)),
+      rgba(30, 10, 10, 0.85);
+    color: rgba(255, 190, 190, 0.95);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 7px;
+    font-weight: 800;
+    line-height: 1.35;
+    letter-spacing: 0.4px;
+    white-space: pre;
+    text-shadow: 0 0 4px rgba(255, 60, 60, 0.7);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 100, 100, 0.25),
+      0 6px 10px rgba(0, 0, 0, 0.28);
+    z-index: 2;
+  }
+
+  /* 4格电池单元 + 横向扎带 */
   &::after {
     content: '';
-    grid-column: span 2;
+    grid-column: span 4;
     border-radius: 5px;
-    background: linear-gradient(145deg, #3b4f93, #172252);
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.12), transparent 40%),
+      linear-gradient(145deg, #3f569e, #15204e);
     box-shadow:
       inset 0 0 0 2px rgba(255, 255, 255, 0.08),
-      0 5px 9px rgba(0, 0, 0, 0.24);
+      0 5px 9px rgba(0, 0, 0, 0.24),
+      inset 0 0 0 8px rgba(220, 180, 60, 0.75);
   }
 `;
 
@@ -1270,22 +1997,68 @@ const TwinRadioTrace = styled.span`
   position: absolute;
   inset: 10px;
   background:
-    radial-gradient(circle at 17% 50%, #bd8240 0 5px, transparent 6px),
-    radial-gradient(circle at 83% 50%, #bd8240 0 5px, transparent 6px),
-    linear-gradient(90deg, transparent 12%, #a26c32 13% 15%, transparent 16% 84%, #a26c32 85% 87%, transparent 88%);
+    radial-gradient(circle at 17% 50%, #d0944a 0 5px, #7a4e20 6px 7px, transparent 8px),
+    radial-gradient(circle at 83% 50%, #d0944a 0 5px, #7a4e20 6px 7px, transparent 8px),
+    linear-gradient(
+      90deg,
+      transparent 12%,
+      #a26c32 13% 15%,
+      transparent 16% 84%,
+      #a26c32 85% 87%,
+      transparent 88%
+    ),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 50%);
+
+  &::after {
+    content: 'RF';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    color: rgba(210, 180, 120, 0.45);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    transform: translate(-50%, -50%);
+  }
 `;
 
 const TwinPowerShunt = styled.span`
   position: absolute;
   top: 50%;
   left: 50%;
-  width: 88px;
-  height: 22px;
-  border: 3px solid #aeb8bb;
+  width: 92px;
+  height: 24px;
+  border: 2px solid #b6c0c3;
   border-radius: 5px;
-  background: linear-gradient(90deg, #6f777c, #d6dcde 35% 65%, #6f777c);
-  box-shadow: 0 6px 10px rgba(0, 0, 0, 0.28);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.35), transparent 40%),
+    linear-gradient(90deg, #5f676c, #dbe1e3 32% 68%, #5f676c);
+  box-shadow:
+    0 6px 10px rgba(0, 0, 0, 0.3),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.18);
   transform: translate(-50%, -50%);
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    width: 10px;
+    height: 10px;
+    border: 2px solid #8a9498;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #eef2f3, #7a8488);
+    transform: translateY(-50%);
+  }
+
+  &::before {
+    left: 6px;
+  }
+
+  &::after {
+    right: 6px;
+  }
 `;
 
 const TwinConnectionState = styled.div<{ $energized: boolean }>`
@@ -1296,24 +2069,38 @@ const TwinConnectionState = styled.div<{ $energized: boolean }>`
   justify-content: space-between;
   gap: 6px;
   margin: 0 10px 5px;
-  padding: 3px 6px;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.24);
-  color: rgba(235, 245, 248, 0.72);
+  padding: 4px 7px;
+  border: 1px solid
+    ${({ $energized }) =>
+      $energized ? 'rgba(91, 213, 160, 0.28)' : 'rgba(255, 255, 255, 0.08)'};
+  border-radius: 5px;
+  background: ${({ $energized }) =>
+    $energized ? 'rgba(20, 55, 42, 0.45)' : 'rgba(0, 0, 0, 0.28)'};
+  color: rgba(235, 245, 248, 0.78);
   font-size: 9px;
 
   &::before {
     content: '';
-    width: 6px;
-    height: 6px;
+    width: 7px;
+    height: 7px;
     flex: 0 0 auto;
     border-radius: 50%;
     background: ${({ $energized }) => ($energized ? '#5ce0a5' : '#dba348')};
-    box-shadow: ${({ $energized }) => ($energized ? '0 0 11px rgba(92,224,165,.8)' : 'none')};
+    box-shadow: ${({ $energized }) =>
+      $energized
+        ? '0 0 0 2px rgba(92,224,165,.16), 0 0 11px rgba(92,224,165,.8)'
+        : '0 0 0 2px rgba(219,163,72,.12)'};
   }
 
   span:first-of-type {
     flex: 1;
+  }
+
+  span:last-of-type {
+    color: rgba(210, 228, 234, 0.55);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 8px;
+    letter-spacing: 0.3px;
   }
 `;
 
@@ -1341,26 +2128,59 @@ const TwinPortRow = styled.div<{
   $dim: boolean;
 }>`
   position: relative;
-  min-height: 24px;
+  min-height: 26px;
   display: grid;
-  grid-template-columns: ${({ $side }) => ($side === 'left' ? '14px minmax(0, 1fr)' : 'minmax(0, 1fr) 14px')};
+  grid-template-columns: ${({ $side }) =>
+    $side === 'left' ? '14px minmax(0, 1fr)' : 'minmax(0, 1fr) 14px'};
   align-items: center;
   gap: 3px;
-  padding: 3px 4px;
+  padding: 3px 5px;
   border: 1px solid
-    ${({ $active, $target }) =>
-      $active ? '#efc866' : $target ? '#65d79b' : 'rgba(221, 232, 236, 0.17)'};
-  border-radius: 3px;
-  background: ${({ $active, $target }) =>
-    $active ? 'rgba(239, 200, 102, 0.15)' : $target ? 'rgba(101, 215, 155, 0.14)' : '#dce5e8'};
+    ${({ $active, $target, $used }) =>
+      $active
+        ? '#efc866'
+        : $target
+          ? '#65d79b'
+          : $used
+            ? 'rgba(91, 213, 160, 0.55)'
+            : 'rgba(90, 105, 112, 0.35)'};
+  border-radius: 4px;
+  background: ${({ $active, $target, $used }) =>
+    $active
+      ? 'linear-gradient(180deg, rgba(255, 230, 150, 0.35), rgba(239, 200, 102, 0.18))'
+      : $target
+        ? 'linear-gradient(180deg, rgba(140, 235, 185, 0.32), rgba(101, 215, 155, 0.16))'
+        : $used
+          ? 'linear-gradient(180deg, #e8f4ee, #cfdfe4)'
+          : 'linear-gradient(180deg, #eef3f5, #d4dde1)'};
   color: #1a2b34;
   opacity: ${({ $dim }) => ($dim ? 0.28 : 1)};
   box-shadow:
-    inset 0 -2px 0 rgba(91, 108, 116, 0.18),
-    ${({ $used }) =>
-      $used ? '0 0 0 1px rgba(91, 213, 160, 0.6)' : '0 0 0 transparent'};
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -2px 0 rgba(91, 108, 116, 0.16),
+    ${({ $used }) => ($used ? '0 0 0 1px rgba(91, 213, 160, 0.45)' : '0 0 0 transparent')};
   font-size: 8.5px;
   font-weight: 760;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    opacity 0.15s ease;
+
+  /* 端口焊点：金色小圆点模拟PCB焊盘 */
+  &::before {
+    content: '';
+    position: absolute;
+    ${({ $side }) => ($side === 'left' ? 'left: 14px;' : 'right: 14px;')}
+    top: 50%;
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #f5d98a, #c49835 70%);
+    box-shadow:
+      0 0 0 1px rgba(160, 110, 40, 0.45),
+      inset 0 0 1px rgba(255, 255, 255, 0.55);
+    transform: translateY(-50%);
+  }
 
   span[data-port-copy] {
     overflow: hidden;
@@ -1370,18 +2190,46 @@ const TwinPortRow = styled.div<{
   }
 `;
 
+/* JST 式接插件：壳体 + 彩色线芯针 + 锁扣 */
 const TwinConnector = styled.span<{ $tone: string; $used: boolean }>`
-  width: 13px;
-  height: 16px;
+  position: relative;
+  width: 14px;
+  height: 18px;
   display: block;
-  border: 1.5px solid #5e6a70;
-  border-radius: 2px 2px 4px 4px;
+  border: 1.5px solid #4e5a60;
+  border-radius: 2px 2px 5px 5px;
   background:
-    linear-gradient(${({ $tone }) => $tone}, ${({ $tone }) => $tone}) center 3px / 4px 7px no-repeat,
-    linear-gradient(#f7fafb, #c4cfd3);
+    linear-gradient(${({ $tone }) => $tone}, ${({ $tone }) => $tone}) center 4px / 5px 8px no-repeat,
+    linear-gradient(180deg, #f4f7f8 0%, #c8d2d6 55%, #aeb8bc 100%);
   box-shadow:
-    inset 0 -3px 0 rgba(75, 88, 95, 0.18),
-    ${({ $used, $tone }) => ($used ? `0 0 10px ${$tone}` : 'none')};
+    inset 0 -4px 0 rgba(55, 66, 72, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    ${({ $used, $tone }) => ($used ? `0 0 0 1px ${$tone}, 0 0 10px ${$tone}` : 'none')};
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: 1px;
+    left: 50%;
+    width: 6px;
+    height: 3px;
+    border-radius: 0 0 2px 2px;
+    background: #6a767c;
+    transform: translateX(-50%);
+  }
+
+  &::after {
+    content: '';
+    position: absolute;
+    bottom: -3px;
+    left: 50%;
+    width: 4px;
+    height: 4px;
+    border-radius: 1px;
+    background: ${({ $tone }) => $tone};
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+    transform: translateX(-50%);
+  }
 `;
 
 const TaskList = styled.div`
@@ -1606,15 +2454,57 @@ const WiringNode = ({ data }: NodeProps<WiringNodeData>) => {
   );
 };
 
-const TwinFrameNode = () => (
-  <TwinFrameSurface aria-label="Quad X 数字孪生机架">
-    <TwinCenterPlate aria-hidden="true" />
-    <TwinMotorStation $x="left" $y="top" aria-hidden="true" />
-    <TwinMotorStation $x="right" $y="top" aria-hidden="true" />
-    <TwinMotorStation $x="left" $y="bottom" aria-hidden="true" />
-    <TwinMotorStation $x="right" $y="bottom" aria-hidden="true" />
-  </TwinFrameSurface>
-);
+// PX4 Quad X 电机映射：前左 CCW=3、前右 CW=1、后左 CW=2、后右 CCW=4
+// 中心分层由 FC/PDB 设备卡片自身位置表达，不再叠额外托盘标签，避免遮挡接线
+const TwinFrameNode = ({ data }: NodeProps<{ energized?: boolean }>) => {
+  const energized = Boolean(data?.energized);
+  return (
+    <TwinFrameSurface aria-label="Quad X 数字孪生机架（无桨）">
+      <TwinArm $rotate={36} aria-hidden="true" />
+      <TwinArm $rotate={-36} aria-hidden="true" />
+      <TwinHubJoint $rotate={36} aria-hidden="true" />
+      <TwinHubJoint $rotate={-36} aria-hidden="true" />
+      <TwinCenterPlate aria-hidden="true" />
+      <TwinFrontLabel>FRONT</TwinFrontLabel>
+      <TwinMotorMount $x="left" $y="top" aria-hidden="true" />
+      <TwinMotorMount $x="right" $y="top" aria-hidden="true" />
+      <TwinMotorMount $x="left" $y="bottom" aria-hidden="true" />
+      <TwinMotorMount $x="right" $y="bottom" aria-hidden="true" />
+      <TwinMotorStation
+        $x="left"
+        $y="top"
+        $label="M3"
+        $spin="CCW"
+        $energized={energized}
+        aria-hidden="true"
+      />
+      <TwinMotorStation
+        $x="right"
+        $y="top"
+        $label="M1"
+        $spin="CW"
+        $energized={energized}
+        aria-hidden="true"
+      />
+      <TwinMotorStation
+        $x="left"
+        $y="bottom"
+        $label="M2"
+        $spin="CW"
+        $energized={energized}
+        aria-hidden="true"
+      />
+      <TwinMotorStation
+        $x="right"
+        $y="bottom"
+        $label="M4"
+        $spin="CCW"
+        $energized={energized}
+        aria-hidden="true"
+      />
+    </TwinFrameSurface>
+  );
+};
 
 function TwinHardwareDetails({ kind, energized }: { kind: DeviceKind; energized: boolean }) {
   return (
@@ -1623,31 +2513,37 @@ function TwinHardwareDetails({ kind, energized }: { kind: DeviceKind; energized:
         <>
           <TwinOrientationArrow>↑<small>FRONT</small></TwinOrientationArrow>
           <TwinMicroChip $wide />
+          <TwinChipActivity $energized={energized} />
           <TwinLedBank $energized={energized} />
         </>
       ) : null}
       {kind === 'pdb' ? (
         <>
-          <TwinCopperBus />
+          <TwinCopperBus $energized={energized} />
+          <TwinCableTie $side="left" />
+          <TwinCableTie $side="right" />
           <TwinMicroChip />
+          <TwinChipActivity $energized={energized} />
           <TwinLedBank $energized={energized} />
         </>
       ) : null}
       {kind === 'esc' ? (
         <>
-          <TwinHeatSink />
+          <TwinHeatSink $energized={energized} />
           <TwinLedBank $energized={energized} />
         </>
       ) : null}
       {kind === 'power' ? (
         <>
           <TwinPowerShunt />
+          <TwinCableTie $side="left" />
           <TwinLedBank $energized={energized} />
         </>
       ) : null}
       {kind === 'gps' ? (
         <>
           <TwinGpsPatch />
+          <TwinGpsStatusLed $energized={energized} />
           <TwinLedBank $energized={energized} />
         </>
       ) : null}
@@ -1661,6 +2557,7 @@ function TwinHardwareDetails({ kind, energized }: { kind: DeviceKind; energized:
         <>
           <TwinRadioTrace />
           <TwinMicroChip />
+          <TwinChipActivity $energized={energized} />
           <TwinLedBank $energized={energized} />
         </>
       ) : null}
@@ -1776,7 +2673,47 @@ const wireGauge: Record<CircuitPortType, number> = {
   'i2c-scl': 3.5,
 };
 
-// 线缆用双层描边模拟：深色绝缘外皮打底，上面叠一层带颜色的线芯高光。
+/**
+ * 机臂槽走线：优先贴 ±36° 机臂方向，避免斜穿中心堆叠。
+ * 使用标准三次贝塞尔，中段沿机臂法向错层（lane）。
+ */
+function getArmChannelPath(
+  sourceX: number,
+  sourceY: number,
+  targetX: number,
+  targetY: number,
+  lane: number
+) {
+  const dx = targetX - sourceX;
+  const dy = targetY - sourceY;
+  const len = Math.hypot(dx, dy) || 1;
+  // 选择更接近的机臂倾角（+36° 或 -36°）
+  const armA = (36 * Math.PI) / 180;
+  const armB = (-36 * Math.PI) / 180;
+  const align = (angle: number) => {
+    const ax = Math.cos(angle);
+    const ay = Math.sin(angle);
+    return Math.abs((dx / len) * ax + (dy / len) * ay);
+  };
+  const arm = align(armA) >= align(armB) ? armA : armB;
+  // 线从 source 指向 target 时，取与位移同向的机臂单位向量
+  const dir = (dx / len) * Math.cos(arm) + (dy / len) * Math.sin(arm) >= 0 ? 1 : -1;
+  const ax = Math.cos(arm) * dir;
+  const ay = Math.sin(arm) * dir;
+  // 法向（左侧），用于 lane 并排
+  const px = -ay;
+  const py = ax;
+  const laneShift = lane * 14;
+  const pull = Math.min(140, len * 0.22);
+  const c1x = sourceX + ax * pull + px * laneShift;
+  const c1y = sourceY + ay * pull + py * laneShift;
+  const c2x = targetX - ax * pull + px * laneShift;
+  const c2y = targetY - ay * pull + py * laneShift;
+  return `M ${sourceX},${sourceY} C ${c1x},${c1y} ${c2x},${c2y} ${targetX},${targetY}`;
+}
+
+// 线缆用多层描边模拟：投影 → 绝缘外皮 → 彩色线芯 → 顶部高光；
+// 仿真模式：动力线与 PWM 走机臂槽，短距通信线保留直角折线。
 const CircuitEdge = ({
   id,
   sourceX,
@@ -1796,59 +2733,107 @@ const CircuitEdge = ({
   const core = (style?.stroke as string) ?? wireColors[wireType];
   const gauge = wireGauge[wireType] ?? 4;
   const width = dim ? Math.max(2, gauge * 0.6) : gauge;
-  const [path] = getSmoothStepPath({
-    sourceX,
-    sourceY: sourceY + lane * 12,
-    targetX,
-    targetY: targetY + lane * 12,
-    sourcePosition,
-    targetPosition,
-    borderRadius: 18,
-    offset: 26 + Math.abs(lane) * 14,
-  });
+  // 跨距较大的动力/PWM 线必须贴机臂，否则会斜穿中心盖住 FC/PDB
+  const span = Math.hypot(targetX - sourceX, targetY - sourceY);
+  const armWire =
+    wireType === 'vbat' ||
+    wireType === 'power-ground' ||
+    wireType === 'pwm' ||
+    wireType === 'regulated-5v' ||
+    wireType === 'signal-ground';
+  const armRouted = twin && armWire && span > 220;
+  const path = armRouted
+    ? getArmChannelPath(sourceX, sourceY, targetX, targetY, lane)
+    : getSmoothStepPath({
+        sourceX,
+        sourceY,
+        targetX,
+        targetY,
+        sourcePosition,
+        targetPosition,
+        borderRadius: twin ? 22 : 18,
+        offset: (twin ? 36 : 26) + Math.abs(lane) * (twin ? 16 : 14),
+      })[0];
   const opacity = dim ? 0.26 : 1;
+  const powerWire = wireType === 'vbat' || wireType === 'power-ground';
   return (
     <g
       style={{
         opacity,
-        filter: twin && energized ? `drop-shadow(0 0 5px ${core})` : undefined,
+        filter: twin && energized ? `drop-shadow(0 0 6px ${core})` : undefined,
       }}
     >
+      {/* 地面投影，让线束浮在机架上方 */}
+      {twin ? (
+        <path
+          d={path}
+          fill="none"
+          stroke="rgba(0,0,0,0.38)"
+          strokeWidth={width + 5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          transform="translate(1.5, 2.5)"
+          pointerEvents="none"
+        />
+      ) : null}
       {/* 绝缘外皮 */}
       <path
         d={path}
         fill="none"
-        stroke="#0c1a24"
-        strokeWidth={width + 3}
+        stroke={twin ? '#0a141a' : '#0c1a24'}
+        strokeWidth={width + 3.5}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      {/* 彩色线芯 */}
+      {/* 彩色线芯：动力线通电发热时叠加微红渐变 */}
       <BaseEdge
         id={id}
         path={path}
-        style={{ ...style, stroke: core, strokeWidth: width, opacity: 1 }}
+        style={{
+          ...style,
+          stroke: twin && energized && powerWire ? `url(#power-heat-${id})` : core,
+          strokeWidth: width,
+          opacity: 1,
+        }}
       />
+      {/* 动力线通电发热渐变定义 */}
+      {twin && energized && powerWire ? (
+        <defs>
+          <linearGradient id={`power-heat-${id}`}>
+            <stop offset="0%" stopColor={core} />
+            <stop offset="50%" stopColor={core} stopOpacity={0.95}>
+              <animate
+                attributeName="stop-color"
+                values={`${core};#d84848;${core}`}
+                dur="2.5s"
+                repeatCount="indefinite"
+              />
+            </stop>
+            <stop offset="100%" stopColor={core} />
+          </linearGradient>
+        </defs>
+      ) : null}
       {/* 顶部高光，制造圆柱线缆的立体感 */}
       <path
         d={path}
         fill="none"
-        stroke="rgba(255,255,255,0.4)"
+        stroke="rgba(255,255,255,0.42)"
         strokeWidth={Math.max(1, width * 0.28)}
         strokeLinecap="round"
         strokeLinejoin="round"
         transform="translate(0,-1)"
+        pointerEvents="none"
       />
       {twin && energized ? (
         <path
           className="twin-current-flow"
           d={path}
           fill="none"
-          stroke="rgba(255,255,255,0.82)"
-          strokeWidth={Math.max(1.5, width * 0.24)}
+          stroke="rgba(255,255,255,0.88)"
+          strokeWidth={Math.max(1.5, width * 0.26)}
           strokeLinecap="round"
           strokeLinejoin="round"
-          strokeDasharray="4 10"
+          strokeDasharray="5 11"
           pointerEvents="none"
         />
       ) : null}
@@ -1876,17 +2861,28 @@ const stagePositions: Record<string, Record<string, { x: number; y: number }>> =
     esc2: { x: 40, y: 900 },
     esc4: { x: 1260, y: 900 },
   },
-  'final-inspection': { battery: { x: 100, y: 210 }, pdb: { x: 600, y: 210 } },
+  'final-inspection': { battery: { x: 250, y: 280 }, pdb: { x: 750, y: 280 } },
 };
 
+/*
+ * 仿真布局：机头朝上。
+ * ESC 放在「电机座与中心之间」的机臂中段，完全避开电机位号标签。
+ */
 const twinStagePositions: Record<string, Record<string, { x: number; y: number }>> = {
   wiring: {
-    ...stagePositions.wiring,
-    gps: { x: 645, y: 8 },
-    controller: { x: 615, y: 300 },
-    'power-module': { x: 220, y: 600 },
-    receiver: { x: 1098, y: 610 },
-    pdb: { x: 625, y: 850 },
+    gps: { x: 638, y: 25 },
+    // 前左 M3 / 前右 M1：往内收，完全避开电机标签
+    esc3: { x: 200, y: 240 },
+    esc1: { x: 1040, y: 240 },
+    // 中心：FC 上、PDB 下
+    controller: { x: 612, y: 310 },
+    pdb: { x: 620, y: 780 },
+    // 侧舱
+    'power-module': { x: 170, y: 530 },
+    receiver: { x: 1100, y: 530 },
+    // 后左 M2 / 后右 M4：往内收，避开电机标签
+    esc2: { x: 200, y: 850 },
+    esc4: { x: 1040, y: 850 },
   },
   'final-inspection': stagePositions['final-inspection'],
 };
@@ -1911,6 +2907,7 @@ function buildStageNodes(
       x: (componentIndex % 3) * 360 + 40,
       y: Math.floor(componentIndex / 3) * 360 + 60,
     };
+    // 设备节点保持中等层级；连线用更高 zIndex 浮在上方，避免被卡片遮盖
     return [
       {
         id: component.id,
@@ -1946,7 +2943,7 @@ function buildStageNodes(
       selectable: false,
       connectable: false,
       zIndex: -2,
-      data: {},
+      data: { energized },
     },
     ...componentNodes,
   ];
@@ -1987,7 +2984,15 @@ function buildStageEdges(
         className: signal && !dim ? 'signal-flow' : undefined,
         data: { lane, wireType: rule.wireType, dim, presentationMode, energized },
         style: { stroke: wireColors[rule.wireType] },
-        zIndex: dim ? 1 : 2 + Math.abs(lane),
+        // 仿真视图连线必须高于设备节点（z=2），否则会被卡片盖住
+        zIndex:
+          presentationMode === 'digital-twin'
+            ? dim
+              ? 3
+              : 12 + Math.abs(lane)
+            : dim
+              ? 1
+              : 2 + Math.abs(lane),
       },
     ];
   });
@@ -2026,6 +3031,7 @@ function CircuitTraining({
   const [sourcePortId, setSourcePortId] = useState('');
   const [targetPortId, setTargetPortId] = useState('');
   const [drawerView, setDrawerView] = useState<DrawerView | null>(null);
+  const [tasksDropdownOpen, setTasksDropdownOpen] = useState(false);
   const [inspectionDialogOpen, setInspectionDialogOpen] = useState(false);
   const [resultDialogDismissed, setResultDialogDismissed] = useState(false);
   const overlayRef = useRef<HTMLElement>(null);
@@ -2255,12 +3261,13 @@ function CircuitTraining({
     setConnectedRuleIds((current) =>
       current.includes(result.rule.id) ? current : [...current, result.rule.id]
     );
-    setFeedback({
-      tone: 'success',
-      title: `${result.title} · ${result.rule.instruction}`,
-      explanation: result.explanation,
-      risk: result.risk,
-    });
+    // 连线成功时不显示反馈弹框，避免干扰操作
+    // setFeedback({
+    //   tone: 'success',
+    //   title: `${result.title} · ${result.rule.instruction}`,
+    //   explanation: result.explanation,
+    //   risk: result.risk,
+    // });
     setActiveSourcePortId(null);
     setSourcePortId('');
     setTargetPortId('');
@@ -2388,9 +3395,9 @@ function CircuitTraining({
         }
         progress={{
           ariaLabel: '电路训练进度',
-          label: `当前：${mode === 'wiring' ? (focusGroup ? focusGroup.shortTitle : '整机布线') : activeStage.shortTitle}`,
+          label: `${activeStage.shortTitle}：${stageComplete ? '已完成' : phaseProgressLabel}`,
           value: progress,
-          detail: `${phaseProgressLabel} · 总进度 ${progress}%`,
+          detail: `总进度 ${progress}% · ${mode === 'wiring' && focusGroup ? `${focusGroup.shortTitle}系统` : ''}`,
         }}
       />
 
@@ -2444,20 +3451,21 @@ function CircuitTraining({
               zoomOnDoubleClick={false}
             >
               <Background
-                color={presentationMode === 'digital-twin' ? '#426b68' : '#b9cbd6'}
-                gap={presentationMode === 'digital-twin' ? 48 : 24}
+                color={presentationMode === 'digital-twin' ? 'rgba(85, 115, 121, 0.08)' : '#b9cbd6'}
+                gap={presentationMode === 'digital-twin' ? 40 : 24}
                 size={1}
-                variant={
-                  presentationMode === 'digital-twin'
-                    ? BackgroundVariant.Lines
-                    : BackgroundVariant.Dots
-                }
+                variant={BackgroundVariant.Dots}
               />
               <Controls showInteractive={false} position="bottom-right" />
             </ReactFlow>
           </ReactFlowProvider>
 
-          <StageHud>
+          <StageHud
+            type="button"
+            aria-label="查看任务列表"
+            aria-expanded={tasksDropdownOpen}
+            onClick={() => setTasksDropdownOpen(!tasksDropdownOpen)}
+          >
             <div>
               <strong>
                 {mode === 'wiring' && focusGroup
@@ -2478,6 +3486,7 @@ function CircuitTraining({
                 disabled={!wiringComplete}
                 title={wiringComplete ? '打开上电前检查' : '完成全部断电布线后可用'}
                 onClick={(event) => {
+                  event.stopPropagation();
                   lastTriggerRef.current = event.currentTarget;
                   changeMode('inspection');
                 }}
@@ -2491,6 +3500,7 @@ function CircuitTraining({
                 type="button"
                 variant="secondary"
                 onClick={(event) => {
+                  event.stopPropagation();
                   lastTriggerRef.current = event.currentTarget;
                   setInspectionDialogOpen(true);
                 }}
@@ -2499,6 +3509,41 @@ function CircuitTraining({
               </CompactButton>
             ) : null}
           </StageHud>
+
+          {tasksDropdownOpen ? (
+            <StageTasksDropdown>
+              <h3 style={{ margin: '0 0 12px', fontSize: '14px', fontWeight: 700 }}>
+                {activeStage.id === 'wiring'
+                  ? focusGroup
+                    ? `${focusGroup.title}任务`
+                    : '整机布线任务'
+                  : '本阶段任务'}
+              </h3>
+              <p style={{ margin: '0 0 12px', fontSize: '12px', color: '#546e7a' }}>
+                {activeStage.id === 'wiring'
+                  ? focusGroup
+                    ? `${focusGroup.shortTitle}系统 ${viewProgressLabel}，其他系统仍可随时接线。`
+                    : `整机 ${viewProgressLabel} 条连接，可按任意顺序自由布线。`
+                  : '安全与最终检查是接电操作的强制门禁。'}
+              </p>
+              <TaskList>
+                {taskRules.map((rule) => (
+                  <TaskRow key={rule.id}>
+                    <TaskState $done={connectedSet.has(rule.id)}>
+                      {connectedSet.has(rule.id) ? (
+                        <Check size={14} weight="bold" />
+                      ) : (
+                        <PlugsConnected size={14} />
+                      )}
+                    </TaskState>
+                    <div>
+                      <strong>{rule.instruction}</strong>
+                    </div>
+                  </TaskRow>
+                ))}
+              </TaskList>
+            </StageTasksDropdown>
+          ) : null}
 
           {mode === 'wiring' ? (
             <GroupTabs role="tablist" aria-label="聚焦子系统">
@@ -2559,18 +3604,6 @@ function CircuitTraining({
             <ToolButton
               type="button"
               variant="ghost"
-              $active={drawerView === 'tasks'}
-              aria-label="当前任务"
-              title="当前任务"
-              aria-controls="circuit-workbench-overlay"
-              aria-expanded={drawerView === 'tasks'}
-              onClick={(event) => openDrawer('tasks', event.currentTarget)}
-            >
-              <ListChecks weight="bold" aria-hidden="true" />
-            </ToolButton>
-            <ToolButton
-              type="button"
-              variant="ghost"
               $active={drawerView === 'connector'}
               aria-label="端口选择接线"
               title="端口选择接线"
@@ -2579,18 +3612,6 @@ function CircuitTraining({
               onClick={(event) => openDrawer('connector', event.currentTarget)}
             >
               <PlugsConnected weight="bold" aria-hidden="true" />
-            </ToolButton>
-            <ToolButton
-              type="button"
-              variant="ghost"
-              $active={drawerView === 'reference'}
-              aria-label="图例与说明"
-              title="图例与说明"
-              aria-controls="circuit-workbench-overlay"
-              aria-expanded={drawerView === 'reference'}
-              onClick={(event) => openDrawer('reference', event.currentTarget)}
-            >
-              <Info weight="bold" aria-hidden="true" />
             </ToolButton>
           </ToolDock>
 
@@ -2636,17 +3657,43 @@ function CircuitTraining({
           </ActionDock>
 
           {presentationMode === 'digital-twin' ? (
-            <TwinStatusHud aria-live="polite">
-              <TwinStatusLight
-                $active={twinWorkbenchState.active}
-                $warning={twinWorkbenchState.warning}
-                aria-hidden="true"
-              />
-              <div>
-                <strong>数字孪生工位 · {twinWorkbenchState.label}</strong>
-                <small>{twinWorkbenchState.detail}</small>
-              </div>
-            </TwinStatusHud>
+            <>
+              <TwinStatusHud aria-live="polite">
+                <TwinStatusHeader>
+                  <TwinStatusLight
+                    $active={twinWorkbenchState.active}
+                    $warning={twinWorkbenchState.warning}
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <strong>数字孪生工位 · {twinWorkbenchState.label}</strong>
+                    <small>{twinWorkbenchState.detail}</small>
+                  </div>
+                </TwinStatusHeader>
+              </TwinStatusHud>
+
+              <TwinLegendPanel>
+                <h4>线缆类型图例</h4>
+                <ul>
+                  <li>
+                    <TwinLegendSwatch $color="#d84444" />
+                    动力主电（VBat）
+                  </li>
+                  <li>
+                    <TwinLegendSwatch $color="#2a2c30" />
+                    地线（GND）
+                  </li>
+                  <li>
+                    <TwinLegendSwatch $color="#efc750" />
+                    信号线（PWM/SBUS）
+                  </li>
+                  <li>
+                    <TwinLegendSwatch $color="#e67c38" />
+                    5V电源
+                  </li>
+                </ul>
+              </TwinLegendPanel>
+            </>
           ) : null}
 
           {feedback ? (
@@ -2654,6 +3701,13 @@ function CircuitTraining({
               $twin={presentationMode === 'digital-twin'}
               aria-live={feedback.tone === 'danger' ? 'assertive' : 'polite'}
             >
+              <FeedbackCloseButton
+                type="button"
+                aria-label="关闭反馈提示"
+                onClick={() => setFeedback(null)}
+              >
+                <X size={16} weight="bold" />
+              </FeedbackCloseButton>
               <StatusBadge tone={feedback.tone}>{feedback.title}</StatusBadge>
               <div>{feedback.explanation}</div>
               {feedback.risk ? (
