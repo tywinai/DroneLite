@@ -18,6 +18,49 @@ DroneLite 是面向无人机应用技术专业的 Web 端虚拟实训平台，�
 
 ## 本地启动
 
+### 开发阶段一键运行（推荐）
+
+macOS / Linux：
+
+```bash
+./start-dev.sh
+```
+
+Windows：
+
+```powershell
+.\start-dev.ps1
+```
+
+首次启动会自动检查依赖和 `.env`，启动 PostgreSQL，执行增量迁移和本地账号 seed，再依次启动后端与前端。运行状态和日志保存在 `.run/`（已忽略）。
+
+Vite 和 `tsx watch` 会自动处理前端 HMR 与后端源码重载，普通代码修改无需手动重启。修改环境变量、依赖或需要彻底重启时使用：
+
+```bash
+./restart-dev.sh
+```
+
+Windows 对应 `.\restart-dev.ps1`。快速重启会检查依赖变化、执行增量迁移，但默认跳过 seed。停止服务：
+
+```bash
+./stop-dev.sh
+```
+
+Windows 对应 `.\stop-dev.ps1`。数据库容器默认保持运行，以缩短下一次启动时间；需要停止数据库时单独执行 `docker compose stop db`。
+
+查看当前状态可运行 `./status-dev.sh`，Windows 使用 `.\status-dev.ps1`。
+
+常用选项：
+
+```text
+--install      强制重新安装依赖
+--seed         快速重启时也刷新本地教学账号
+--skip-seed    完整启动时跳过 seed
+--no-docker    使用 DATABASE_URL 指向的已有数据库
+```
+
+### 手动启动
+
 1. 安装依赖：
 
 ```bash

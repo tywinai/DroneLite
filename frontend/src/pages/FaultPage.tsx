@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import styled from '@emotion/styled';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowCounterClockwise, Circuitry, Cube, ListBullets, X } from '@phosphor-icons/react';
+import { ArrowCounterClockwise, ArrowLeft, Circuitry, Cube, ListBullets, X } from '@phosphor-icons/react';
 import {
   Button,
   EmptyState,
@@ -66,34 +66,26 @@ const ToolbarRow = styled.div`
   min-width: 0;
   align-items: center;
   justify-content: space-between;
-  gap: ${({ theme }) => theme.spacing[3]};
-  padding: 0 2px;
+  gap: ${({ theme }) => theme.spacing[2]};
 
   @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
-    align-items: stretch;
-    flex-wrap: wrap;
+    overflow-x: auto;
   }
 `;
 
 const ToolbarGroup = styled(Inline)`
-  gap: ${({ theme }) => theme.spacing[2]};
-  flex-wrap: wrap;
+  flex: 0 0 auto;
+  gap: 4px;
 `;
 
-const CaseButton = styled(Button)`
-  min-height: 36px;
-  padding-inline: ${({ theme }) => theme.spacing[3]};
-  font-size: 13px;
-`;
-
-const ResetButton = styled(IconButton)`
-  width: 36px;
-  min-height: 36px;
-  height: 36px;
+const ToolbarIconButton = styled(IconButton)`
+  width: 32px;
+  min-height: 32px;
+  height: 32px;
 
   svg {
-    width: 18px;
-    height: 18px;
+    width: 17px;
+    height: 17px;
   }
 `;
 
@@ -105,14 +97,14 @@ const StagePanel = styled.div`
 `;
 
 const StageViewport = styled.div`
-  height: clamp(520px, 67vh, 760px);
-  min-height: 520px;
+  height: clamp(600px, 75vh, 820px);
+  min-height: 600px;
   border-radius: ${({ theme }) => theme.radii.md};
   overflow: hidden;
 
   @media (max-width: 1100px) {
-    height: clamp(440px, 62vh, 680px);
-    min-height: 440px;
+    height: clamp(520px, 68vh, 700px);
+    min-height: 520px;
   }
 
   @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
@@ -139,6 +131,12 @@ const FlowColumn = styled(Stack)`
 `;
 
 const WorkbenchStage = styled.div`
+  display: grid;
+  gap: ${({ theme }) => theme.spacing[3]};
+  min-width: 0;
+`;
+
+const StageSurface = styled.div`
   position: relative;
   min-width: 0;
 `;
@@ -163,6 +161,14 @@ const ConsoleDock = styled.div`
     right: 12px;
     bottom: 12px;
   }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    position: static;
+    width: 100%;
+    margin-top: ${({ theme }) => theme.spacing[2]};
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    box-shadow: none;
+  }
 `;
 
 const ConsoleButton = styled.button<{ active: boolean }>`
@@ -183,29 +189,17 @@ const ConsoleButton = styled.button<{ active: boolean }>`
 `;
 
 const ConsoleDrawer = styled.aside`
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  bottom: 72px;
-  z-index: 4;
   display: grid;
   align-content: start;
   min-width: 0;
-  width: min(420px, calc(100% - 32px));
+  width: 100%;
+  max-height: min(520px, 68vh);
   gap: ${({ theme }) => theme.spacing[3]};
   overflow: auto;
-  padding: ${({ theme }) => theme.spacing[3]};
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: ${({ theme }) => theme.radii.md};
-  background: rgba(245, 249, 250, 0.98);
-  box-shadow: 0 18px 48px rgba(8, 25, 38, 0.28);
-  backdrop-filter: blur(14px);
+  padding: 0;
 
-  @media (max-width: 1100px) {
-    top: 12px;
-    right: 12px;
-    bottom: 68px;
-    width: min(420px, calc(100% - 24px));
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    max-height: none;
   }
 `;
 
@@ -215,6 +209,7 @@ const ConsoleHeader = styled.div`
   align-items: center;
   justify-content: space-between;
   gap: ${({ theme }) => theme.spacing[2]};
+  padding: 0 2px;
 
   strong {
     font-size: 14px;
@@ -258,8 +253,8 @@ const SymptomList = styled.ul`
 
 const SegmentedControl = styled.div`
   display: inline-flex;
-  gap: 2px;
-  padding: 2px;
+  gap: 1px;
+  padding: 1px;
   border: 1px solid ${({ theme }) => theme.colors.border};
   border-radius: ${({ theme }) => theme.radii.sm};
   background: ${({ theme }) => theme.colors.surfaceSubtle};
@@ -267,10 +262,12 @@ const SegmentedControl = styled.div`
 
 const TabButton = styled.button<{ active: boolean }>`
   display: inline-flex;
-  min-height: 32px;
+  min-width: 32px;
+  min-height: 28px;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 0 10px;
+  padding: 0 8px;
   border: 1px solid ${({ theme, active }) => (active ? theme.colors.accent : 'transparent')};
   border-radius: ${({ theme }) => theme.radii.xs};
   background: ${({ theme, active }) => (active ? theme.colors.surface : 'transparent')};
@@ -644,10 +641,16 @@ export default function FaultPage() {
         <>
           <ToolbarRow aria-label="诊断工作台控制">
             <ToolbarGroup>
-              <CaseButton type="button" variant="secondary" onClick={backToLibrary}>
-                案例库
-              </CaseButton>
-              <ResetButton
+              <ToolbarIconButton
+                type="button"
+                variant="secondary"
+                aria-label="返回案例库"
+                title="返回案例库"
+                onClick={backToLibrary}
+              >
+                <ArrowLeft weight="bold" aria-hidden="true" />
+              </ToolbarIconButton>
+              <ToolbarIconButton
                 type="button"
                 variant="secondary"
                 aria-label="重置本案例"
@@ -655,11 +658,8 @@ export default function FaultPage() {
                 onClick={resetCase}
               >
                 <ArrowCounterClockwise weight="bold" aria-hidden="true" />
-              </ResetButton>
-            </ToolbarGroup>
-
-            <ToolbarGroup>
-              <SegmentedControl aria-label="训练模式">
+              </ToolbarIconButton>
+              <SegmentedControl aria-label="训练模式" style={{ marginLeft: 4 }}>
                 <TabButton
                   type="button"
                   active={mode === 'practice'}
@@ -667,7 +667,7 @@ export default function FaultPage() {
                   aria-label="练习模式"
                   onClick={() => switchMode('practice')}
                 >
-                  练习模式
+                  练习
                 </TabButton>
                 <TabButton
                   type="button"
@@ -676,7 +676,7 @@ export default function FaultPage() {
                   aria-label="考核模式"
                   onClick={() => switchMode('exam')}
                 >
-                  考核模式
+                  考核
                 </TabButton>
               </SegmentedControl>
             </ToolbarGroup>
@@ -686,7 +686,7 @@ export default function FaultPage() {
                 {(
                   [
                     ['diagram', '系统框图', Circuitry],
-                    ['scene', '3D 机身', Cube],
+                    ['scene', '机体测点定位', Cube],
                     ['list', '测点列表', ListBullets],
                   ] as const
                 ).map(([id, label, Icon]) => (
@@ -696,10 +696,10 @@ export default function FaultPage() {
                     active={view === id}
                     aria-pressed={view === id}
                     aria-label={label}
+                    title={label}
                     onClick={() => setView(id)}
                   >
                     <Icon weight="bold" aria-hidden="true" />
-                    <span>{id === 'diagram' ? '框图' : id === 'scene' ? '3D' : '测点'}</span>
                   </TabButton>
                 ))}
               </SegmentedControl>
@@ -707,41 +707,63 @@ export default function FaultPage() {
           </ToolbarRow>
 
           <WorkbenchStage>
-            <StagePanel>
-              <StageViewport>
-                {view === 'diagram' ? (
-                  <SystemDiagram2D
-                    course={course}
-                    scenario={scenario}
-                    selectedProbeId={selectedProbeId}
-                    measuredProbeIds={measuredProbeIds}
-                    onSelectProbe={handleSelectProbe}
-                  />
-                ) : null}
-                {view === 'list' ? (
-                  <div style={{ height: '100%', overflow: 'auto', padding: 8 }}>
-                    <FaultSceneFallback
+            <StageSurface>
+              <StagePanel>
+                <StageViewport>
+                  {view === 'diagram' ? (
+                    <SystemDiagram2D
                       course={course}
                       scenario={scenario}
                       selectedProbeId={selectedProbeId}
                       measuredProbeIds={measuredProbeIds}
                       onSelectProbe={handleSelectProbe}
                     />
-                  </div>
-                ) : null}
-                {view === 'scene' ? (
-                  <Suspense fallback={<LoadingState label="正在加载 3D 场景" />}>
-                    <FaultScene3D
-                      course={course}
-                      scenario={scenario}
-                      selectedProbeId={selectedProbeId}
-                      measuredProbeIds={measuredProbeIds}
-                      onSelectProbe={handleSelectProbe}
-                    />
-                  </Suspense>
-                ) : null}
-              </StageViewport>
-            </StagePanel>
+                  ) : null}
+                  {view === 'list' ? (
+                    <div style={{ height: '100%' }}>
+                      <FaultSceneFallback
+                        course={course}
+                        scenario={scenario}
+                        selectedProbeId={selectedProbeId}
+                        measuredProbeIds={measuredProbeIds}
+                        onSelectProbe={handleSelectProbe}
+                      />
+                    </div>
+                  ) : null}
+                  {view === 'scene' ? (
+                    <Suspense fallback={<LoadingState label="正在加载 3D 场景" />}>
+                      <FaultScene3D
+                        course={course}
+                        scenario={scenario}
+                        selectedProbeId={selectedProbeId}
+                        measuredProbeIds={measuredProbeIds}
+                        onSelectProbe={handleSelectProbe}
+                      />
+                    </Suspense>
+                  ) : null}
+                </StageViewport>
+              </StagePanel>
+
+              <ConsoleDock aria-label="控制台工具">
+                {(
+                  [
+                    ['diagnosis', '推理'],
+                    ['measure', '万用表'],
+                    ['evidence', `记录${evidence.length ? ` ${evidence.length}` : ''}`],
+                  ] as const
+                ).map(([id, label]) => (
+                  <ConsoleButton
+                    key={id}
+                    type="button"
+                    active={railView === id}
+                    aria-pressed={railView === id}
+                    onClick={() => setRailView((current) => (current === id ? null : id))}
+                  >
+                    {label}
+                  </ConsoleButton>
+                ))}
+              </ConsoleDock>
+            </StageSurface>
 
             {railView ? (
               <ConsoleDrawer aria-label="工作台控制台">
@@ -775,7 +797,6 @@ export default function FaultPage() {
                     }}
                     onMeasure={handleMeasure}
                     lastResult={lastResult}
-                    compact
                   />
                 ) : null}
 
@@ -987,26 +1008,6 @@ export default function FaultPage() {
                 ) : null}
               </ConsoleDrawer>
             ) : null}
-
-            <ConsoleDock aria-label="控制台工具">
-              {(
-                [
-                  ['diagnosis', '推理'],
-                  ['measure', '万用表'],
-                  ['evidence', `记录${evidence.length ? ` ${evidence.length}` : ''}`],
-                ] as const
-              ).map(([id, label]) => (
-                <ConsoleButton
-                  key={id}
-                  type="button"
-                  active={railView === id}
-                  aria-pressed={railView === id}
-                  onClick={() => setRailView((current) => (current === id ? null : id))}
-                >
-                  {label}
-                </ConsoleButton>
-              ))}
-            </ConsoleDock>
           </WorkbenchStage>
 
           {causeSubmitted && causeFeedback ? (

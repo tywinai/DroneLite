@@ -32,9 +32,9 @@ describe('SystemDiagram2D', () => {
     const user = userEvent.setup();
     renderDiagram();
 
-    expect(
-      screen.getByRole('img', { name: '通用无人机 PCB 故障诊断系统框图' })
-    ).toBeInTheDocument();
+    const diagram = screen.getByRole('img', { name: '通用无人机 PCB 故障诊断系统框图' });
+    expect(diagram).toBeInTheDocument();
+    expect(diagram).toHaveAttribute('viewBox', '24 54 912 500');
     expect(screen.queryByText('电池输出端')).not.toBeInTheDocument();
 
     const probe = screen.getByRole('button', { name: /测点：电池输出端/ });

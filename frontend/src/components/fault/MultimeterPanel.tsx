@@ -4,16 +4,39 @@ import type { FaultCourseContent, FaultInstrument, FaultProbe } from './model';
 import type { MeasurementResult } from './simulation';
 
 const Shell = styled.div<{ $compact?: boolean }>`
+  position: relative;
   display: grid;
   grid-template-columns: ${({ $compact }) =>
-    $compact ? 'minmax(0, 1fr)' : 'minmax(220px, 280px) minmax(0, 1fr)'};
+    $compact ? 'minmax(0, 1fr)' : 'minmax(230px, 300px) minmax(0, 1fr)'};
   gap: ${({ theme }) => theme.spacing[3]};
-  padding: ${({ theme }) => theme.spacing[3]};
-  border: 1px solid ${({ theme }) => theme.colors.borderStrong};
+  padding: 16px;
+  border: 3px solid #20262b;
   border-radius: ${({ theme }) => theme.radii.md};
-  background: linear-gradient(165deg, #2b3540 0%, #1a222b 48%, #121820 100%);
-  color: ${({ theme }) => theme.colors.textInverse};
-  box-shadow: ${({ theme }) => theme.shadows.raised};
+  background: #e8b94c;
+  color: #f5f7f8;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.2),
+    0 12px 28px rgba(20, 28, 33, 0.22);
+
+  &::before,
+  &::after {
+    position: absolute;
+    top: 8px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #555e62;
+    box-shadow: inset 0 0 0 1px #171b1d;
+    content: '';
+  }
+
+  &::before {
+    left: 8px;
+  }
+
+  &::after {
+    right: 8px;
+  }
 
   @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
     grid-template-columns: 1fr;
@@ -23,35 +46,49 @@ const Shell = styled.div<{ $compact?: boolean }>`
 const Body = styled.div`
   display: grid;
   gap: ${({ theme }) => theme.spacing[3]};
-  padding: ${({ theme }) => theme.spacing[3]};
+  padding: 14px;
   border-radius: ${({ theme }) => theme.radii.sm};
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #20272c;
+  border: 1px solid #0d1114;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 `;
 
 const Lcd = styled.div`
-  min-height: 88px;
+  min-height: 96px;
   padding: 12px 14px;
-  border-radius: 10px;
-  background: linear-gradient(180deg, #0d1f18 0%, #07140f 100%);
-  border: 2px solid #1f3d32;
-  box-shadow: inset 0 0 0 1px rgba(120, 220, 170, 0.12);
+  border: 6px solid #11171b;
+  border-radius: 4px;
+  background: #c8d3b5;
+  box-shadow:
+    inset 0 2px 8px rgba(31, 50, 37, 0.32),
+    0 1px 0 rgba(255, 255, 255, 0.1);
   font-family: ${({ theme }) => theme.typography.mono};
-  color: #7dffa8;
+  color: #17251d;
 `;
 
 const LcdMain = styled.div`
-  font-size: clamp(22px, 2.4vw, 28px);
+  font-size: 30px;
   line-height: 1.2;
-  letter-spacing: 0.04em;
+  letter-spacing: 0;
   word-break: break-word;
 `;
 
 const LcdSub = styled.div`
   margin-top: 8px;
-  color: rgba(125, 255, 168, 0.72);
+  color: rgba(23, 37, 29, 0.72);
   font-size: 12px;
   line-height: 1.45;
+`;
+
+const ControlDeck = styled.div`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 154px;
+  gap: 14px;
+  align-items: center;
+
+  @media (max-width: 760px) {
+    grid-template-columns: 1fr;
+  }
 `;
 
 const Dial = styled.div`
@@ -63,47 +100,115 @@ const Dial = styled.div`
 const ModeButton = styled.button<{ active: boolean }>`
   min-height: 44px;
   padding: 8px 10px;
-  border-radius: 10px;
+  border-radius: 3px;
   border: 1px solid
-    ${({ active }) => (active ? 'rgba(125, 255, 168, 0.7)' : 'rgba(255,255,255,0.14)')};
+    ${({ active }) => (active ? '#f3c75c' : 'rgba(255,255,255,0.16)')};
   background: ${({ active }) =>
-    active ? 'rgba(125, 255, 168, 0.16)' : 'rgba(255, 255, 255, 0.04)'};
-  color: ${({ active }) => (active ? '#d9ffe8' : 'rgba(255,255,255,0.82)')};
+    active ? 'rgba(232, 185, 76, 0.2)' : 'rgba(255, 255, 255, 0.04)'};
+  color: ${({ active }) => (active ? '#ffe7a8' : 'rgba(255,255,255,0.8)')};
   font-size: 12px;
   line-height: 1.35;
-  text-align: left;
+  text-align: center;
   cursor: pointer;
 
   &:hover {
-    border-color: rgba(125, 255, 168, 0.45);
+    border-color: #e8b94c;
+  }
+`;
+
+const RotaryPlate = styled.div`
+  position: relative;
+  width: 154px;
+  height: 154px;
+  margin: 0 auto;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from -70deg,
+    rgba(232, 185, 76, 0.7) 0deg 1deg,
+    transparent 1deg 18deg
+  );
+
+  &::after {
+    position: absolute;
+    inset: 12px;
+    border-radius: 50%;
+    background: #20272c;
+    content: '';
+  }
+`;
+
+const RotaryKnob = styled.div<{ $angle: number }>`
+  position: absolute;
+  inset: 28px;
+  z-index: 1;
+  border: 3px solid #0b0e10;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #566066 0%, #2a3034 48%, #101416 100%);
+  box-shadow:
+    inset 0 0 0 5px rgba(255, 255, 255, 0.04),
+    0 5px 10px rgba(0, 0, 0, 0.4);
+  transform: rotate(${({ $angle }) => $angle}deg);
+  transition: transform 180ms ease;
+
+  &::before {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    width: 4px;
+    height: 28px;
+    border-radius: 2px;
+    background: #f1c65b;
+    content: '';
+    transform: translateX(-50%);
   }
 `;
 
 const JackRow = styled.div`
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: 12px;
 `;
 
-const Jack = styled.div<{ live?: boolean }>`
-  min-height: 42px;
-  border-radius: 999px;
-  border: 1px dashed
-    ${({ live }) => (live ? 'rgba(125, 255, 168, 0.55)' : 'rgba(255,255,255,0.16)')};
+const Jack = styled.div<{ live?: boolean; $tone: 'black' | 'red' | 'blue' }>`
   display: grid;
+  min-height: 72px;
   place-items: center;
+  align-content: center;
+  gap: 6px;
   font-size: 11px;
-  color: ${({ live }) => (live ? '#b8ffd2' : 'rgba(255,255,255,0.55)')};
-  background: ${({ live }) => (live ? 'rgba(125,255,168,0.08)' : 'transparent')};
+  color: ${({ live }) => (live ? '#ffffff' : 'rgba(255,255,255,0.56)')};
+
+  &::before {
+    width: 34px;
+    height: 34px;
+    border: 7px solid
+      ${({ $tone }) => ($tone === 'red' ? '#c8423e' : $tone === 'blue' ? '#477aa3' : '#101316')};
+    border-radius: 50%;
+    background: #080a0b;
+    box-shadow:
+      inset 0 0 0 2px #31373a,
+      0 0 0 ${({ live }) => (live ? '2px rgba(255, 215, 115, 0.72)' : '1px rgba(255,255,255,0.12)')};
+    content: '';
+  }
 `;
 
 const SideMeta = styled(Stack)`
   gap: ${({ theme }) => theme.spacing[2]};
+  padding: 14px;
+  border: 1px solid #0d1114;
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: #20272c;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
 `;
 
-const Note = styled.p`
-  margin: 0;
-  color: rgba(255, 255, 255, 0.68);
+const ProbeLabel = styled.div`
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 3px;
+  background: #151a1e;
+  color: rgba(255, 255, 255, 0.78);
   font-size: 12px;
   line-height: 1.5;
 `;
@@ -158,6 +263,12 @@ export function MultimeterPanel({
   const instruments = resolveInstruments(course, probe, availableInstrumentIds);
   const compatible = probe ? probe.compatibleInstrumentIds.includes(instrumentId) : true;
   const active = instruments.find((item) => item.id === instrumentId) ?? instruments[0];
+  const activeIndex = Math.max(
+    0,
+    instruments.findIndex((item) => item.id === active?.id)
+  );
+  const dialAngle =
+    instruments.length <= 1 ? 0 : -52 + (activeIndex / (instruments.length - 1)) * 104;
 
   const lcdMain = lastResult
     ? lastResult.ok
@@ -179,20 +290,16 @@ export function MultimeterPanel({
     <Shell aria-label="虚拟万用表" $compact={compact}>
       <SideMeta>
         <Inline style={{ justifyContent: 'space-between', width: '100%' }}>
-          <strong style={{ fontSize: 14 }}>教学数字万用表</strong>
+          <strong style={{ fontSize: 14 }}>DL-880 DIGITAL METER</strong>
           <StatusBadge tone={probe ? (compatible ? 'success' : 'warning') : 'neutral'}>
             {probe ? (compatible ? '表笔已锚定' : '档位可能不兼容') : '表笔空闲'}
           </StatusBadge>
         </Inline>
-        <Note>
-          {probe
-            ? `当前测点：${probe.label}。选择档位后测量；错误档位只给教学提示，不泄露真值。`
-            : '先在系统框图 / 3D / 列表选择测点，再把虚拟表笔落到端子上。'}
-        </Note>
+        <ProbeLabel>{probe ? `TP · ${probe.label}` : 'TP · --'}</ProbeLabel>
         <JackRow aria-hidden="true">
-          <Jack live={Boolean(probe)}>COM</Jack>
-          <Jack live={Boolean(probe) && instrumentId.includes('vdc')}>VΩ</Jack>
-          <Jack live={Boolean(probe) && instrumentId.includes('cont')}>))) </Jack>
+          <Jack $tone="black" live={Boolean(probe)}>COM</Jack>
+          <Jack $tone="red" live={Boolean(probe) && instrumentId.includes('vdc')}>VΩ</Jack>
+          <Jack $tone="blue" live={Boolean(probe) && instrumentId.includes('cont')}>)))</Jack>
         </JackRow>
         <Button
           type="button"
@@ -213,26 +320,31 @@ export function MultimeterPanel({
           <LcdSub>{lcdSub}</LcdSub>
         </Lcd>
 
-        <div>
-          <div style={{ marginBottom: 8, fontSize: 12, opacity: 0.8 }}>档位选择</div>
-          <Dial role="radiogroup" aria-label="仪表档位">
-            {instruments.map((instrument) => {
-              const activeMode = instrument.id === (active?.id ?? instrumentId);
-              return (
-                <ModeButton
-                  key={instrument.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={activeMode}
-                  active={activeMode}
-                  onClick={() => onInstrumentChange(instrument.id)}
-                >
-                  {shortModeLabel(instrument)}
-                </ModeButton>
-              );
-            })}
-          </Dial>
-        </div>
+        <ControlDeck>
+          <div>
+            <div style={{ marginBottom: 8, fontSize: 12, opacity: 0.8 }}>FUNCTION / RANGE</div>
+            <Dial role="radiogroup" aria-label="仪表档位">
+              {instruments.map((instrument) => {
+                const activeMode = instrument.id === (active?.id ?? instrumentId);
+                return (
+                  <ModeButton
+                    key={instrument.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={activeMode}
+                    active={activeMode}
+                    onClick={() => onInstrumentChange(instrument.id)}
+                  >
+                    {shortModeLabel(instrument)}
+                  </ModeButton>
+                );
+              })}
+            </Dial>
+          </div>
+          <RotaryPlate aria-hidden="true">
+            <RotaryKnob $angle={dialAngle} />
+          </RotaryPlate>
+        </ControlDeck>
       </Body>
     </Shell>
   );

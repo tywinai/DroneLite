@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from '@emotion/styled';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -6,8 +6,6 @@ import {
   ArrowClockwise,
   ArrowUUpLeft,
   Check,
-  Info,
-  ListChecks,
   Lock,
   PlugsConnected,
   ShieldCheck,
@@ -62,6 +60,10 @@ import {
 import { FeedbackBanner, TrainingHeader } from '@/components/workbench';
 import { fetchModuleSnapshot } from '@/services/api';
 
+const Circuit3DView = lazy(() =>
+  import('@/components/circuit/Circuit3DView').then((module) => ({ default: module.Circuit3DView }))
+);
+
 const wireColors: Record<CircuitPortType, string> = {
   vbat: '#d1494f',
   'regulated-5v': '#dc7b32',
@@ -74,7 +76,7 @@ const wireColors: Record<CircuitPortType, string> = {
   'i2c-scl': '#14858a',
 };
 
-type CircuitPresentationMode = 'topology' | 'digital-twin';
+type CircuitPresentationMode = 'topology' | 'digital-twin' | '3d-view';
 
 const PageShell = styled.div`
   min-width: 0;
@@ -3273,6 +3275,11 @@ function CircuitTraining({
     setTargetPortId('');
   };
 
+  const select3dPort = (portId: string) => {
+    setActiveSourcePortId((current) => (current === portId ? null : portId));
+    setFeedback(null);
+  };
+
   const isValidDrop = (connection: Connection) => {
     const from = portIdFromHandle(connection.sourceHandle);
     const to = portIdFromHandle(connection.targetHandle);
@@ -3404,10 +3411,25 @@ function CircuitTraining({
       <WorkbenchStage>
         <CanvasShell
           $presentation={presentationMode}
-          aria-label={`${activeView.title}${presentationMode === 'digital-twin' ? '数字孪生仿真' : ''}接线画布`}
+          aria-label={`${activeView.title}${presentationMode === 'digital-twin' ? '数字孪生仿真' : presentationMode === '3d-view' ? '3D视图' : ''}接线画布`}
         >
-          <ReactFlowProvider>
-            <ReactFlow
+          {presentationMode === '3d-view' ? (
+            <Suspense fallback={<LoadingState label="正在加载 3D 视图…" />}>
+              <Circuit3DView
+                components={Array.from(index.components.values())}
+                connections={Array.from(index.connections.values())}
+                connectedRuleIds={connectedSet}
+                activeSourcePortId={activeSourcePortId}
+                validTargetIds={validTargetIds}
+                usedPortIds={usedPortIds}
+                connectable={checklistReady && mode !== 'safety'}
+                onSelectPort={select3dPort}
+                onAttemptConnection={attemptConnection}
+              />
+            </Suspense>
+          ) : (
+            <ReactFlowProvider>
+              <ReactFlow
               key={layoutKey}
               nodes={layoutNodes}
               edges={edges}
@@ -3459,6 +3481,7 @@ function CircuitTraining({
               <Controls showInteractive={false} position="bottom-right" />
             </ReactFlow>
           </ReactFlowProvider>
+          )}
 
           <StageHud
             type="button"
@@ -3574,10 +3597,12 @@ function CircuitTraining({
             </GroupTabs>
           ) : null}
 
-          <PresentationDock $twin={presentationMode === 'digital-twin'}>
-            <OrientationMarker>
-              <span aria-hidden="true">↑</span> 机头 / FRONT
-            </OrientationMarker>
+          <PresentationDock $twin={presentationMode !== 'topology'}>
+            {presentationMode !== '3d-view' ? (
+              <OrientationMarker>
+                <span aria-hidden="true">↑</span> 机头 / FRONT
+              </OrientationMarker>
+            ) : null}
             <PresentationSwitch role="group" aria-label="工作台显示模式">
               <PresentationButton
                 type="button"
@@ -3596,6 +3621,15 @@ function CircuitTraining({
                 onClick={() => setPresentationMode('digital-twin')}
               >
                 仿真视图
+              </PresentationButton>
+              <PresentationButton
+                type="button"
+                $active={presentationMode === '3d-view'}
+                $twin
+                aria-pressed={presentationMode === '3d-view'}
+                onClick={() => setPresentationMode('3d-view')}
+              >
+                3D视图
               </PresentationButton>
             </PresentationSwitch>
           </PresentationDock>

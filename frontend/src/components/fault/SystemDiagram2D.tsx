@@ -13,7 +13,7 @@ interface BoardBox {
   reference: string;
 }
 
-const BOARD = { x: 24, y: 54, w: 912, h: 382 };
+const BOARD = { x: 24, y: 54, w: 912, h: 500 };
 
 const Shell = styled.div`
   position: relative;
@@ -74,20 +74,45 @@ const Dot = styled.span<{ color: string }>`
 `;
 
 const LAYOUT: Record<string, BoardBox> = {
-  'node.battery': { x: 42, y: 218, w: 134, h: 74, reference: 'B1' },
-  'node.pdb': { x: 204, y: 190, w: 154, h: 130, reference: 'J1 / PDB' },
-  'node.power-module': { x: 394, y: 124, w: 144, h: 88, reference: 'U1' },
-  'node.flight-controller': { x: 580, y: 116, w: 154, h: 112, reference: 'U2 / FC' },
-  'node.esc1': { x: 394, y: 276, w: 112, h: 66, reference: 'ESC1' },
-  'node.esc2': { x: 526, y: 276, w: 112, h: 66, reference: 'ESC2' },
-  'node.esc3': { x: 394, y: 356, w: 112, h: 66, reference: 'ESC3' },
-  'node.esc4': { x: 526, y: 356, w: 112, h: 66, reference: 'ESC4' },
-  'node.motors': { x: 756, y: 300, w: 142, h: 98, reference: 'M1 - M4' },
-  'node.receiver': { x: 758, y: 132, w: 140, h: 70, reference: 'RX1' },
-  'node.gps': { x: 764, y: 64, w: 134, h: 54, reference: 'GPS1' },
-  'node.vtx': { x: 204, y: 76, w: 142, h: 72, reference: 'VTX1' },
-  'node.usb': { x: 574, y: 66, w: 126, h: 42, reference: 'J2 / USB' },
+  'node.battery': { x: 42, y: 302, w: 134, h: 74, reference: 'B1' },
+  'node.pdb': { x: 204, y: 260, w: 154, h: 130, reference: 'J1 / PDB' },
+  'node.power-module': { x: 394, y: 178, w: 144, h: 88, reference: 'U1' },
+  'node.flight-controller': { x: 580, y: 170, w: 154, h: 112, reference: 'U2 / FC' },
+  'node.esc1': { x: 394, y: 314, w: 112, h: 66, reference: 'ESC1' },
+  'node.esc2': { x: 526, y: 314, w: 112, h: 66, reference: 'ESC2' },
+  'node.esc3': { x: 394, y: 414, w: 112, h: 66, reference: 'ESC3' },
+  'node.esc4': { x: 526, y: 414, w: 112, h: 66, reference: 'ESC4' },
+  'node.motors': { x: 756, y: 330, w: 142, h: 98, reference: 'M1 - M4' },
+  'node.receiver': { x: 758, y: 150, w: 140, h: 70, reference: 'RX1' },
+  'node.gps': { x: 764, y: 72, w: 134, h: 54, reference: 'GPS1' },
+  'node.vtx': { x: 204, y: 92, w: 142, h: 72, reference: 'VTX1' },
+  'node.usb': { x: 574, y: 86, w: 126, h: 42, reference: 'J2 / USB' },
 };
+
+const BOARD_VIAS = [
+  [68, 92],
+  [92, 92],
+  [176, 128],
+  [186, 178],
+  [372, 110],
+  [372, 146],
+  [558, 150],
+  [552, 292],
+  [664, 318],
+  [688, 346],
+  [716, 374],
+  [730, 450],
+  [908, 242],
+  [908, 278],
+] as const;
+
+const PASSIVE_BANKS = [
+  { x: 78, y: 144, columns: 3, rows: 2, tone: '#d8c08c' },
+  { x: 112, y: 244, columns: 4, rows: 2, tone: '#b8d4cf' },
+  { x: 410, y: 104, columns: 4, rows: 2, tone: '#d8c08c' },
+  { x: 666, y: 304, columns: 3, rows: 3, tone: '#b8d4cf' },
+  { x: 676, y: 444, columns: 4, rows: 2, tone: '#d8c08c' },
+] as const;
 
 const EDGES: Array<{ from: string; to: string; kind: BusKind }> = [
   { from: 'node.battery', to: 'node.pdb', kind: 'vbat' },
@@ -104,18 +129,33 @@ const EDGES: Array<{ from: string; to: string; kind: BusKind }> = [
   { from: 'node.flight-controller', to: 'node.usb', kind: 'signal' },
 ];
 
+const EDGE_ROUTES: Record<string, string> = {
+  'node.battery->node.pdb': 'M 176 339 H 204',
+  'node.pdb->node.power-module': 'M 358 286 H 376 V 222 H 394',
+  'node.power-module->node.flight-controller': 'M 538 222 H 580',
+  'node.pdb->node.esc1': 'M 358 316 H 376 V 347 H 394',
+  'node.pdb->node.esc2': 'M 358 326 H 376 V 296 H 516 V 347 H 526',
+  'node.pdb->node.esc3': 'M 358 340 H 376 V 447 H 394',
+  'node.pdb->node.esc4': 'M 358 350 H 376 V 496 H 512 V 447 H 526',
+  'node.esc1->node.motors': 'M 506 347 V 398 H 724 V 379 H 756',
+  'node.pdb->node.vtx': 'M 281 260 V 164',
+  'node.flight-controller->node.receiver': 'M 734 210 H 746 V 185 H 758',
+  'node.flight-controller->node.gps': 'M 734 188 H 746 V 99 H 764',
+  'node.flight-controller->node.usb': 'M 637 170 V 128',
+};
+
 function busStyle(kind: BusKind): { color: string; width: number; dash?: string } {
   switch (kind) {
     case 'vbat':
-      return { color: '#e07b32', width: 3.5 };
+      return { color: '#e07b32', width: 2.7 };
     case 'fiveV':
-      return { color: '#ef6262', width: 3, dash: '7 4' };
+      return { color: '#ef6262', width: 2.3, dash: '7 4' };
     case 'signal':
-      return { color: '#56a3ff', width: 2.5 };
+      return { color: '#56a3ff', width: 2.1 };
     case 'rf':
-      return { color: '#c084fc', width: 2.5, dash: '2 3' };
+      return { color: '#c084fc', width: 2.1, dash: '2 3' };
     case 'sensor':
-      return { color: '#47c58c', width: 2.5, dash: '4 3' };
+      return { color: '#47c58c', width: 2.1, dash: '4 3' };
     default:
       return { color: '#94a3b8', width: 2 };
   }
@@ -154,6 +194,9 @@ function relatedNodeIds(probe: FaultProbe | undefined, course: FaultCourseConten
 }
 
 function edgePath(fromId: string, toId: string): string {
+  const routed = EDGE_ROUTES[`${fromId}->${toId}`];
+  if (routed) return routed;
+
   const from = centerOf(fromId);
   const to = centerOf(toId);
   const dx = to.x - from.x;
@@ -592,16 +635,17 @@ export function SystemDiagram2D({
   }, [course.systems, visibleProbes]);
 
   const expandedProbeId = selectedProbeId ?? focusedProbeId ?? hoveredProbeId;
-  const width = 960;
-  const height = 400;
   const boardGradient = `${defsId}-board-gradient`;
   const boardPattern = `${defsId}-board-grid`;
   const glowFilter = `${defsId}-glow`;
-  const arrowMarker = `${defsId}-arrow`;
 
   return (
     <Shell aria-label="系统框图测点视图">
-      <Svg viewBox={`0 46 ${width} ${height}`} role="img" preserveAspectRatio="xMidYMid meet">
+      <Svg
+        viewBox={`${BOARD.x} ${BOARD.y} ${BOARD.w} ${BOARD.h}`}
+        role="img"
+        preserveAspectRatio="xMidYMid meet"
+      >
         <title>通用无人机 PCB 故障诊断系统框图</title>
         <desc>
           供电、稳压、飞控、动力和外设连接关系。测点以端子形式布置，选择后显示完整测量标签。
@@ -629,22 +673,8 @@ export function SystemDiagram2D({
               <feMergeNode in="SourceGraphic" />
             </feMerge>
           </filter>
-          <marker id={arrowMarker} markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto">
-            <path d="M0,0 L7,3 L0,6 Z" fill="#d5e8df" fillOpacity="0.62" />
-          </marker>
         </defs>
 
-        <rect x="0" y="0" width={width} height={464} fill="#e5edf0" />
-
-        <rect
-          x={BOARD.x + 6}
-          y={BOARD.y + 8}
-          width={BOARD.w}
-          height={BOARD.h}
-          rx="26"
-          fill="#0a2027"
-          opacity="0.22"
-        />
         <rect
           x={BOARD.x}
           y={BOARD.y}
@@ -702,6 +732,105 @@ export function SystemDiagram2D({
           VBAT · 5V · IO
         </text>
 
+        <g aria-hidden="true">
+          <path
+            d="M 54 118 H 168 V 198 H 188 M 58 214 H 180 M 364 86 V 164 M 548 98 V 156 M 650 296 V 486 H 742 M 742 236 H 916"
+            fill="none"
+            stroke="#7fc2b0"
+            strokeWidth="1.1"
+            strokeOpacity="0.28"
+          />
+          <path
+            d="M 64 126 H 160 V 190 H 188 M 370 92 V 158 M 656 302 V 478 H 736"
+            fill="none"
+            stroke="#d7a557"
+            strokeWidth="0.8"
+            strokeOpacity="0.38"
+            strokeDasharray="3 3"
+          />
+
+          {BOARD_VIAS.map(([cx, cy]) => (
+            <g key={`${cx}-${cy}`}>
+              <circle cx={cx} cy={cy} r="3.2" fill="#d39a4b" fillOpacity="0.92" />
+              <circle cx={cx} cy={cy} r="1.45" fill="#0b2d31" />
+            </g>
+          ))}
+
+          {PASSIVE_BANKS.map((bank) =>
+            Array.from({ length: bank.columns * bank.rows }, (_, index) => {
+              const column = index % bank.columns;
+              const row = Math.floor(index / bank.columns);
+              const x = bank.x + column * 17;
+              const y = bank.y + row * 14;
+              return (
+                <g key={`${bank.x}-${bank.y}-${index}`}>
+                  <rect x={x} y={y} width="12" height="6" rx="1.5" fill="#233c42" />
+                  <rect x={x} y={y + 1} width="3" height="4" rx="0.8" fill={bank.tone} />
+                  <rect x={x + 9} y={y + 1} width="3" height="4" rx="0.8" fill={bank.tone} />
+                </g>
+              );
+            })
+          )}
+
+          <g>
+            <text x="56" y="108" fontSize="7" fill="#a9cfc5">J3 AUX POWER</text>
+            {Array.from({ length: 8 }, (_, index) => (
+              <g key={`aux-header-${index}`}>
+                <rect
+                  x={58 + (index % 2) * 16}
+                  y={114 + Math.floor(index / 2) * 14}
+                  width="10"
+                  height="10"
+                  rx="1.5"
+                  fill="#13262d"
+                  stroke="#c99b51"
+                  strokeWidth="1"
+                />
+                <circle
+                  cx={63 + (index % 2) * 16}
+                  cy={119 + Math.floor(index / 2) * 14}
+                  r="2"
+                  fill="#d7aa63"
+                />
+              </g>
+            ))}
+          </g>
+
+          <g>
+            <text x="76" y="232" fontSize="7" fill="#a9cfc5">F1  20A</text>
+            <rect x="74" y="236" width="28" height="12" rx="2" fill="#28383e" stroke="#e07b32" />
+            <rect x="80" y="239" width="16" height="6" rx="1" fill="#c88742" fillOpacity="0.8" />
+          </g>
+
+          <g>
+            <text x="814" y="454" fontSize="7" fill="#a9cfc5">J8 MOTOR OUT</text>
+            {Array.from({ length: 8 }, (_, index) => (
+              <g key={`motor-header-${index}`}>
+                <rect
+                  x={816 + (index % 4) * 18}
+                  y={462 + Math.floor(index / 4) * 18}
+                  width="13"
+                  height="13"
+                  rx="2"
+                  fill="#13262d"
+                  stroke="#c99b51"
+                />
+                <circle
+                  cx={822.5 + (index % 4) * 18}
+                  cy={468.5 + Math.floor(index / 4) * 18}
+                  r="2.6"
+                  fill="#d7aa63"
+                />
+              </g>
+            ))}
+          </g>
+
+          <text x="78" y="180" fontSize="7" fill="#8db9ae">R12 C18 C19</text>
+          <text x="410" y="98" fontSize="7" fill="#8db9ae">FB1 C7 C8</text>
+          <text x="666" y="298" fontSize="7" fill="#8db9ae">R31 C24</text>
+          <text x="676" y="438" fontSize="7" fill="#8db9ae">Q3 Q4 GATE</text>
+        </g>
+
         {EDGES.map((edge) => {
           const style = busStyle(edge.kind);
           const active =
@@ -712,15 +841,16 @@ export function SystemDiagram2D({
           return (
             <g
               key={`${edge.from}-${edge.to}-${edge.kind}`}
-              opacity={selectedProbeId && !active ? 0.22 : 0.9}
+              opacity={selectedProbeId && !active ? 0.18 : active ? 1 : 0.72}
             >
               <path
                 d={path}
                 fill="none"
                 stroke="#061b23"
-                strokeWidth={style.width + 5}
+                strokeWidth={style.width + 2.2}
                 strokeLinecap="round"
-                opacity="0.55"
+                strokeLinejoin="round"
+                opacity="0.28"
               />
               <path
                 d={path}
@@ -729,7 +859,7 @@ export function SystemDiagram2D({
                 strokeWidth={active ? style.width + 1.8 : style.width}
                 strokeDasharray={style.dash}
                 strokeLinecap="round"
-                markerEnd={`url(#${arrowMarker})`}
+                strokeLinejoin="round"
                 filter={active ? `url(#${glowFilter})` : undefined}
               />
             </g>

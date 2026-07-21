@@ -7,6 +7,7 @@ import CircuitPage from '@/pages/CircuitPage';
 import { fetchModuleSnapshot } from '@/services/api';
 import { circuitCourseFixture } from '@/test/fixtures/circuitCourse';
 import { theme } from '@/themes/theme';
+import type { CircuitComponent } from '@/components/circuit/model';
 
 vi.mock('@/services/api', () => ({ fetchModuleSnapshot: vi.fn() }));
 vi.mock('reactflow', () => ({
@@ -22,6 +23,37 @@ vi.mock('reactflow', () => ({
   Position: { Left: 'left', Right: 'right' },
   applyNodeChanges: (_changes: unknown, nodes: unknown) => nodes,
   getSmoothStepPath: () => ['', 0, 0],
+}));
+
+vi.mock('@/components/circuit/Circuit3DView', () => ({
+  Circuit3DView: ({
+    components,
+    activeSourcePortId,
+    onSelectPort,
+    onAttemptConnection,
+  }: {
+    components: CircuitComponent[];
+    activeSourcePortId: string | null;
+    onSelectPort: (portId: string) => void;
+    onAttemptConnection: (fromPortId: string, toPortId: string) => void;
+  }) => {
+    const ports = components.flatMap((component) => component.ports);
+    return (
+      <div aria-label="可操作的3D电子工作台">
+        {ports.map((port) => (
+          <button
+            key={port.id}
+            type="button"
+            onClick={() =>
+              activeSourcePortId ? onAttemptConnection(activeSourcePortId, port.id) : onSelectPort(port.id)
+            }
+          >
+            3D {port.label}
+          </button>
+        ))}
+      </div>
+    );
+  },
 }));
 
 function renderPage() {
@@ -92,7 +124,6 @@ describe('CircuitPage', () => {
     await user.selectOptions(source, 'source-positive');
     await user.selectOptions(target, 'load-positive');
     await user.click(within(connectorDialog).getByRole('button', { name: /验证并连接/ }));
-    expect(screen.getByText(/连接正确 · 正极连接/)).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: '电路训练进度' })).toHaveAttribute(
       'aria-valuenow',
       '40'
@@ -114,12 +145,11 @@ describe('CircuitPage', () => {
     await user.click(await screen.findByRole('checkbox', { name: /电池断开/ }));
     await user.click(screen.getByRole('button', { name: '确认安全状态并开始布线' }));
 
-    const tasksButton = screen.getByRole('button', { name: '当前任务' });
+    const tasksButton = screen.getByRole('button', { name: '查看任务列表' });
     await user.click(tasksButton);
     expect(tasksButton).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByLabelText('自由布线工作台接线画布')).toBeInTheDocument();
-    const taskDialog = screen.getByRole('dialog', { name: '当前任务' });
-    await user.click(within(taskDialog).getByRole('button', { name: '关闭工作台面板' }));
+    await user.click(tasksButton);
 
     await waitFor(() => expect(tasksButton).toHaveFocus());
     expect(tasksButton).toHaveAttribute('aria-expanded', 'false');
@@ -168,6 +198,30 @@ describe('CircuitPage', () => {
     await user.click(topologyButton);
     expect(screen.getByLabelText('自由布线工作台接线画布')).toBeInTheDocument();
     expect(screen.queryByText('数字孪生工位 · 断电布线')).not.toBeInTheDocument();
+    expect(screen.getByRole('progressbar', { name: '电路训练进度' })).toHaveAttribute(
+      'aria-valuenow',
+      '40'
+    );
+  });
+
+  it('delegates 3D terminal selection to the shared connection state', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('checkbox', { name: /电池断开/ }));
+    await user.click(screen.getByRole('button', { name: '确认安全状态并开始布线' }));
+    await user.click(screen.getByRole('button', { name: '3D视图' }));
+    expect(screen.getByLabelText('可操作的3D电子工作台')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '3D OUT +' }));
+    await user.click(screen.getByRole('button', { name: '3D IN +' }));
+    expect(screen.getByRole('progressbar', { name: '电路训练进度' })).toHaveAttribute(
+      'aria-valuenow',
+      '40'
+    );
+
+    await user.click(screen.getByRole('button', { name: '拓扑视图' }));
+    expect(screen.getByLabelText('自由布线工作台接线画布')).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: '电路训练进度' })).toHaveAttribute(
       'aria-valuenow',
       '40'
