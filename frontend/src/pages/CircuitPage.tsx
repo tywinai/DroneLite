@@ -5,10 +5,18 @@ import {
   ArrowCounterClockwise,
   ArrowClockwise,
   ArrowUUpLeft,
+  Broadcast,
   Check,
+  Circuitry,
+  Cpu,
+  Cube,
+  Fan,
+  Graph,
+  Lightning,
   Lock,
   PlugsConnected,
   ShieldCheck,
+  SquaresFour,
   WarningCircle,
   X,
 } from '@phosphor-icons/react';
@@ -30,6 +38,7 @@ import ReactFlow, {
   ReactFlowProvider,
   applyNodeChanges,
   getSmoothStepPath,
+  useStore,
 } from 'reactflow';
 import 'reactflow/dist/style.css';
 import {
@@ -37,7 +46,6 @@ import {
   getConnectionPortIds,
   getCircuitProgress,
   isCircuitStageComplete,
-  normalizePortPair,
   parseCircuitCourse,
   validateConnectionAttempt,
   type CircuitComponent,
@@ -47,6 +55,12 @@ import {
   type CircuitPortType,
   type CircuitStage,
 } from '@/components/circuit/model';
+import {
+  getHybridObstaclePath,
+  type CircuitRouteChannel,
+  type RoutingObstacle,
+  type RoutingPoint,
+} from '@/components/circuit/orthogonalRouting';
 import {
   Button,
   EmptyState,
@@ -109,30 +123,62 @@ const GroupTabs = styled.div`
   left: 50%;
   transform: translateX(-50%);
   display: flex;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid rgba(18, 44, 53, 0.2);
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid rgba(121, 205, 193, 0.32);
   border-radius: ${({ theme }) => theme.radii.sm};
-  background: rgba(245, 249, 250, 0.94);
-  box-shadow: 0 8px 24px rgba(16, 39, 48, 0.12);
+  background: rgba(8, 24, 27, 0.94);
+  box-shadow: 0 8px 24px rgba(2, 12, 15, 0.28);
   backdrop-filter: blur(10px);
   scrollbar-width: thin;
 `;
 
 const GroupButton = styled.button<{ $active: boolean }>`
-  min-height: 32px;
+  position: relative;
+  width: 36px;
+  height: 36px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0 ${({ theme }) => theme.spacing[3]};
-  border: 1px solid ${({ theme, $active }) => ($active ? theme.colors.accent : 'transparent')};
+  padding: 0;
+  border: 1px solid ${({ $active }) => ($active ? '#63c7bb' : 'transparent')};
   border-radius: ${({ theme }) => theme.radii.sm};
-  background: ${({ theme, $active }) => ($active ? theme.colors.surface : 'transparent')};
-  color: ${({ theme, $active }) => ($active ? theme.colors.accent : theme.colors.textMuted)};
-  font-size: 12px;
-  font-weight: 700;
+  background: ${({ $active }) => ($active ? 'rgba(53, 132, 123, 0.34)' : 'transparent')};
+  color: ${({ $active }) => ($active ? '#9ce7de' : 'rgba(220, 242, 240, 0.68)')};
   cursor: pointer;
-  white-space: nowrap;
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  &::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 8px);
+    z-index: 8;
+    padding: 5px 8px;
+    border: 1px solid rgba(140, 190, 193, 0.32);
+    border-radius: 5px;
+    background: rgba(6, 19, 23, 0.96);
+    color: #eef8f7;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+    font-size: 10px;
+    font-weight: 720;
+    line-height: 1;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, 3px);
+    transition: opacity 0.14s ease, transform 0.14s ease;
+  }
+
+  &:hover::after,
+  &:focus-visible::after {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
 
   &:focus-visible {
     outline: 3px solid ${({ theme }) => theme.colors.focusRing};
@@ -148,7 +194,7 @@ const SectionHeader = styled.div`
   margin-bottom: ${({ theme }) => theme.spacing[3]};
 `;
 
-const StageHud = styled.button`
+const StageHud = styled.div`
   position: absolute;
   z-index: 5;
   top: 12px;
@@ -157,21 +203,35 @@ const StageHud = styled.button`
   align-items: center;
   gap: ${({ theme }) => theme.spacing[2]};
   max-width: min(390px, calc(100% - 76px));
-  min-height: 40px;
-  padding: 5px 7px 5px 10px;
-  border: 1px solid rgba(18, 44, 53, 0.2);
+  min-height: 34px;
+  padding: 3px 4px;
+  border: 1px solid rgba(121, 205, 193, 0.32);
   border-radius: ${({ theme }) => theme.radii.sm};
-  background: rgba(245, 249, 250, 0.94);
-  box-shadow: 0 8px 24px rgba(16, 39, 48, 0.12);
+  background: rgba(8, 24, 27, 0.94);
+  color: ${({ theme }) => theme.colors.textInverse};
+  box-shadow: 0 8px 24px rgba(2, 12, 15, 0.28);
   backdrop-filter: blur(10px);
-  cursor: pointer;
   transition: all 0.15s ease;
-  text-align: left;
 
   &:hover {
-    background: rgba(235, 242, 245, 0.96);
-    box-shadow: 0 10px 28px rgba(16, 39, 48, 0.16);
+    background: rgba(10, 31, 35, 0.97);
+    box-shadow: 0 10px 28px rgba(2, 12, 15, 0.34);
   }
+`;
+
+const StageHudTrigger = styled.button`
+  min-width: 0;
+  min-height: 28px;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  padding: 1px 5px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
 
   & > div:first-of-type {
     min-width: 0;
@@ -181,8 +241,8 @@ const StageHud = styled.button`
   strong {
     display: block;
     overflow: hidden;
-    font-size: 13px;
-    line-height: 1.25;
+    font-size: 11px;
+    line-height: 1.15;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -190,18 +250,23 @@ const StageHud = styled.button`
   small {
     display: block;
     overflow: hidden;
-    color: ${({ theme }) => theme.colors.textMuted};
-    font-size: 11px;
-    line-height: 1.25;
+    color: rgba(220, 242, 240, 0.58);
+    font-size: 9px;
+    line-height: 1.15;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${({ theme }) => theme.colors.focusRing};
+    outline-offset: 1px;
   }
 `;
 
 const StageTasksDropdown = styled.div`
   position: absolute;
   z-index: 5;
-  top: 58px;
+  top: 52px;
   left: 12px;
   width: min(460px, calc(100% - 24px));
   max-height: min(520px, calc(100vh - 120px));
@@ -215,9 +280,12 @@ const StageTasksDropdown = styled.div`
 `;
 
 const CompactButton = styled(Button)`
-  min-height: 32px;
+  min-height: 28px;
   padding: 0 ${({ theme }) => theme.spacing[2]};
-  font-size: 12px;
+  border-color: rgba(121, 205, 193, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(235, 248, 247, 0.88);
+  font-size: 10px;
 
   @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
     min-height: 40px;
@@ -411,22 +479,12 @@ const CanvasShell = styled.div<{ $presentation: CircuitPresentationMode }>`
     animation: twin-current-flow 1.1s linear infinite;
   }
 
-  /*
-   * React Flow 默认 edges 层在 nodes 层之下，单条 edge 的 zIndex 无法压过节点。
-   * 仿真视图必须把 edges 容器抬到 nodes 之上，接线才不会被设备卡片盖住。
-   * handles 仍在节点上，通过更高 z-index 保持可点。
-   */
+  /* 仿真视图依靠元素自身 zIndex 形成“机架 < 线束 < 设备 < 端口”的层级。 */
   ${({ $presentation }) =>
     $presentation === 'digital-twin'
       ? `
-    .react-flow__viewport .react-flow__edges {
-      z-index: 6 !important;
-    }
-    .react-flow__viewport .react-flow__nodes {
-      z-index: 3 !important;
-    }
     .react-flow__handle {
-      z-index: 8 !important;
+      z-index: 48 !important;
     }
     .react-flow__edge {
       pointer-events: stroke;
@@ -496,17 +554,19 @@ const OrientationMarker = styled.span`
 `;
 
 const PresentationSwitch = styled.div`
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: inline-flex;
+  align-items: center;
   gap: 2px;
 `;
 
 const PresentationButton = styled.button<{ $active: boolean; $twin: boolean }>`
-  min-height: 30px;
+  position: relative;
+  width: 34px;
+  height: 34px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0 9px;
+  padding: 0;
   border: 1px solid
     ${({ theme, $active, $twin }) =>
       $active ? ($twin ? '#63c7bb' : theme.colors.accent) : 'transparent'};
@@ -515,10 +575,40 @@ const PresentationButton = styled.button<{ $active: boolean; $twin: boolean }>`
     $active ? ($twin ? 'rgba(53, 132, 123, 0.34)' : theme.colors.accentSubtle) : 'transparent'};
   color: ${({ theme, $active, $twin }) =>
     $active ? ($twin ? '#9ce7de' : theme.colors.accent) : 'inherit'};
-  font-size: 11px;
-  font-weight: 720;
   cursor: pointer;
-  white-space: nowrap;
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  &::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 50%;
+    z-index: 8;
+    padding: 5px 8px;
+    border: 1px solid rgba(140, 190, 193, 0.32);
+    border-radius: 5px;
+    background: rgba(6, 19, 23, 0.96);
+    color: #eef8f7;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+    font-size: 10px;
+    font-weight: 720;
+    line-height: 1;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, -3px);
+    transition: opacity 0.14s ease, transform 0.14s ease;
+  }
+
+  &:hover::after,
+  &:focus-visible::after {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
 
   &:focus-visible {
     outline: 3px solid ${({ theme }) => theme.colors.focusRing};
@@ -526,81 +616,40 @@ const PresentationButton = styled.button<{ $active: boolean; $twin: boolean }>`
   }
 
   @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
-    min-height: 40px;
+    width: 40px;
+    height: 40px;
   }
-`;
-
-const TwinStatusHud = styled.div`
-  position: absolute;
-  z-index: 5;
-  top: 14px;
-  right: 66px;
-  max-width: 280px;
-  padding: 8px 10px;
-  border: 1px solid rgba(121, 205, 193, 0.3);
-  border-radius: ${({ theme }) => theme.radii.sm};
-  background: rgba(8, 24, 27, 0.92);
-  color: ${({ theme }) => theme.colors.textInverse};
-  box-shadow: 0 10px 28px rgba(2, 12, 15, 0.28);
-  backdrop-filter: blur(12px);
-
-  strong,
-  small {
-    display: block;
-  }
-
-  strong {
-    font-size: 11px;
-  }
-
-  small {
-    margin-top: 2px;
-    color: rgba(220, 242, 240, 0.68);
-    font-size: 9px;
-    line-height: 1.3;
-  }
-
-  @media (max-width: 900px) {
-    top: auto;
-    right: auto;
-    left: 50%;
-    bottom: 64px;
-    transform: translateX(-50%);
-  }
-`;
-
-const TwinStatusHeader = styled.div`
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 7px;
 `;
 
 const TwinLegendPanel = styled.div`
   position: absolute;
   z-index: 5;
-  bottom: 64px;
-  left: 12px;
-  width: auto;
-  max-width: 220px;
-  padding: 10px 14px;
+  top: 52%;
+  left: 14px;
+  width: 156px;
+  max-width: calc(100% - 24px);
+  padding: 7px 8px;
   border: 1px solid rgba(121, 205, 193, 0.3);
   border-radius: ${({ theme }) => theme.radii.sm};
   background: rgba(8, 24, 27, 0.92);
   color: ${({ theme }) => theme.colors.textInverse};
   box-shadow: 0 10px 28px rgba(2, 12, 15, 0.28);
   backdrop-filter: blur(12px);
-  font-size: 9px;
-  line-height: 1.4;
+  font-size: 7.5px;
+  line-height: 1.2;
+  transform: translateY(-50%);
 
   h4 {
-    margin: 0 0 8px;
+    margin: 0 0 6px;
     color: rgba(220, 242, 240, 0.85);
-    font-size: 10px;
+    font-size: 8.5px;
     font-weight: 700;
   }
 
   ul {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -609,36 +658,27 @@ const TwinLegendPanel = styled.div`
   li {
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin-bottom: 6px;
+    gap: 6px;
+    min-width: 0;
     color: rgba(220, 242, 240, 0.68);
     white-space: nowrap;
   }
 
-  li:last-child {
-    margin-bottom: 0;
-  }
 `;
 
 const TwinLegendSwatch = styled.span<{ $color: string }>`
-  width: 20px;
-  height: 3px;
+  width: 16px;
+  height: 2px;
   border-radius: 2px;
   background: ${({ $color }) => $color};
   box-shadow: 0 0 4px ${({ $color }) => $color}66;
 `;
 
-const TwinStatusLight = styled.span<{ $active: boolean; $warning: boolean }>`
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: ${({ $active, $warning }) => ($active ? '#5ce0a5' : $warning ? '#e6ad4a' : '#71858a')};
-  box-shadow: ${({ $active, $warning }) =>
-    $active
-      ? '0 0 0 4px rgba(92, 224, 165, 0.13), 0 0 16px rgba(92, 224, 165, 0.72)'
-      : $warning
-        ? '0 0 0 4px rgba(230, 173, 74, 0.12)'
-        : 'none'};
+const TwinLegendCode = styled.span`
+  margin-left: auto;
+  color: rgba(220, 242, 240, 0.48);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 7px;
 `;
 
 const FeedbackCloseButton = styled.button`
@@ -1108,12 +1148,42 @@ const Pin = styled.span`
   text-align: center;
 `;
 
-/* 仿真视图机架：俯视 Quad X，机臂必须连到四角电机座，否则不像整机 */
-/* 仿真视图机架：加强深度感与边缘暗角 */
+const twinFrameGeometry = {
+  width: 2360,
+  height: 2040,
+  x: 20,
+  y: -100,
+  armLength: 1390,
+  armAngle: 40,
+} as const;
+
+const twinArmCorridors: Record<Exclude<CircuitRouteChannel, 'bus'>, readonly RoutingPoint[]> = {
+  'arm-m1': [
+    { x: 650, y: 600 },
+    { x: 1600, y: 600 },
+    { x: 1760, y: 450 },
+  ],
+  'arm-m2': [
+    { x: 650, y: 1220 },
+    { x: 500, y: 1450 },
+  ],
+  'arm-m3': [
+    { x: 1150, y: 600 },
+    { x: 650, y: 600 },
+    { x: 500, y: 450 },
+  ],
+  'arm-m4': [
+    { x: 1150, y: 1220 },
+    { x: 1600, y: 1220 },
+    { x: 1760, y: 1450 },
+  ],
+};
+
+/* 仿真视图机架：扩大整机工位，为完整端口标签与独立线束走廊留出空间。 */
 const TwinFrameSurface = styled.div`
   position: relative;
-  width: 1452px;
-  height: 1230px;
+  width: ${twinFrameGeometry.width}px;
+  height: ${twinFrameGeometry.height}px;
   overflow: visible;
   border: 2px solid rgba(140, 160, 170, 0.18);
   border-radius: 32px;
@@ -1144,81 +1214,59 @@ const TwinFrameSurface = styled.div`
 
 /*
  * 仿真视图统一光源：左上45°入射，所有投影朝右下方向。
- * 机臂几何：画布 1452×1230，电机中心距画布中心约 780px。
- * 半臂必须 ≥ 780，故全长取 1580，保证端头压到电机座下方。
+ * 机臂几何随大画布同步延展，连接四角电机座并为成束布线提供方向基准。
  */
 const TwinArm = styled.div<{ $rotate: number }>`
   position: absolute;
   z-index: 0;
   top: 50%;
   left: 50%;
-  width: 1580px;
-  height: 78px;
-  border: 1px solid rgba(140, 160, 168, 0.48);
-  border-radius: 16px;
+  width: ${twinFrameGeometry.armLength}px;
+  height: 108px;
+  clip-path: polygon(0 23%, 86% 4%, 100% 15%, 100% 85%, 86% 96%, 0 77%);
   background:
-    /* 碳纤编织纹理：斜向交叉编织图案 */
+    linear-gradient(180deg, rgba(225, 239, 244, 0.2), transparent 18% 76%, rgba(0, 0, 0, 0.42)),
     repeating-linear-gradient(
       45deg,
-      #2a383f 0,
-      #2a383f 3px,
-      #1e2a30 3px,
-      #1e2a30 6px,
-      #324148 6px,
-      #324148 9px,
-      #1e2a30 9px,
-      #1e2a30 12px
+      #34464e 0 3px,
+      #1d292f 3px 6px,
+      #2b3b43 6px 9px,
+      #172228 9px 12px
     ),
-    repeating-linear-gradient(
-      -45deg,
-      transparent 0,
-      transparent 3px,
-      rgba(0, 0, 0, 0.15) 3px,
-      rgba(0, 0, 0, 0.15) 6px,
-      transparent 6px,
-      transparent 12px
-    ),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, transparent 28%),
-    linear-gradient(180deg, #45565f 0%, #2a383f 40%, #182228 100%);
+    #202e35;
   box-shadow:
-    /* 统一光源：左上→右下投影 */
-    12px 16px 28px rgba(0, 0, 0, 0.42),
-    6px 8px 12px rgba(0, 0, 0, 0.28),
-    inset -1px -2px 0 rgba(0, 0, 0, 0.35),
-    inset 1px 1px 0 rgba(255, 255, 255, 0.12);
-  transform: translate(-50%, -50%) rotate(${({ $rotate }) => $rotate}deg);
-  transform-origin: center;
+    12px 16px 26px rgba(0, 0, 0, 0.42),
+    inset 0 2px 0 rgba(210, 228, 235, 0.13),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.38);
+  transform: translateY(-50%) rotate(${({ $rotate }) => $rotate}deg);
+  transform-origin: left center;
 
   /* 中心线束槽 */
   &::before {
     content: '';
     position: absolute;
     top: 50%;
-    left: 7%;
-    right: 7%;
-    height: 12px;
-    border-radius: 6px;
-    background: linear-gradient(180deg, #05090b, #1a2429 55%, #0b1215);
+    left: 10%;
+    right: 4%;
+    height: 14px;
+    border-radius: 7px;
+    background: linear-gradient(180deg, #060a0c, #28363c 54%, #091014);
     box-shadow:
       inset 0 1px 2px rgba(0, 0, 0, 0.7),
       0 0 0 1px rgba(255, 255, 255, 0.04);
     transform: translateY(-50%);
   }
 
-  /* 两侧结构加劲肋，强化“实心机臂”轮廓 */
+  /* 铣削孔和根部压条让机臂更接近真实碳板结构。 */
   &::after {
     content: '';
     position: absolute;
-    inset: 10px 6%;
-    border-radius: 8px;
-    border: 1px solid rgba(180, 200, 208, 0.08);
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      rgba(255, 255, 255, 0.03) 20%,
-      transparent 50%,
-      rgba(255, 255, 255, 0.03) 80%,
-      transparent 100%
+    inset: 18px 7% 18px 12%;
+    background: repeating-radial-gradient(
+      ellipse at 9% 50%,
+      rgba(4, 8, 10, 0.78) 0 5px,
+      rgba(145, 166, 174, 0.18) 6px,
+      transparent 7px 116px
     );
     pointer-events: none;
   }
@@ -1230,10 +1278,10 @@ const TwinHubJoint = styled.div<{ $rotate: number }>`
   z-index: 1;
   top: 50%;
   left: 50%;
-  width: 220px;
-  height: 92px;
+  width: 250px;
+  height: 84px;
   border: 1px solid rgba(150, 170, 178, 0.35);
-  border-radius: 18px;
+  clip-path: polygon(0 18%, 80% 5%, 100% 22%, 100% 78%, 80% 95%, 0 82%);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.1), transparent 40%),
     linear-gradient(180deg, #3d4e56 0%, #243038 100%);
@@ -1241,8 +1289,8 @@ const TwinHubJoint = styled.div<{ $rotate: number }>`
     8px 12px 18px rgba(0, 0, 0, 0.32),
     inset -1px -1px 0 rgba(0, 0, 0, 0.25),
     inset 1px 1px 0 rgba(255, 255, 255, 0.1);
-  transform: translate(-50%, -50%) rotate(${({ $rotate }) => $rotate}deg);
-  transform-origin: center;
+  transform: translateY(-50%) rotate(${({ $rotate }) => $rotate}deg);
+  transform-origin: left center;
 
   &::before,
   &::after {
@@ -1277,10 +1325,10 @@ const TwinCenterPlate = styled.div`
   z-index: 2;
   top: 50%;
   left: 50%;
-  width: 300px;
-  height: 300px;
+  width: 440px;
+  height: 330px;
   border: 1.5px solid rgba(150, 170, 178, 0.45);
-  border-radius: 28px;
+  clip-path: polygon(13% 0, 87% 0, 100% 18%, 100% 82%, 87% 100%, 13% 100%, 0 82%, 0 18%);
   background:
     /* 四角螺孔：六角螺丝头+十字槽 */
     radial-gradient(circle at 14% 14%, transparent 0 3px, #34424a 4px 9px, transparent 10px),
@@ -1294,7 +1342,7 @@ const TwinCenterPlate = styled.div`
     inset 1px 1px 0 rgba(255, 255, 255, 0.12),
     /* 边缘微高光 */
     inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-  transform: translate(-50%, -50%) rotate(45deg);
+  transform: translate(-50%, -50%);
 
   /* 中心堆叠凹槽：强化"设备压在机架上"的立体感 */
   &::before {
@@ -1302,8 +1350,8 @@ const TwinCenterPlate = styled.div`
     position: absolute;
     top: 50%;
     left: 50%;
-    width: 280px;
-    height: 520px;
+    width: 390px;
+    height: 430px;
     border-radius: 20px;
     background: radial-gradient(
       ellipse 90% 45% at 50% 50%,
@@ -1311,7 +1359,7 @@ const TwinCenterPlate = styled.div`
       rgba(0, 0, 0, 0.18) 40%,
       transparent 70%
     );
-    transform: translate(-50%, -50%) rotate(-45deg);
+    transform: translate(-50%, -50%);
     filter: blur(8px);
     pointer-events: none;
     z-index: -1;
@@ -1355,7 +1403,7 @@ const TwinFrontLabel = styled.span`
   letter-spacing: 2px;
   white-space: nowrap;
   text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35);
-  transform: translate(-50%, -50%) rotate(-45deg) translateY(-34px);
+  transform: translate(-50%, -50%) translateY(-132px);
   pointer-events: none;
   z-index: 3;
 `;
@@ -1365,12 +1413,12 @@ const TwinFrontLabel = styled.span`
 const TwinMotorMount = styled.div<{ $x: 'left' | 'right'; $y: 'top' | 'bottom' }>`
   position: absolute;
   z-index: 1;
-  ${({ $x }) => ($x === 'left' ? 'left: 48px;' : 'right: 48px;')}
-  ${({ $y }) => ($y === 'top' ? 'top: 58px;' : 'bottom: 58px;')}
-  width: 136px;
-  height: 136px;
+  ${({ $x }) => ($x === 'left' ? 'left: 16px;' : 'right: 16px;')}
+  ${({ $y }) => ($y === 'top' ? 'top: 36px;' : 'bottom: 36px;')}
+  width: 214px;
+  height: 178px;
   border: 1px solid rgba(150, 170, 178, 0.35);
-  border-radius: 18px;
+  clip-path: polygon(16% 0, 84% 0, 100% 22%, 100% 78%, 84% 100%, 16% 100%, 0 78%, 0 22%);
   background:
     linear-gradient(160deg, rgba(255, 255, 255, 0.08), transparent 42%),
     linear-gradient(160deg, #3a4a52 0%, #1e2a30 100%);
@@ -1382,9 +1430,9 @@ const TwinMotorMount = styled.div<{ $x: 'left' | 'right'; $y: 'top' | 'bottom' }
   &::before {
     content: '';
     position: absolute;
-    inset: 10px;
-    border-radius: 12px;
-    border: 1px dashed rgba(170, 190, 198, 0.18);
+    inset: 12px;
+    clip-path: inherit;
+    border: 1px solid rgba(170, 190, 198, 0.2);
   }
 
   /* 四角固定螺丝：六角头+金属高光 */
@@ -1417,17 +1465,16 @@ const TwinMotorStation = styled.div<{
 }>`
   position: absolute;
   z-index: 3;
-  ${({ $x }) => ($x === 'left' ? 'left: 62px;' : 'right: 62px;')}
-  ${({ $y }) => ($y === 'top' ? 'top: 72px;' : 'bottom: 72px;')}
-  width: 108px;
-  height: 108px;
-  border: 6px solid #3a4c54;
+  ${({ $x }) => ($x === 'left' ? 'left: 39px;' : 'right: 39px;')}
+  ${({ $y }) => ($y === 'top' ? 'top: 44px;' : 'bottom: 44px;')}
+  width: 154px;
+  height: 154px;
+  border: 8px solid #40545d;
   border-radius: 50%;
   background:
-    /* 轴心螺母：金属高光 */
-    radial-gradient(circle at 50% 50%, #eef3f6 0 5px, #d5dde2 6px 6.5px, #748088 7px 10px, transparent 11px),
-    radial-gradient(circle at 50% 50%, #1d282d 0 22px, transparent 23px),
-    radial-gradient(circle at 50% 50%, #4a5c64 0 36px, #2e3d45 37px 44px, #182228 45px 100%);
+    radial-gradient(circle at 50% 50%, #f0f4f6 0 5px, #68757c 6px 10px, #172126 11px 18px, transparent 19px),
+    repeating-conic-gradient(from 8deg, #52656d 0 7deg, #202d33 7deg 20deg),
+    radial-gradient(circle at 50% 50%, #53666e 0 42%, #27363d 43% 70%, #121b20 71% 100%);
   box-shadow:
     10px 12px 22px rgba(0, 0, 0, 0.38),
     inset -1px -2px 0 rgba(0, 0, 0, 0.32),
@@ -1486,14 +1533,18 @@ const TwinDevice = styled.div<{ $kind: DeviceKind; $energized: boolean }>`
   position: relative;
   width: ${({ $kind }) =>
     $kind === 'fc'
-      ? '276px'
+      ? '400px'
       : $kind === 'pdb'
-        ? '256px'
+        ? '360px'
         : $kind === 'power'
-          ? '226px'
+          ? '320px'
           : $kind === 'gps'
-            ? '216px'
-            : '210px'};
+            ? '300px'
+            : $kind === 'receiver'
+              ? '280px'
+              : $kind === 'esc'
+                ? '480px'
+                : '280px'};
   overflow: visible;
   border: 2px solid
     ${({ $kind, $energized }) => ($energized ? '#5bd5a0' : chassisStyle[$kind].border)};
@@ -2106,20 +2157,22 @@ const TwinConnectionState = styled.div<{ $energized: boolean }>`
   }
 `;
 
+const twinPortGridInset = 11;
+
 const TwinPortGrid = styled.div`
   position: relative;
   z-index: 2;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 6px;
-  padding: 7px 9px 9px;
+  gap: 10px;
+  padding: 9px 11px 11px;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
 `;
 
 const TwinPortColumn = styled.div`
   display: grid;
   align-content: start;
-  gap: 4px;
+  gap: 5px;
 `;
 
 const TwinPortRow = styled.div<{
@@ -2128,15 +2181,18 @@ const TwinPortRow = styled.div<{
   $target: boolean;
   $used: boolean;
   $dim: boolean;
+  $tone: string;
 }>`
   position: relative;
-  min-height: 26px;
+  min-height: 30px;
   display: grid;
   grid-template-columns: ${({ $side }) =>
-    $side === 'left' ? '14px minmax(0, 1fr)' : 'minmax(0, 1fr) 14px'};
+    $side === 'left'
+      ? '18px minmax(0, 1fr) 34px'
+      : '34px minmax(0, 1fr) 18px'};
   align-items: center;
-  gap: 3px;
-  padding: 3px 5px;
+  gap: 5px;
+  padding: 4px 6px;
   border: 1px solid
     ${({ $active, $target, $used }) =>
       $active
@@ -2161,7 +2217,7 @@ const TwinPortRow = styled.div<{
     inset 0 1px 0 rgba(255, 255, 255, 0.55),
     inset 0 -2px 0 rgba(91, 108, 116, 0.16),
     ${({ $used }) => ($used ? '0 0 0 1px rgba(91, 213, 160, 0.45)' : '0 0 0 transparent')};
-  font-size: 8.5px;
+  font-size: 9.5px;
   font-weight: 760;
   transition:
     border-color 0.15s ease,
@@ -2172,7 +2228,7 @@ const TwinPortRow = styled.div<{
   &::before {
     content: '';
     position: absolute;
-    ${({ $side }) => ($side === 'left' ? 'left: 14px;' : 'right: 14px;')}
+    ${({ $side }) => ($side === 'left' ? 'left: 18px;' : 'right: 18px;')}
     top: 50%;
     width: 3px;
     height: 3px;
@@ -2184,12 +2240,134 @@ const TwinPortRow = styled.div<{
     transform: translateY(-50%);
   }
 
+  /*
+   * React Flow 的真实端点位于设备外轮廓；这段板上引线跨过端口网格的
+   * 内边距，避免 SVG 线缆必须从卡片内部穿出后才可见。
+   */
+  &::after {
+    content: '';
+    position: absolute;
+    ${({ $side }) =>
+      $side === 'left'
+        ? `left: -${twinPortGridInset}px;`
+        : `right: -${twinPortGridInset}px;`}
+    top: 50%;
+    width: ${twinPortGridInset}px;
+    height: 3px;
+    border-block: 1px solid rgba(220, 229, 232, 0.82);
+    background: ${({ $tone }) => $tone};
+    box-sizing: border-box;
+    transform: translateY(-50%);
+  }
+
   span[data-port-copy] {
-    overflow: hidden;
-    text-overflow: ellipsis;
+    min-width: 0;
     white-space: nowrap;
     text-align: ${({ $side }) => ($side === 'left' ? 'left' : 'right')};
   }
+`;
+
+const TwinPortPin = styled.span`
+  min-width: 30px;
+  padding: 2px 4px;
+  border: 1px solid rgba(67, 84, 92, 0.28);
+  border-radius: 3px;
+  background: rgba(20, 35, 43, 0.12);
+  color: #314650;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+`;
+
+type TwinEscDock = 'top' | 'bottom';
+
+const twinEscPortGridInset = 12;
+
+const TwinEscPortGrid = styled.div<{ $dock: TwinEscDock }>`
+  position: relative;
+  z-index: 4;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: ${({ $dock }) => ($dock === 'top' ? '12px 10px 8px' : '8px 10px 12px')};
+  border-${({ $dock }) => ($dock === 'top' ? 'bottom' : 'top')}: 1px solid
+    rgba(255, 255, 255, 0.1);
+  background: linear-gradient(
+    ${({ $dock }) => ($dock === 'top' ? '180deg' : '0deg')},
+    rgba(0, 0, 0, 0.22),
+    transparent
+  );
+`;
+
+const TwinEscPortCell = styled.div<{
+  $dock: TwinEscDock;
+  $active: boolean;
+  $target: boolean;
+  $used: boolean;
+  $dim: boolean;
+  $tone: string;
+}>`
+  position: relative;
+  min-width: 0;
+  min-height: 54px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 4px;
+  padding: 5px 4px;
+  border: 1px solid
+    ${({ $active, $target, $used }) =>
+      $active
+        ? '#efc866'
+        : $target
+          ? '#65d79b'
+          : $used
+            ? 'rgba(91, 213, 160, 0.55)'
+            : 'rgba(90, 105, 112, 0.35)'};
+  border-radius: 5px;
+  background: ${({ $active, $target, $used }) =>
+    $active
+      ? 'linear-gradient(180deg, rgba(255, 230, 150, 0.35), rgba(239, 200, 102, 0.18))'
+      : $target
+        ? 'linear-gradient(180deg, rgba(140, 235, 185, 0.32), rgba(101, 215, 155, 0.16))'
+        : $used
+          ? 'linear-gradient(180deg, #e8f4ee, #cfdfe4)'
+          : 'linear-gradient(180deg, #eef3f5, #d4dde1)'};
+  color: #1a2b34;
+  opacity: ${({ $dim }) => ($dim ? 0.28 : 1)};
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    ${({ $dock }) =>
+      $dock === 'top'
+        ? `top: -${twinEscPortGridInset}px;`
+        : `bottom: -${twinEscPortGridInset}px;`}
+    width: 3px;
+    height: ${twinEscPortGridInset}px;
+    border-inline: 1px solid rgba(220, 229, 232, 0.82);
+    background: ${({ $tone }) => $tone};
+    box-sizing: border-box;
+    transform: translateX(-50%);
+  }
+
+  > span[data-port-copy] {
+    font-size: 9.5px;
+    font-weight: 780;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+`;
+
+const TwinEscPortMeta = styled.div`
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 `;
 
 /* JST 式接插件：壳体 + 彩色线芯针 + 锁扣 */
@@ -2462,12 +2640,24 @@ const TwinFrameNode = ({ data }: NodeProps<{ energized?: boolean }>) => {
   const energized = Boolean(data?.energized);
   return (
     <TwinFrameSurface aria-label="Quad X 数字孪生机架（无桨）">
-      <TwinArm $rotate={36} aria-hidden="true" />
-      <TwinArm $rotate={-36} aria-hidden="true" />
-      <TwinHubJoint $rotate={36} aria-hidden="true" />
-      <TwinHubJoint $rotate={-36} aria-hidden="true" />
+      {[
+        -twinFrameGeometry.armAngle,
+        twinFrameGeometry.armAngle,
+        180 - twinFrameGeometry.armAngle,
+        180 + twinFrameGeometry.armAngle,
+      ].map((angle) => (
+        <TwinArm key={`arm-${angle}`} $rotate={angle} aria-hidden="true" />
+      ))}
+      {[
+        -twinFrameGeometry.armAngle,
+        twinFrameGeometry.armAngle,
+        180 - twinFrameGeometry.armAngle,
+        180 + twinFrameGeometry.armAngle,
+      ].map((angle) => (
+        <TwinHubJoint key={`hub-${angle}`} $rotate={angle} aria-hidden="true" />
+      ))}
       <TwinCenterPlate aria-hidden="true" />
-      <TwinFrontLabel>FRONT</TwinFrontLabel>
+      <TwinFrontLabel>↑ FRONT</TwinFrontLabel>
       <TwinMotorMount $x="left" $y="top" aria-hidden="true" />
       <TwinMotorMount $x="right" $y="top" aria-hidden="true" />
       <TwinMotorMount $x="left" $y="bottom" aria-hidden="true" />
@@ -2571,6 +2761,12 @@ const TwinWiringNode = ({ data }: NodeProps<WiringNodeData>) => {
   const leftPorts = data.ports.filter(({ side }) => side === 'left');
   const rightPorts = data.ports.filter(({ side }) => side === 'right');
   const kind = deviceKind(data.component.id);
+  const escDock: TwinEscDock | null =
+    data.component.id === 'esc1' || data.component.id === 'esc3'
+      ? 'bottom'
+      : data.component.id === 'esc2' || data.component.id === 'esc4'
+        ? 'top'
+        : null;
   const stateLabel = data.energized
     ? '运行'
     : data.connectedPortCount === 0
@@ -2582,14 +2778,17 @@ const TwinWiringNode = ({ data }: NodeProps<WiringNodeData>) => {
   const renderPort = (port: CircuitPort) => {
     const { active, target, used, dim } = getPortVisualState(data, port);
     const connector = <TwinConnector $tone={wireColors[port.type]} $used={used} aria-hidden="true" />;
+    const pin = <TwinPortPin data-port-pin={port.pin}>{port.pin}</TwinPortPin>;
     return (
       <TwinPortRow
         key={port.id}
+        data-port-id={port.id}
         $side={port.side}
         $active={active}
         $target={target}
         $used={used}
         $dim={dim}
+        $tone={wireColors[port.type]}
         title={`${port.label} · ${port.pin}`}
       >
         {port.side === 'left' ? (
@@ -2600,7 +2799,7 @@ const TwinWiringNode = ({ data }: NodeProps<WiringNodeData>) => {
             style={{
               width: 18,
               height: 20,
-              left: -9,
+              left: -(9 + twinPortGridInset),
               background: wireColors[port.type],
               border: '2px solid #dce5e8',
               borderRadius: 4,
@@ -2608,7 +2807,9 @@ const TwinWiringNode = ({ data }: NodeProps<WiringNodeData>) => {
           />
         ) : null}
         {port.side === 'left' ? connector : null}
+        {port.side === 'right' ? pin : null}
         <span data-port-copy>{port.label}</span>
+        {port.side === 'left' ? pin : null}
         {port.side === 'right' ? connector : null}
         {port.side === 'right' ? (
           <Handle
@@ -2618,7 +2819,7 @@ const TwinWiringNode = ({ data }: NodeProps<WiringNodeData>) => {
             style={{
               width: 18,
               height: 20,
-              right: -9,
+              right: -(9 + twinPortGridInset),
               background: wireColors[port.type],
               border: '2px solid #dce5e8',
               borderRadius: 4,
@@ -2628,6 +2829,51 @@ const TwinWiringNode = ({ data }: NodeProps<WiringNodeData>) => {
       </TwinPortRow>
     );
   };
+
+  const renderEscPort = (port: CircuitPort) => {
+    if (!escDock) return null;
+    const { active, target, used, dim } = getPortVisualState(data, port);
+    const tone = wireColors[port.type];
+    return (
+      <TwinEscPortCell
+        key={port.id}
+        data-port-id={port.id}
+        $dock={escDock}
+        $active={active}
+        $target={target}
+        $used={used}
+        $dim={dim}
+        $tone={tone}
+        title={`${port.label} · ${port.pin}`}
+      >
+        <Handle
+          id={handleId(port.id)}
+          type="source"
+          position={escDock === 'top' ? Position.Top : Position.Bottom}
+          style={{
+            width: 22,
+            height: 18,
+            left: '50%',
+            ...(escDock === 'top'
+              ? { top: -twinEscPortGridInset }
+              : { bottom: -twinEscPortGridInset }),
+            background: tone,
+            border: '2px solid #dce5e8',
+            borderRadius: 4,
+          }}
+        />
+        <span data-port-copy>{port.label}</span>
+        <TwinEscPortMeta>
+          <TwinConnector $tone={tone} $used={used} aria-hidden="true" />
+          <TwinPortPin data-port-pin={port.pin}>{port.pin}</TwinPortPin>
+        </TwinEscPortMeta>
+      </TwinEscPortCell>
+    );
+  };
+
+  const escPortGrid = escDock ? (
+    <TwinEscPortGrid $dock={escDock}>{data.ports.map(renderEscPort)}</TwinEscPortGrid>
+  ) : null;
 
   return (
     <TwinDevice
@@ -2642,6 +2888,7 @@ const TwinWiringNode = ({ data }: NodeProps<WiringNodeData>) => {
       <ScrewHole $pos="br" aria-hidden="true" />
       {kind === 'esc' ? <Capacitor aria-hidden="true" /> : null}
       {kind === 'receiver' || kind === 'gps' ? <Antenna aria-hidden="true" /> : null}
+      {escDock === 'top' ? escPortGrid : null}
       <TwinDeviceHead>
         <div>
           <strong>{data.component.name}</strong>
@@ -2654,10 +2901,16 @@ const TwinWiringNode = ({ data }: NodeProps<WiringNodeData>) => {
         <span>{stateLabel}</span>
         <span>{data.connectedPortCount}/{data.ports.length} PORTS</span>
       </TwinConnectionState>
-      <TwinPortGrid>
-        <TwinPortColumn>{leftPorts.map(renderPort)}</TwinPortColumn>
-        <TwinPortColumn>{rightPorts.map(renderPort)}</TwinPortColumn>
-      </TwinPortGrid>
+      {escDock ? (
+        escDock === 'bottom' ? (
+          escPortGrid
+        ) : null
+      ) : (
+        <TwinPortGrid>
+          <TwinPortColumn>{leftPorts.map(renderPort)}</TwinPortColumn>
+          <TwinPortColumn>{rightPorts.map(renderPort)}</TwinPortColumn>
+        </TwinPortGrid>
+      )}
     </TwinDevice>
   );
 };
@@ -2675,47 +2928,8 @@ const wireGauge: Record<CircuitPortType, number> = {
   'i2c-scl': 3.5,
 };
 
-/**
- * 机臂槽走线：优先贴 ±36° 机臂方向，避免斜穿中心堆叠。
- * 使用标准三次贝塞尔，中段沿机臂法向错层（lane）。
- */
-function getArmChannelPath(
-  sourceX: number,
-  sourceY: number,
-  targetX: number,
-  targetY: number,
-  lane: number
-) {
-  const dx = targetX - sourceX;
-  const dy = targetY - sourceY;
-  const len = Math.hypot(dx, dy) || 1;
-  // 选择更接近的机臂倾角（+36° 或 -36°）
-  const armA = (36 * Math.PI) / 180;
-  const armB = (-36 * Math.PI) / 180;
-  const align = (angle: number) => {
-    const ax = Math.cos(angle);
-    const ay = Math.sin(angle);
-    return Math.abs((dx / len) * ax + (dy / len) * ay);
-  };
-  const arm = align(armA) >= align(armB) ? armA : armB;
-  // 线从 source 指向 target 时，取与位移同向的机臂单位向量
-  const dir = (dx / len) * Math.cos(arm) + (dy / len) * Math.sin(arm) >= 0 ? 1 : -1;
-  const ax = Math.cos(arm) * dir;
-  const ay = Math.sin(arm) * dir;
-  // 法向（左侧），用于 lane 并排
-  const px = -ay;
-  const py = ax;
-  const laneShift = lane * 14;
-  const pull = Math.min(140, len * 0.22);
-  const c1x = sourceX + ax * pull + px * laneShift;
-  const c1y = sourceY + ay * pull + py * laneShift;
-  const c2x = targetX - ax * pull + px * laneShift;
-  const c2y = targetY - ay * pull + py * laneShift;
-  return `M ${sourceX},${sourceY} C ${c1x},${c1y} ${c2x},${c2y} ${targetX},${targetY}`;
-}
-
 // 线缆用多层描边模拟：投影 → 绝缘外皮 → 彩色线芯 → 顶部高光；
-// 仿真模式：动力线与 PWM 走机臂槽，短距通信线保留直角折线。
+// 仿真模式：航电/供电走中心母线，ESC 线束沿 M1–M4 机臂方向布线。
 const CircuitEdge = ({
   id,
   sourceX,
@@ -2729,23 +2943,77 @@ const CircuitEdge = ({
 }: EdgeProps) => {
   const lane = typeof data?.lane === 'number' ? data.lane : 0;
   const wireType = (data?.wireType as CircuitPortType | undefined) ?? 'pwm';
+  const routeChannel = (data?.routeChannel as CircuitRouteChannel | undefined) ?? 'bus';
   const dim = Boolean(data?.dim);
   const twin = data?.presentationMode === 'digital-twin';
   const energized = Boolean(data?.energized);
   const core = (style?.stroke as string) ?? wireColors[wireType];
   const gauge = wireGauge[wireType] ?? 4;
   const width = dim ? Math.max(2, gauge * 0.6) : gauge;
-  // 跨距较大的动力/PWM 线必须贴机臂，否则会斜穿中心盖住 FC/PDB
-  const span = Math.hypot(targetX - sourceX, targetY - sourceY);
-  const armWire =
-    wireType === 'vbat' ||
-    wireType === 'power-ground' ||
-    wireType === 'pwm' ||
-    wireType === 'regulated-5v' ||
-    wireType === 'signal-ground';
-  const armRouted = twin && armWire && span > 220;
-  const path = armRouted
-    ? getArmChannelPath(sourceX, sourceY, targetX, targetY, lane)
+  const nodeInternals = useStore((state) => state.nodeInternals);
+  // React Flow mutates nodeInternals in place while measuring node dimensions.
+  // Subscribe to a primitive geometry signature so completed measurements reroute every edge.
+  const nodeGeometrySignature = useStore((state) =>
+    Array.from(state.nodeInternals.values())
+      .map((node) => {
+        const position = node.positionAbsolute ?? node.position;
+        return `${node.id}:${position.x}:${position.y}:${node.width ?? 0}:${node.height ?? 0}`;
+      })
+      .join('|')
+  );
+  const obstacles = useMemo<RoutingObstacle[]>(
+    () => {
+      // The signature is intentionally consumed to invalidate this calculation after measurement.
+      void nodeGeometrySignature;
+      return Array.from(nodeInternals.values()).flatMap((node) => {
+        if (
+          !twin ||
+          node.type === 'twinFrame' ||
+          !node.width ||
+          !node.height
+        ) {
+          return [];
+        }
+        const position = node.positionAbsolute ?? node.position;
+        return [
+          {
+            left: position.x,
+            top: position.y,
+            right: position.x + node.width,
+            bottom: position.y + node.height,
+          },
+        ];
+      });
+    },
+    [nodeGeometrySignature, nodeInternals, twin]
+  );
+  const sourceAxis =
+    sourcePosition === Position.Top || sourcePosition === Position.Bottom
+      ? ('vertical' as const)
+      : ('horizontal' as const);
+  const targetAxis =
+    targetPosition === Position.Top || targetPosition === Position.Bottom
+      ? ('vertical' as const)
+      : ('horizontal' as const);
+  const sourceDirection =
+    sourcePosition === Position.Left || sourcePosition === Position.Top ? -1 : 1;
+  const targetDirection =
+    targetPosition === Position.Left || targetPosition === Position.Top ? -1 : 1;
+  const path = twin
+    ? getHybridObstaclePath({
+        source: { x: sourceX, y: sourceY },
+        target: { x: targetX, y: targetY },
+        sourceDirection,
+        targetDirection,
+        sourceAxis,
+        targetAxis,
+        obstacles,
+        lane,
+        channel: routeChannel,
+        preferredXs: [(sourceX + targetX) / 2],
+        preferredYs: [(sourceY + targetY) / 2],
+        armWaypoints: routeChannel === 'bus' ? undefined : twinArmCorridors[routeChannel],
+      })
     : getSmoothStepPath({
         sourceX,
         sourceY,
@@ -2753,8 +3021,8 @@ const CircuitEdge = ({
         targetY,
         sourcePosition,
         targetPosition,
-        borderRadius: twin ? 22 : 18,
-        offset: (twin ? 36 : 26) + Math.abs(lane) * (twin ? 16 : 14),
+        borderRadius: 18,
+        offset: 26 + Math.abs(lane) * 14,
       })[0];
   const opacity = dim ? 0.26 : 1;
   const powerWire = wireType === 'vbat' || wireType === 'power-ground';
@@ -2862,6 +3130,7 @@ const stagePositions: Record<string, Record<string, { x: number; y: number }>> =
     pdb: { x: 640, y: 760 },
     esc2: { x: 40, y: 900 },
     esc4: { x: 1260, y: 900 },
+    battery: { x: 640, y: 1160 },
   },
   'final-inspection': { battery: { x: 250, y: 280 }, pdb: { x: 750, y: 280 } },
 };
@@ -2872,19 +3141,19 @@ const stagePositions: Record<string, Record<string, { x: number; y: number }>> =
  */
 const twinStagePositions: Record<string, Record<string, { x: number; y: number }>> = {
   wiring: {
-    gps: { x: 638, y: 25 },
-    // 前左 M3 / 前右 M1：往内收，完全避开电机标签
-    esc3: { x: 200, y: 240 },
-    esc1: { x: 1040, y: 240 },
-    // 中心：FC 上、PDB 下
-    controller: { x: 612, y: 310 },
-    pdb: { x: 620, y: 780 },
-    // 侧舱
-    'power-module': { x: 170, y: 530 },
-    receiver: { x: 1100, y: 530 },
-    // 后左 M2 / 后右 M4：往内收，避开电机标签
-    esc2: { x: 200, y: 850 },
-    esc4: { x: 1040, y: 850 },
+    // 外围航电远离主电母线，与参考图一样保留独立接入走廊。
+    gps: { x: 880, y: 30 },
+    receiver: { x: 1460, y: 150 },
+    // 四路 ESC 位于中心电子舱与电机座之间，线束可直接沿机臂延伸。
+    esc3: { x: 320, y: 350 },
+    esc1: { x: 1820, y: 350 },
+    esc2: { x: 320, y: 1490 },
+    esc4: { x: 1820, y: 1490 },
+    // 中心电子舱采用展开的三角布局，给完整标签、检修和最短绕障线留出空腔。
+    controller: { x: 590, y: 650 },
+    pdb: { x: 1410, y: 700 },
+    'power-module': { x: 1050, y: 1390 },
+    battery: { x: 1070, y: 1740 },
   },
   'final-inspection': stagePositions['final-inspection'],
 };
@@ -2909,7 +3178,7 @@ function buildStageNodes(
       x: (componentIndex % 3) * 360 + 40,
       y: Math.floor(componentIndex / 3) * 360 + 60,
     };
-    // 设备节点保持中等层级；连线用更高 zIndex 浮在上方，避免被卡片遮盖
+    // 仿真视图使用绕障路由，设备本体位于线束上方，端口始终保持可读可点。
     return [
       {
         id: component.id,
@@ -2920,7 +3189,7 @@ function buildStageNodes(
             : stagePositions[view.id]?.[component.id]) ?? fallbackPosition,
         draggable: presentationMode === 'topology',
         selectable: false,
-        zIndex: 2,
+        zIndex: presentationMode === 'digital-twin' ? 40 : 2,
         data: {
           component,
           ports,
@@ -2940,7 +3209,7 @@ function buildStageNodes(
     {
       id: 'digital-twin-airframe',
       type: 'twinFrame',
-      position: { x: 40, y: -20 },
+      position: { x: twinFrameGeometry.x, y: twinFrameGeometry.y },
       draggable: false,
       selectable: false,
       connectable: false,
@@ -2960,17 +3229,41 @@ function buildStageEdges(
   energized: boolean
 ): Edge[] {
   const index = buildCircuitIndex(course);
-  const pairCounts = new Map<string, number>();
+  const channelCounts = new Map<string, number>();
+  const routeMetadata = new Map<
+    string,
+    { channel: CircuitRouteChannel; lane: number }
+  >();
+  for (const connectionId of view.connectionIds) {
+    const connection = index.connections.get(connectionId);
+    const from = connection ? index.ports.get(connection.fromPortId) : null;
+    const to = connection ? index.ports.get(connection.toPortId) : null;
+    if (!connection || !from || !to) continue;
+    const escComponentId = [from.component.id, to.component.id].find((id) =>
+      /^esc[1-4]$/.test(id)
+    );
+    const channel: CircuitRouteChannel = escComponentId
+      ? (`arm-m${escComponentId.slice(3)}` as CircuitRouteChannel)
+      : 'bus';
+    const bundleKey =
+      channel === 'bus'
+        ? `bus:${[from.component.id, to.component.id].sort().join(':')}`
+        : channel;
+    const count = channelCounts.get(bundleKey) ?? 0;
+    channelCounts.set(bundleKey, count + 1);
+    routeMetadata.set(connectionId, {
+      channel,
+      lane: count === 0 ? 0 : Math.ceil(count / 2) * (count % 2 === 1 ? 1 : -1),
+    });
+  }
+
   return connectedRuleIds.flatMap((ruleId) => {
     if (!view.connectionIds.includes(ruleId)) return [];
     const rule = index.connections.get(ruleId);
     const source = rule ? index.ports.get(rule.fromPortId) : null;
     const target = rule ? index.ports.get(rule.toPortId) : null;
     if (!rule || !source || !target) return [];
-    const nodePair = normalizePortPair(source.component.id, target.component.id);
-    const count = pairCounts.get(nodePair) ?? 0;
-    pairCounts.set(nodePair, count + 1);
-    const lane = count === 0 ? 0 : Math.ceil(count / 2) * (count % 2 === 1 ? 1 : -1);
+    const route = routeMetadata.get(ruleId) ?? { channel: 'bus' as const, lane: 0 };
     const signal = !['vbat', 'regulated-5v', 'power-ground', 'signal-ground'].includes(
       rule.wireType
     );
@@ -2984,17 +3277,24 @@ function buildStageEdges(
         targetHandle: handleId(rule.toPortId),
         type: 'circuitEdge',
         className: signal && !dim ? 'signal-flow' : undefined,
-        data: { lane, wireType: rule.wireType, dim, presentationMode, energized },
+        data: {
+          lane: route.lane,
+          wireType: rule.wireType,
+          dim,
+          presentationMode,
+          energized,
+          routeChannel: route.channel,
+        },
         style: { stroke: wireColors[rule.wireType] },
-        // 仿真视图连线必须高于设备节点（z=2），否则会被卡片盖住
+        // 仿真视图保持“机架 < 线束 < 设备 < 端口”的层级。
         zIndex:
           presentationMode === 'digital-twin'
             ? dim
               ? 3
-              : 12 + Math.abs(lane)
+              : 12 + Math.abs(route.lane)
             : dim
               ? 1
-              : 2 + Math.abs(lane),
+              : 2 + Math.abs(route.lane),
       },
     ];
   });
@@ -3044,8 +3344,21 @@ function CircuitTraining({
   const checkedSet = useMemo(() => new Set(checkedChecklistIds), [checkedChecklistIds]);
   const activeStage =
     mode === 'safety' ? safetyStage : mode === 'wiring' ? wiringStage : inspectionStage;
-  // 安全门禁期间仍呈现完整布线工作台，但验证与可连接状态继续由 safety 阶段控制。
-  const activeView = mode === 'safety' ? wiringStage : activeStage;
+  const interactionView = mode === 'safety' ? wiringStage : activeStage;
+  // 三个阶段共享同一张整机图；电池从第一步就在场，最后两条主电线仍由检查阶段门禁。
+  const activeView = useMemo(
+    () => ({
+      id: wiringStage.id,
+      title: wiringStage.title,
+      componentIds: Array.from(
+        new Set([...wiringStage.componentIds, ...inspectionStage.componentIds])
+      ),
+      connectionIds: Array.from(
+        new Set([...wiringStage.connectionIds, ...inspectionStage.connectionIds])
+      ),
+    }),
+    [inspectionStage, wiringStage]
+  );
   // 子系统标签只作为聚焦筛选，不再切断电路；activeGroupIndex 为 -1 表示“全部系统”。
   const focusGroup =
     mode === 'wiring' && activeGroupIndex >= 0 ? (course.groups[activeGroupIndex] ?? null) : null;
@@ -3059,20 +3372,26 @@ function CircuitTraining({
   );
   const activeRules = useMemo(
     () =>
-      activeView.connectionIds.flatMap((id) => {
+      interactionView.connectionIds.flatMap((id) => {
         const rule = index.connections.get(id);
         return rule ? [rule] : [];
       }),
-    [activeView, index]
+    [index, interactionView]
   );
   // 右侧任务清单在聚焦某系统时只列该系统任务，否则列出全部。
   const taskRules = useMemo(
     () =>
-      (focusGroup ? focusGroup.connectionIds : activeView.connectionIds).flatMap((id) => {
+      (
+        focusGroup
+          ? focusGroup.connectionIds
+          : mode === 'inspection'
+            ? activeView.connectionIds
+            : interactionView.connectionIds
+      ).flatMap((id) => {
         const rule = index.connections.get(id);
         return rule ? [rule] : [];
       }),
-    [activeView, focusGroup, index]
+    [activeView, focusGroup, index, interactionView, mode]
   );
   const activeChecklist = useMemo(
     () =>
@@ -3100,8 +3419,8 @@ function CircuitTraining({
   const progress = getCircuitProgress(course, connectedSet, checkedSet);
   const checklistReady = activeStage.checklistIds.every((id) => checkedSet.has(id));
   const stagePortIds = useMemo(
-    () => getConnectionPortIds(course, activeView.connectionIds),
-    [activeView, course]
+    () => getConnectionPortIds(course, interactionView.connectionIds),
+    [course, interactionView]
   );
   const usedPortIds = useMemo(
     () =>
@@ -3196,31 +3515,23 @@ function CircuitTraining({
   }, [index, sourcePortId, stagePorts]);
   const activeLegend = useMemo(() => {
     const types = new Set(
-      Array.from(stagePortIds).flatMap((id) => {
+      Array.from(getConnectionPortIds(course, activeView.connectionIds)).flatMap((id) => {
         const entry = index.ports.get(id);
         return entry ? [entry.port.type] : [];
       })
     );
     return course.legend.filter(({ type }) => types.has(type));
-  }, [course.legend, index, stagePortIds]);
+  }, [activeView, course, index]);
   const lastRuleId = connectedRuleIds.at(-1);
-  const canUndo = Boolean(lastRuleId && activeView.connectionIds.includes(lastRuleId));
+  const canUndo = Boolean(lastRuleId && interactionView.connectionIds.includes(lastRuleId));
   const checklistLocked =
     mode === 'inspection' && activeRules.some(({ id }) => connectedSet.has(id));
   const phaseProgressLabel =
     activeStage.connectionIds.length > 0
       ? `${activeStage.connectionIds.filter((id) => connectedSet.has(id)).length}/${activeStage.connectionIds.length} 条连接`
       : `${activeStage.checklistIds.filter((id) => checkedSet.has(id)).length}/${activeStage.checklistIds.length} 项检查`;
-  const focusConnectionList = focusGroup ? focusGroup.connectionIds : activeView.connectionIds;
+  const focusConnectionList = focusGroup ? focusGroup.connectionIds : interactionView.connectionIds;
   const viewProgressLabel = `${focusConnectionList.filter((id) => connectedSet.has(id)).length}/${focusConnectionList.length}`;
-  const twinWorkbenchState = courseComplete
-    ? { label: '系统已通电', detail: '最终主电已接入，设备与线束运行反馈已启用。', active: true, warning: false }
-    : mode === 'inspection'
-      ? { label: '上电前检查', detail: '保持电池隔离，完成极性、短路与紧固检查。', active: false, warning: true }
-      : mode === 'safety'
-        ? { label: '安全隔离', detail: '动力电池断开，工位等待安全确认。', active: false, warning: true }
-        : { label: '断电布线', detail: '当前仅建立线束连接，主电保持隔离。', active: false, warning: false };
-
   const changeMode = (nextMode: CircuitMode) => {
     if (nextMode === 'wiring' && !safetyComplete) return;
     if (nextMode === 'inspection' && !wiringComplete) return;
@@ -3461,7 +3772,11 @@ function CircuitTraining({
               fitView
               fitViewOptions={{ padding: 0.18, maxZoom: 1.1 }}
               connectionMode={ConnectionMode.Loose}
-              connectionLineType={ConnectionLineType.SmoothStep}
+              connectionLineType={
+                presentationMode === 'digital-twin'
+                  ? ConnectionLineType.Step
+                  : ConnectionLineType.SmoothStep
+              }
               defaultEdgeOptions={{ type: 'circuitEdge', style: { strokeWidth: 3 } }}
               minZoom={presentationMode === 'digital-twin' ? 0.2 : 0.36}
               maxZoom={1.7}
@@ -3483,25 +3798,27 @@ function CircuitTraining({
           </ReactFlowProvider>
           )}
 
-          <StageHud
-            type="button"
-            aria-label="查看任务列表"
-            aria-expanded={tasksDropdownOpen}
-            onClick={() => setTasksDropdownOpen(!tasksDropdownOpen)}
-          >
-            <div>
-              <strong>
-                {mode === 'wiring' && focusGroup
-                  ? `${activeStage.title} · ${focusGroup.shortTitle}`
-                  : activeStage.title}
-              </strong>
-              <small>
-                {mode === 'wiring' && focusGroup ? focusGroup.objective : activeStage.objective}
-              </small>
-            </div>
-            <StatusBadge tone={stageComplete ? 'success' : 'neutral'}>
-              {stageComplete ? '已完成' : phaseProgressLabel}
-            </StatusBadge>
+          <StageHud>
+            <StageHudTrigger
+              type="button"
+              aria-label="查看任务列表"
+              aria-expanded={tasksDropdownOpen}
+              onClick={() => setTasksDropdownOpen(!tasksDropdownOpen)}
+            >
+              <div>
+                <strong>
+                  {mode === 'wiring' && focusGroup
+                    ? `${activeStage.title} · ${focusGroup.shortTitle}`
+                    : activeStage.title}
+                </strong>
+                <small>
+                  {mode === 'wiring' && focusGroup ? focusGroup.objective : activeStage.objective}
+                </small>
+              </div>
+              <StatusBadge tone={stageComplete ? 'success' : 'neutral'}>
+                {stageComplete ? '已完成' : phaseProgressLabel}
+              </StatusBadge>
+            </StageHudTrigger>
             {mode === 'wiring' ? (
               <CompactButton
                 type="button"
@@ -3574,23 +3891,30 @@ function CircuitTraining({
                 type="button"
                 role="tab"
                 aria-selected={activeGroupIndex < 0}
+                aria-label="全部系统"
+                title="全部系统"
+                data-tooltip="全部系统"
                 $active={activeGroupIndex < 0}
                 onClick={() => selectGroup(-1)}
               >
-                全部
+                <SquaresFour weight="bold" aria-hidden="true" />
               </GroupButton>
               {course.groups.map((group, indexValue) => {
                 const active = indexValue === activeGroupIndex;
+                const GroupIcon = [Lightning, Cpu, Fan, Broadcast][indexValue] ?? Circuitry;
                 return (
                   <GroupButton
                     key={group.id}
                     type="button"
                     role="tab"
                     aria-selected={active}
+                    aria-label={group.shortTitle}
+                    title={group.title}
+                    data-tooltip={group.shortTitle}
                     $active={active}
                     onClick={() => selectGroup(indexValue)}
                   >
-                    {group.shortTitle}
+                    <GroupIcon weight="bold" aria-hidden="true" />
                   </GroupButton>
                 );
               })}
@@ -3603,33 +3927,48 @@ function CircuitTraining({
                 <span aria-hidden="true">↑</span> 机头 / FRONT
               </OrientationMarker>
             ) : null}
-            <PresentationSwitch role="group" aria-label="工作台显示模式">
+            <PresentationSwitch role="tablist" aria-label="工作台显示模式">
               <PresentationButton
                 type="button"
+                role="tab"
                 $active={presentationMode === 'topology'}
                 $twin={false}
                 aria-pressed={presentationMode === 'topology'}
+                aria-selected={presentationMode === 'topology'}
+                aria-label="拓扑视图"
+                title="拓扑视图"
+                data-tooltip="拓扑视图"
                 onClick={() => setPresentationMode('topology')}
               >
-                拓扑视图
+                <Graph weight="bold" aria-hidden="true" />
               </PresentationButton>
               <PresentationButton
                 type="button"
+                role="tab"
                 $active={presentationMode === 'digital-twin'}
                 $twin
                 aria-pressed={presentationMode === 'digital-twin'}
+                aria-selected={presentationMode === 'digital-twin'}
+                aria-label="仿真视图"
+                title="仿真视图"
+                data-tooltip="仿真视图"
                 onClick={() => setPresentationMode('digital-twin')}
               >
-                仿真视图
+                <Circuitry weight="bold" aria-hidden="true" />
               </PresentationButton>
               <PresentationButton
                 type="button"
+                role="tab"
                 $active={presentationMode === '3d-view'}
                 $twin
                 aria-pressed={presentationMode === '3d-view'}
+                aria-selected={presentationMode === '3d-view'}
+                aria-label="3D视图"
+                title="3D视图"
+                data-tooltip="3D视图"
                 onClick={() => setPresentationMode('3d-view')}
               >
-                3D视图
+                <Cube weight="bold" aria-hidden="true" />
               </PresentationButton>
             </PresentationSwitch>
           </PresentationDock>
@@ -3691,43 +4030,18 @@ function CircuitTraining({
           </ActionDock>
 
           {presentationMode === 'digital-twin' ? (
-            <>
-              <TwinStatusHud aria-live="polite">
-                <TwinStatusHeader>
-                  <TwinStatusLight
-                    $active={twinWorkbenchState.active}
-                    $warning={twinWorkbenchState.warning}
-                    aria-hidden="true"
-                  />
-                  <div>
-                    <strong>数字孪生工位 · {twinWorkbenchState.label}</strong>
-                    <small>{twinWorkbenchState.detail}</small>
-                  </div>
-                </TwinStatusHeader>
-              </TwinStatusHud>
-
-              <TwinLegendPanel>
-                <h4>线缆类型图例</h4>
-                <ul>
-                  <li>
-                    <TwinLegendSwatch $color="#d84444" />
-                    动力主电（VBat）
+            <TwinLegendPanel>
+              <h4>线缆类型图例 · {activeLegend.length} 类</h4>
+              <ul>
+                {activeLegend.map((item) => (
+                  <li key={item.type}>
+                    <TwinLegendSwatch $color={wireColors[item.type]} />
+                    <span>{item.label}</span>
+                    <TwinLegendCode>{item.symbol}</TwinLegendCode>
                   </li>
-                  <li>
-                    <TwinLegendSwatch $color="#2a2c30" />
-                    地线（GND）
-                  </li>
-                  <li>
-                    <TwinLegendSwatch $color="#efc750" />
-                    信号线（PWM/SBUS）
-                  </li>
-                  <li>
-                    <TwinLegendSwatch $color="#e67c38" />
-                    5V电源
-                  </li>
-                </ul>
-              </TwinLegendPanel>
-            </>
+                ))}
+              </ul>
+            </TwinLegendPanel>
           ) : null}
 
           {feedback ? (

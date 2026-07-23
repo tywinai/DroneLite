@@ -86,6 +86,105 @@ desktop collapsed preference; the tablet rail is always compact.
 - Do not use a `className` callback on an Emotion-styled `NavLink`; style the
   generated `aria-current="page"` state instead.
 
+## React Flow measured-node routing contract
+
+Obstacle-aware edges must react to measured node geometry, not only to the
+`nodeInternals` Map reference. React Flow mutates that Map in place while its
+`ResizeObserver` fills `positionAbsolute`, `width`, and `height`; selecting the
+Map alone can leave an edge with the empty first-frame obstacle list.
+
+Subscribe to a primitive geometry signature and use it to invalidate the route:
+
+```tsx
+const nodeInternals = useStore((state) => state.nodeInternals);
+const geometrySignature = useStore((state) =>
+  Array.from(state.nodeInternals.values())
+    .map((node) => {
+      const position = node.positionAbsolute ?? node.position;
+      return `${node.id}:${position.x}:${position.y}:${node.width ?? 0}:${node.height ?? 0}`;
+    })
+    .join('|')
+);
+
+const obstacles = useMemo(() => {
+  void geometrySignature;
+  return buildObstacles(nodeInternals);
+}, [geometrySignature, nodeInternals]);
+```
+
+For dense connector banks, a legal endpoint stub may sit inside another
+node's expanded clearance envelope while remaining outside its physical
+rectangle. Locally carve that one envelope side so the endpoint can escape;
+never remove the physical obstacle. If preferred routing still fails, choose a
+verified clear outer detour. A straight or midpoint fallback that crosses a
+node is forbidden.
+
+Source and target cards remain in the obstacle set. Excluding them allows a
+route to leave a right-side port and immediately reverse through its own card.
+Place the React Flow Handle center on the card's outer boundary; when a visual
+port row is inset, bridge that inset with a CSS/PCB trace instead of placing the
+SVG endpoint inside the card.
+
+```tsx
+const obstacles = Array.from(nodeInternals.values())
+  .filter((node) => node.type !== 'background' && node.width && node.height)
+  .map(toMeasuredRectangle); // includes source and target
+
+<Handle
+  position={Position.Left}
+  style={{ left: -(handleRadius + portGridInset) }}
+/>
+```
+
+Route scoring starts with clear paths and actual length, then permits only a
+small local-corridor preference before bend count. Do not apply a large global
+corridor discount (for example `distance * 0.55`), because a decorative bus can
+then beat a visibly shorter safe route. Number bus lanes within each device
+pair and use a modest nested endpoint envelope; number arm lanes within M1–M4.
+Never number all bus wires globally, which pushes late GPS/I2C lanes off-canvas.
+
+Required routing tests assert:
+
+- identical inputs produce identical paths and separate parallel lanes;
+- every segment avoids physical rectangles for all nodes, including the source
+  and target after their outward endpoint stubs;
+- tightly adjacent, high-lane stubs escape without crossing the neighboring
+  node;
+- a distant preferred corridor cannot beat a shorter obstacle-free route;
+- browser sampling from just after the source to just before the target reports
+  zero intersections with every measured card.
+
+Good: all measured cards participate, Handles sit on outer card bounds, and
+browser sampling reports zero intersections. Base: a conservative shortest
+orthogonal detour. Bad: caching by Map identity, excluding endpoint cards,
+embedding the SVG endpoint inside an opaque card, or letting a corridor cost
+discount override actual length.
+
+## Integrated staged-circuit view contract
+
+Safety stages may restrict which connections can be attempted, but must not
+replace the full workbench with an isolated component subset. Build one display
+view from the union of wiring and final-inspection components/connections, and
+keep a separate interaction view for validation and target selection.
+
+```tsx
+const displayView = unionViews(wiringStage, inspectionStage);
+const interactionView = mode === 'inspection' ? inspectionStage : wiringStage;
+
+const nodes = buildStageNodes(course, displayView);
+const validTargets = buildTargets(course, interactionView);
+```
+
+Tests must assert that the battery and all earlier devices remain mounted in
+topology, digital-twin, and 3D modes after entering final inspection, while the
+battery connections remain unavailable before checklist completion.
+
+Compact canvas mode/system controls use semantic `role="tablist"` / `role="tab"`
+with icon-only resting content. Every icon tab requires `aria-label`, `title`,
+`aria-selected`, and a hover/focus tooltip; never rely on the icon shape alone.
+Technical legends are generated from course legend data and displayed in full,
+not maintained as a shorter hand-written color list.
+
 ## Training Workbench Chrome
 
 All five routed training modules use `TrainingHeader`; `PageHeader` remains for
