@@ -818,3 +818,36 @@
 ### Next Steps
 
 - None - task complete
+
+
+## Session 25: 优化电路仿真整机布局与布线
+
+**Date**: 2026-07-23
+**Task**: 优化电路仿真整机布局与布线
+**Branch**: `main`
+
+### Summary
+
+重构电路仿真整机布局、完整端口展示、平行避障布线、ESC 接口朝向、统一阶段视图与紧凑图标控件。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `3f32370` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
