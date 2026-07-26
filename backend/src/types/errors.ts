@@ -32,3 +32,9 @@ export class NotFoundError extends AppError {
     super(message, 404, 'NOT_FOUND');
   }
 }
+
+export class ConflictError extends AppError {
+  constructor(message = '数据状态冲突，请刷新后重试。') {
+    super(message, 409, 'CONFLICT');
+  }
+}

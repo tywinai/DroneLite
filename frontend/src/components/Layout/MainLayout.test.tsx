@@ -32,6 +32,9 @@ describe('MainLayout', () => {
         email: 'student@example.com',
         role: 'student',
         classId: 'class-id',
+        studentNumber: '20260001',
+        status: 'active',
+        passwordResetRequired: false,
       },
       isAuthenticated: true,
       authInitialized: true,
@@ -84,5 +87,25 @@ describe('MainLayout', () => {
     const navigation = screen.getByLabelText('主导航');
     expect(within(navigation).getByText('结构认知')).toBeVisible();
     expect(within(navigation).getByLabelText('实训中心')).toHaveAttribute('title', '实训中心');
+  });
+
+  it('shows teacher navigation without student training modules for teachers', () => {
+    useStore.setState({
+      user: {
+        id: 'teacher-id',
+        name: '李老师',
+        email: 'teacher@example.com',
+        role: 'teacher',
+        classId: null,
+        studentNumber: null,
+        status: 'active',
+        passwordResetRequired: false,
+      },
+    });
+    renderLayout('/');
+
+    expect(screen.getByRole('link', { name: '教学总览' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '班级与学生' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '结构认知' })).not.toBeInTheDocument();
   });
 });

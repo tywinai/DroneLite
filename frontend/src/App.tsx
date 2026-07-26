@@ -13,7 +13,11 @@ import AssemblyPage from '@/pages/AssemblyPage';
 import FaultPage from '@/pages/FaultPage';
 import FlightPage from '@/pages/FlightPage';
 import LearningPage from '@/pages/LearningPage';
-import { ProtectedRoute } from '@/components/ui/ProtectedRoute';
+import ChangePasswordPage from '@/pages/ChangePasswordPage';
+import TeacherDashboardPage from '@/pages/teacher/TeacherDashboardPage';
+import TeacherClassesPage from '@/pages/teacher/TeacherClassesPage';
+import TeacherClassDetailPage from '@/pages/teacher/TeacherClassDetailPage';
+import { ProtectedRoute, StudentRoleRoute, TeacherRoleRoute } from '@/components/ui/ProtectedRoute';
 import { setUnauthorizedHandler } from '@/services/api';
 import { useStore } from '@/store';
 
@@ -36,13 +40,20 @@ function App() {
         {/* 工作台壳层：首页公开，训练与记录页面需要登录 */}
         <Route element={<MainLayout />}>
           <Route index element={<HomePage />} />
-          <Route path="/structure" element={<ProtectedRoute><StructurePage /></ProtectedRoute>} />
-          <Route path="/components" element={<ProtectedRoute><StructurePage /></ProtectedRoute>} />
-          <Route path="/circuit" element={<ProtectedRoute><CircuitPage /></ProtectedRoute>} />
-          <Route path="/assembly" element={<ProtectedRoute><AssemblyPage /></ProtectedRoute>} />
-          <Route path="/fault" element={<ProtectedRoute><FaultPage /></ProtectedRoute>} />
-          <Route path="/flight" element={<ProtectedRoute><FlightPage /></ProtectedRoute>} />
-          <Route path="/learning" element={<ProtectedRoute><LearningPage /></ProtectedRoute>} />
+          <Route path="/structure" element={<StudentRoleRoute><StructurePage /></StudentRoleRoute>} />
+          <Route path="/components" element={<StudentRoleRoute><StructurePage /></StudentRoleRoute>} />
+          <Route path="/circuit" element={<StudentRoleRoute><CircuitPage /></StudentRoleRoute>} />
+          <Route path="/assembly" element={<StudentRoleRoute><AssemblyPage /></StudentRoleRoute>} />
+          <Route path="/fault" element={<StudentRoleRoute><FaultPage /></StudentRoleRoute>} />
+          <Route path="/flight" element={<StudentRoleRoute><FlightPage /></StudentRoleRoute>} />
+          <Route path="/learning" element={<StudentRoleRoute><LearningPage /></StudentRoleRoute>} />
+          <Route path="/teacher" element={<TeacherRoleRoute><TeacherDashboardPage /></TeacherRoleRoute>} />
+          <Route path="/teacher/classes" element={<TeacherRoleRoute><TeacherClassesPage /></TeacherRoleRoute>} />
+          <Route path="/teacher/classes/:id" element={<TeacherRoleRoute><TeacherClassDetailPage /></TeacherRoleRoute>} />
+          <Route
+            path="/change-password"
+            element={<ProtectedRoute allowPasswordReset><ChangePasswordPage /></ProtectedRoute>}
+          />
         </Route>
       </Routes>
     </HashRouter>

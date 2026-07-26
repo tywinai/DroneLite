@@ -3,7 +3,7 @@ import styled from '@emotion/styled';
 import { List, SidebarSimple, SignIn, SignOut, UserCircle } from '@phosphor-icons/react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { IconButton, Inline } from '@/components/ui/primitives';
-import { routeTitles } from './navigation';
+import { getRouteMeta } from './navigation';
 import { useStore } from '@/store';
 
 const HeaderBar = styled.header<{ $training: boolean }>`
@@ -161,7 +161,7 @@ const Header = ({ sidebarCollapsed, mobileNavOpen, training, onToggleSidebar, on
   const location = useLocation();
   const navigate = useNavigate();
   const { user, isAuthenticated, logout } = useStore();
-  const meta = routeTitles[location.pathname] ?? {
+  const meta = getRouteMeta(location.pathname) ?? {
     title: '无人机仿真实训平台',
     subtitle: '教学、实训与复盘工作台',
   };
@@ -192,7 +192,12 @@ const Header = ({ sidebarCollapsed, mobileNavOpen, training, onToggleSidebar, on
         >
           <SidebarSimple size={21} aria-hidden="true" />
         </DesktopToggle>
-        <Brand onClick={() => navigate('/')} aria-label="返回 DroneLite 实训中心">UAS</Brand>
+        <Brand
+          onClick={() => navigate(user?.role === 'teacher' ? '/teacher' : '/')}
+          aria-label={user?.role === 'teacher' ? '返回 DroneLite 教学总览' : '返回 DroneLite 实训中心'}
+        >
+          UAS
+        </Brand>
         {!training ? (
           <TitleBlock>
             <Title>{meta.title}</Title>

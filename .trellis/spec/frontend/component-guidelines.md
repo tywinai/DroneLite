@@ -765,3 +765,31 @@ direction overlays. Base: a programmatic model when no maintainable source
 asset exists. Bad: guessing anonymous group numbers for interaction semantics,
 mutating the cached loader object, or accepting a nonblank canvas without
 checking model scale and camera framing.
+
+## Teacher Management Workspace
+
+Teacher pages use the shared `MainLayout` with role-aware navigation and build
+their content from `components/teacher/TeacherPrimitives.tsx`. The visual
+contract is Soft Structuralism with asymmetrical Bento composition: pale
+silver canvas, graphite typography, restrained accent color, and Double-Bezel
+management surfaces. The outer bezel and inner core use concentric radii;
+ordinary page code must not recreate this shell with local hex colors.
+
+- `TeacherShell` owns page texture and transform/opacity entry motion.
+- `TeacherPageIntro` owns eyebrow, title, context, and primary action.
+- `BentoGrid`, `MetricTile`, and `ManagementPanel` own desktop spans and reset
+  every child to one column below `768px`.
+- `FormDialog` moves focus inside, traps Tab, closes on Escape, restores focus,
+  and locks body scroll while open.
+- Data pages use React Query and render loading, error, empty, and success as
+  mutually exclusive server-data states.
+- Every control is at least `44px`; status includes text; reduced-motion makes
+  animations effectively instant through the global media query.
+
+At `1440x1000` and `390x844`, browser checks assert
+`document.documentElement.scrollWidth === window.innerWidth`, the teacher
+sidebar contains no student training links, the mobile drawer has full labels,
+and the console has no errors. Good: one dense management surface plus compact
+context tiles. Base: a single-column mobile list with wrapped actions. Bad: a
+sparse marketing landing page, duplicated page-local dialog CSS, or a desktop
+Bento span leaking into mobile overflow.

@@ -4,10 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 
 const query = vi.fn();
+const clientQuery = vi.fn();
+const release = vi.fn();
+const connect = vi.fn();
 
 vi.mock('../config/database.js', () => ({
   database: {
-    getPool: () => ({ query }),
+    getPool: () => ({ query, connect }),
   },
 }));
 
@@ -22,12 +25,38 @@ const studentRow = {
   password_hash: passwordHash,
   role: 'student',
   class_id: 'f0ac6b08-49cf-48ed-a911-d20fd708bf4d',
+  student_number: 'DL2026001',
+  status: 'active',
+  password_reset_required: false,
+  deactivated_at: null,
   created_at: new Date('2026-07-15T00:00:00.000Z'),
   updated_at: new Date('2026-07-15T00:00:00.000Z'),
 };
 
+const teacherRow = {
+  ...studentRow,
+  id: '859769d2-b97e-48e4-a0e4-ceb8dd2de61c',
+  name: '李老师',
+  email: 'teacher@example.com',
+  role: 'teacher',
+  class_id: null,
+  student_number: null,
+};
+
+function accessTokenFor(user: typeof studentRow | typeof teacherRow) {
+  return jwt.sign({ userId: user.id, role: user.role }, env.jwtSecret, {
+    algorithm: 'HS256',
+    expiresIn: env.jwtExpiresIn,
+  });
+}
+
 beforeEach(() => {
   query.mockReset();
+  clientQuery.mockReset();
+  release.mockReset();
+  connect.mockReset();
+  query.mockResolvedValue({ rows: [studentRow] });
+  connect.mockResolvedValue({ query: clientQuery, release });
 });
 
 describe('runtime authentication', () => {
@@ -326,5 +355,101 @@ describe('runtime authentication', () => {
       success: false,
       error: 'UNAUTHORIZED',
     });
+  });
+
+  it('rejects login and existing sessions for inactive accounts', async () => {
+    const inactiveStudent = {
+      ...studentRow,
+      status: 'inactive',
+      deactivated_at: new Date('2026-07-26T00:00:00.000Z'),
+    };
+    query.mockResolvedValue({ rows: [inactiveStudent] });
+
+    const loginResponse = await request(app).post('/api/auth/login').send({
+      email: inactiveStudent.email,
+      password: 'password',
+    });
+    const sessionResponse = await request(app)
+      .get('/api/users/me')
+      .set('Authorization', `Bearer ${accessTokenFor(studentRow)}`);
+
+    expect(loginResponse.status).toBe(401);
+    expect(sessionResponse.status).toBe(401);
+  });
+
+  it('rejects student access to teacher APIs', async () => {
+    const response = await request(app)
+      .get('/api/teacher/classes')
+      .set('Authorization', `Bearer ${accessTokenFor(studentRow)}`);
+
+    expect(response.status).toBe(403);
+    expect(response.body).toMatchObject({ success: false, error: 'FORBIDDEN' });
+  });
+
+  it('hides another teacher resource behind a not-found response', async () => {
+    query
+      .mockResolvedValueOnce({ rows: [teacherRow] })
+      .mockResolvedValueOnce({ rows: [] });
+
+    const response = await request(app)
+      .get('/api/teacher/classes/f0ac6b08-49cf-48ed-a911-d20fd708bf4d')
+      .set('Authorization', `Bearer ${accessTokenFor(teacherRow)}`);
+
+    expect(response.status).toBe(404);
+    expect(response.body).toMatchObject({ success: false, error: 'NOT_FOUND' });
+    expect(query).toHaveBeenLastCalledWith(expect.stringContaining('c.teacher_id = $2'), [
+      'f0ac6b08-49cf-48ed-a911-d20fd708bf4d',
+      teacherRow.id,
+    ]);
+  });
+
+  it('hides another teacher student behind a not-found response', async () => {
+    query
+      .mockResolvedValueOnce({ rows: [teacherRow] })
+      .mockResolvedValueOnce({ rows: [] });
+
+    const response = await request(app)
+      .patch('/api/teacher/students/c999ef7c-98ba-43e9-a0ef-3264d9930110')
+      .set('Authorization', `Bearer ${accessTokenFor(teacherRow)}`)
+      .send({ name: '越权修改' });
+
+    expect(response.status).toBe(404);
+    expect(response.body).toMatchObject({ success: false, error: 'NOT_FOUND' });
+    expect(query).toHaveBeenLastCalledWith(expect.stringContaining('c.teacher_id = $2'), [
+      'c999ef7c-98ba-43e9-a0ef-3264d9930110',
+      teacherRow.id,
+    ]);
+  });
+
+  it('maps a duplicate teacher class name to conflict', async () => {
+    query.mockResolvedValueOnce({ rows: [teacherRow] });
+    const duplicate = Object.assign(new Error('duplicate'), {
+      code: '23505',
+      constraint: 'classes_teacher_active_name_key',
+    });
+    clientQuery.mockResolvedValueOnce({}).mockRejectedValueOnce(duplicate).mockResolvedValueOnce({});
+
+    const response = await request(app)
+      .post('/api/teacher/classes')
+      .set('Authorization', `Bearer ${accessTokenFor(teacherRow)}`)
+      .send({ name: '无人机实训一班' });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toMatchObject({ success: false, error: 'CONFLICT' });
+    expect(clientQuery).toHaveBeenCalledWith('ROLLBACK');
+    expect(release).toHaveBeenCalledOnce();
+  });
+
+  it('rejects an incorrect current password without writing a new hash', async () => {
+    query.mockResolvedValueOnce({ rows: [studentRow] }).mockResolvedValueOnce({ rows: [studentRow] });
+
+    const response = await request(app)
+      .post('/api/account/password')
+      .set('Authorization', `Bearer ${accessTokenFor(studentRow)}`)
+      .send({ currentPassword: 'wrong-password', newPassword: 'new-password-2026' });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({ success: false, error: 'BAD_REQUEST' });
+    expect(connect).not.toHaveBeenCalled();
   });
 });

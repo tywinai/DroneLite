@@ -8,7 +8,8 @@ DroneLite 是面向无人机应用技术专业的 Web 端虚拟实训平台，�
 - Express 后端，默认地址 `http://localhost:3001`
 - PostgreSQL 16 由 Docker Compose 提供
 - 数据库账号认证，JWT 访问令牌保存在浏览器 `sessionStorage`
-- 课程内容保存在代码中；学习记录和教师班级看板将在后续 MVP 任务中接入持久化
+- 课程内容保存在代码中；教师班级、学生账号、账号状态与管理审计已持久化到 PostgreSQL
+- 训练任务、学习过程、成绩和评价将在后续教学闭环子任务中继续接入持久化
 
 ## 环境要求
 
@@ -143,6 +144,14 @@ RATE_LIMIT_MAX_REQUESTS=100
 |------|------|------|
 | 学生 | `student@example.com` | `password` |
 | 教师 | `teacher@example.com` | `password` |
+
+教师登录后默认进入 `/teacher`，可创建、重命名和归档本人班级，并在班级名册中新增、导入、移班、启停和重置学生账号。CSV 导入表头固定为：
+
+```text
+name,email,studentNumber,temporaryPassword
+```
+
+学生使用临时密码首次登录或密码被教师重置后，必须先完成改密；停用账号的已有会话会在下一次受保护请求时失效。
 
 ## 文档
 

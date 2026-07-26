@@ -13,6 +13,9 @@ export interface UserPayload {
   email: string;
   role: 'student' | 'teacher';
   classId: string | null;
+  studentNumber: string | null;
+  status: 'active' | 'inactive';
+  passwordResetRequired: boolean;
 }
 
 export interface LoginPayload {
@@ -56,7 +59,7 @@ export function setUnauthorizedHandler(handler: (() => void) | undefined): void 
   unauthorizedHandler = handler;
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const token = getAccessToken();
   const response = await fetch(path, {
     ...init,
@@ -81,22 +84,22 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export function loginRequest(email: string, password: string): Promise<LoginPayload> {
-  return request<LoginPayload>('/api/auth/login', {
+  return apiRequest<LoginPayload>('/api/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
   });
 }
 
 export function fetchCurrentUser(): Promise<UserPayload> {
-  return request<UserPayload>('/api/users/me');
+  return apiRequest<UserPayload>('/api/users/me');
 }
 
 export function fetchDashboard(): Promise<DashboardPayload> {
-  return request<DashboardPayload>('/api/dashboard');
+  return apiRequest<DashboardPayload>('/api/dashboard');
 }
 
 export function fetchModuleSnapshot(key: string): Promise<ModuleSnapshot> {
-  return request<ModuleSnapshot>(`/api/modules/${key}`);
+  return apiRequest<ModuleSnapshot>(`/api/modules/${key}`);
 }
 
 export function fetchLearningSummary(): Promise<{
@@ -105,5 +108,5 @@ export function fetchLearningSummary(): Promise<{
   records: [string, string, string, string][];
   suggestions: string[];
 }> {
-  return request('/api/learning/summary');
+  return apiRequest('/api/learning/summary');
 }

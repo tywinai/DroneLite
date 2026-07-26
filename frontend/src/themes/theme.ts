@@ -22,6 +22,10 @@ export const theme = {
     dangerSubtle: '#f8e8e9',
     focusRing: '#2d83c5',
     overlay: 'rgba(8, 22, 32, 0.48)',
+    teacherCanvas: '#eef2f4',
+    teacherShell: '#e4eaed',
+    teacherHighlight: 'rgba(255, 255, 255, 0.82)',
+    teacherLine: 'rgba(23, 42, 56, 0.08)',
   },
   spacing: {
     1: '4px',
@@ -36,11 +40,15 @@ export const theme = {
     sm: '8px',
     md: '12px',
     lg: '16px',
+    xl: '24px',
+    xxl: '32px',
     full: '999px',
   },
   shadows: {
     raised: '0 8px 24px rgba(28, 52, 70, 0.08)',
     overlay: '0 18px 48px rgba(8, 25, 38, 0.22)',
+    ambient: '0 24px 70px rgba(28, 52, 70, 0.09)',
+    teacherPanel: '0 18px 45px rgba(28, 52, 70, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.88)',
   },
   sizes: {
     topbar: '64px',
@@ -56,6 +64,7 @@ export const theme = {
   transitions: {
     fast: '120ms cubic-bezier(0.16, 1, 0.3, 1)',
     normal: '180ms cubic-bezier(0.16, 1, 0.3, 1)',
+    fluid: '520ms cubic-bezier(0.32, 0.72, 0, 1)',
   },
   breakpoints: {
     mobile: '768px',

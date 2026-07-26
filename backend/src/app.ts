@@ -8,11 +8,17 @@ import { z } from 'zod';
 import { dashboard, experimentCatalog, moduleSnapshots } from './content/catalog.js';
 import { env } from './config/env.js';
 import { database } from './config/database.js';
-import { authenticate, type AuthRequest } from './middleware/auth.js';
+import {
+  authenticate,
+  authorize,
+  resolveAuthenticatedUser,
+  type AuthRequest,
+} from './middleware/auth.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { requestLogger } from './middleware/requestLogger.js';
 import { userRepository, toPublicUser } from './repositories/userRepository.js';
 import { BadRequestError, NotFoundError, UnauthorizedError } from './types/errors.js';
+import { accountRouter, teacherClassesRouter } from './features/classes/router.js';
 
 const app = express();
 const loginSchema = z.object({
@@ -79,6 +85,9 @@ app.post('/api/auth/login', async (req, res, next) => {
     if (!user || !(await bcrypt.compare(parsed.data.password, user.passwordHash))) {
       throw new UnauthorizedError('邮箱或密码错误。');
     }
+    if (user.status !== 'active') {
+      throw new UnauthorizedError('账号已停用，请联系任课教师。');
+    }
 
     const accessToken = jwt.sign({ userId: user.id, role: user.role }, env.jwtSecret, {
       algorithm: 'HS256',
@@ -101,14 +110,13 @@ const protectedRouter = Router();
 
 protectedRouter.get('/users/me', async (req: AuthRequest, res, next) => {
   try {
-    const user = await userRepository.findById(req.user!.userId);
-    if (!user) {
+    if (!req.currentUser) {
       throw new UnauthorizedError('当前登录用户不存在。');
     }
 
     res.json({
       success: true,
-      data: toPublicUser(user),
+      data: req.currentUser,
     });
   } catch (error) {
     next(error);
@@ -165,7 +173,10 @@ protectedRouter.get('/grading/summary', (_req, res) => {
   });
 });
 
-app.use('/api', authenticate, protectedRouter);
+protectedRouter.use('/teacher', authorize('teacher'), teacherClassesRouter);
+protectedRouter.use('/account', accountRouter);
+
+app.use('/api', authenticate, resolveAuthenticatedUser, protectedRouter);
 
 app.use((_req, res) => {
   res.status(404).json({

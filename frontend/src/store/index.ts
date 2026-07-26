@@ -24,7 +24,7 @@ interface AppState {
   selectedComponent: string | null;
   setUser: (user: User | null) => void;
   initializeSession: () => Promise<void>;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<User>;
   logout: () => void;
   setCurrentModule: (module: ModuleType | null) => void;
   toggleSidebar: () => void;
@@ -84,6 +84,7 @@ export const useStore = create<AppState>()(
             isAuthenticated: true,
             authInitialized: true,
           });
+          return result.user;
         },
 
         logout: () => {

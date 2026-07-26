@@ -26,7 +26,7 @@ function renderHome() {
 describe('HomePage', () => {
   beforeEach(() => {
     fetchDashboardMock.mockReset();
-    useStore.setState({ isAuthenticated: true, user: { id: '1', name: '王同学', email: 'student@example.com', role: 'student', classId: '1' } });
+    useStore.setState({ isAuthenticated: true, user: { id: '1', name: '王同学', email: 'student@example.com', role: 'student', classId: '1', studentNumber: '20260001', status: 'active', passwordResetRequired: false } });
   });
 
   it('shows five training modules and keeps learning records separate', async () => {

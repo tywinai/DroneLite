@@ -28,6 +28,13 @@ GET  /api/experiments
 GET  /api/modules/:key
 GET  /api/learning/summary
 GET  /api/grading/summary
+GET/POST  /api/teacher/classes
+GET/PATCH /api/teacher/classes/:classId
+GET/POST  /api/teacher/classes/:classId/students
+POST      /api/teacher/classes/:classId/students/import
+PATCH     /api/teacher/students/:studentId
+POST      /api/teacher/students/:studentId/password-reset
+POST      /api/account/password
 ```
 
 Only `/api/auth/login` is public. Every other `/api` signature above requires
@@ -36,8 +43,11 @@ Only `/api/auth/login` is public. Every other `/api` signature above requires
 ### Database
 
 ```text
-users(id, name, email, password_hash, role, class_id, created_at, updated_at)
-classes(id, name, teacher_id, created_at, updated_at)
+users(id, name, email, password_hash, role, class_id, student_number, status,
+      password_reset_required, deactivated_at, created_at, updated_at)
+classes(id, name, teacher_id, status, created_at, updated_at)
+audit_events(id, actor_id, action, entity_type, entity_id, reason,
+             before_state, after_state, created_at)
 schema_migrations(filename, applied_at)
 ```
 
@@ -67,7 +77,10 @@ schema_migrations(filename, applied_at)
       "name": "string",
       "email": "string",
       "role": "student",
-      "classId": "uuid-or-null"
+      "classId": "uuid-or-null",
+      "studentNumber": "string-or-null",
+      "status": "active",
+      "passwordResetRequired": false
     }
   }
 }
@@ -75,6 +88,24 @@ schema_migrations(filename, applied_at)
 
 JWTs use `HS256`, contain `userId` and `role`, and use `JWT_EXPIRES_IN` for
 expiration. Verification must restrict accepted algorithms to `HS256`.
+
+Every protected request resolves the JWT `userId` back to PostgreSQL before
+business routing. A missing/inactive user or JWT/database role mismatch returns
+401. Teacher ownership always comes from that identity; `teacherId` in request
+input is never accepted as an authorization source.
+
+### Teacher roster contracts
+
+- Class and student writes use typed Zod inputs and explicit transactions.
+- Same-teacher active class names, user emails, and non-null student numbers
+  conflict with 409; another teacher may use the same class name.
+- Resources outside the current teacher scope return 404.
+- CSV uses exactly `name,email,studentNumber,temporaryPassword`, UTF-8 size at
+  most 256 KB, at most 1000 data rows, and returns per-row created/failed
+  results. Each legal row commits independently.
+- Reset stores a bcrypt cost-12 hash and sets `passwordResetRequired=true`.
+  `POST /api/account/password` verifies the current password and clears it.
+- Audit state is allowlisted and never includes credentials, JWT, or CSV text.
 
 ### Error response
 
@@ -103,6 +134,10 @@ expiration. Verification must restrict accepted algorithms to `HS256`.
 - On startup, validate an existing token through `GET /api/users/me` before a
   protected route renders.
 - Any 401 response clears the token and in-memory authenticated state.
+- Login preserves `location.state.from`; otherwise teachers enter `/teacher`
+  and students enter `/structure`.
+- `passwordResetRequired=true` redirects every workspace route to
+  `/change-password` until the server confirms the password change.
 
 ## 4. Validation & Error Matrix
 
@@ -113,19 +148,24 @@ expiration. Verification must restrict accepted algorithms to `HS256`.
 | Unknown email or wrong password | 401 | `UNAUTHORIZED` |
 | Missing, malformed, expired, or wrong-algorithm JWT | 401 | `UNAUTHORIZED` |
 | JWT user no longer exists | 401 | `UNAUTHORIZED` |
+| JWT user is inactive or JWT role differs from database | 401 | `UNAUTHORIZED` |
 | Authenticated user lacks a required role | 403 | `FORBIDDEN` |
+| Teacher requests another teacher's class/student | 404 | `NOT_FOUND` |
+| Duplicate class/email/student number | 409 | `CONFLICT` |
+| Archived class receives a new/activated student | 400 | `BAD_REQUEST` |
 | Module key does not exist | 404 | `NOT_FOUND` |
 | Unexpected failure | 500 | `INTERNAL_ERROR` without internal details |
 
 ## 5. Good / Base / Bad Cases
 
 - Good: migrate and seed an empty PostgreSQL database, log in with a seeded
-  account, refresh the browser, and restore the session through `/api/users/me`.
+  teacher, create a class/student, refresh the browser, and restore both the
+  session and roster from PostgreSQL.
 - Base: visit a protected page without a token and redirect to `/login`, then
   return to the original page after successful login.
-- Bad: accept a mock token, derive `userId` from request input, persist the user
-  in local storage, accept arbitrary JWT algorithms, or return 404 for a token
-  whose user was deleted.
+- Bad: accept a mock token, derive ownership from request input, log a temporary
+  password/CSV body, persist the user in local storage, or let one invalid CSV
+  row roll back every valid row.
 
 ## 6. Tests Required
 
@@ -140,13 +180,19 @@ expiration. Verification must restrict accepted algorithms to `HS256`.
   and return 401 when the user no longer exists.
 - Frontend tests cover initialization loading, unauthenticated redirect,
   authenticated rendering, 401 session clearing, and post-login return path.
+- Teacher tests cover wrong-role 403, cross-teacher 404, uniqueness 409,
+  inactive-session 401, CSV parse/partial success, password reset/change, and
+  credential-free audit payloads.
+- Browser checks cover teacher login and real CRUD at `1440x1000` and
+  `390x844`, mobile drawer/keyboard dialog, zero page overflow, reduced motion,
+  and zero console errors.
 
 ## 7. Wrong vs Correct
 
 ### Wrong
 
 ```typescript
-const userId = req.body.userId;
+const teacherId = req.body.teacherId;
 const payload = jwt.verify(token, secret);
 localStorage.setItem('user', JSON.stringify(user));
 ```
@@ -155,7 +201,8 @@ localStorage.setItem('user', JSON.stringify(user));
 
 ```typescript
 const payload = jwt.verify(token, secret, { algorithms: ['HS256'] });
-const userId = payload.userId;
+const currentUser = await userRepository.findById(payload.userId);
+const ownedClass = await classRepository.findOwned(classId, currentUser.id);
 sessionStorage.setItem('drone-lite-access-token', accessToken);
 ```
 

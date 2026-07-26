@@ -1,5 +1,5 @@
 import type { Icon } from '@phosphor-icons/react';
-import { AirplaneTilt, BookOpenText, Circuitry, House, MagnifyingGlass, Package, Wrench } from '@phosphor-icons/react';
+import { AirplaneTilt, BookOpenText, ChalkboardTeacher, Circuitry, House, MagnifyingGlass, Package, Student, Wrench } from '@phosphor-icons/react';
 
 export interface ModuleNavItem {
   key: string;
@@ -7,7 +7,7 @@ export interface ModuleNavItem {
   path: string;
   icon: Icon;
   description: string;
-  group: 'training' | 'records';
+  group: 'training' | 'records' | 'teaching';
 }
 
 export const homeNavItem: ModuleNavItem = {
@@ -70,6 +70,25 @@ export const moduleNavItems: ModuleNavItem[] = [
   },
 ];
 
+export const teacherNavItems: ModuleNavItem[] = [
+  {
+    key: 'teacher-home',
+    label: '教学总览',
+    path: '/teacher',
+    icon: ChalkboardTeacher,
+    description: '查看班级规模与教学准备状态。',
+    group: 'teaching',
+  },
+  {
+    key: 'teacher-classes',
+    label: '班级与学生',
+    path: '/teacher/classes',
+    icon: Student,
+    description: '维护教学班级和学生账号。',
+    group: 'teaching',
+  },
+];
+
 export const routeTitles: Record<string, { title: string; subtitle: string }> = {
   '/': { title: '实训中心', subtitle: '选择模块并继续当前训练' },
   '/structure': { title: '结构认知', subtitle: '部件拆解与系统理解' },
@@ -79,7 +98,17 @@ export const routeTitles: Record<string, { title: string; subtitle: string }> = 
   '/fault': { title: '故障诊断', subtitle: '症状分析与排故验证' },
   '/flight': { title: '飞行仿真', subtitle: '姿态、动力与任务控制' },
   '/learning': { title: '学习中心', subtitle: '进度总览与复盘建议' },
+  '/teacher': { title: '教学总览', subtitle: '班级规模与教学准备状态' },
+  '/teacher/classes': { title: '班级与学生', subtitle: '维护班级和学生账号' },
+  '/change-password': { title: '账号安全', subtitle: '设置新的登录密码' },
 };
+
+export function getRouteMeta(pathname: string) {
+  if (pathname.startsWith('/teacher/classes/')) {
+    return { title: '班级名册', subtitle: '学生账号与班级状态管理' };
+  }
+  return routeTitles[pathname];
+}
 
 const trainingRoutePaths = new Set(['/structure', '/components', '/circuit', '/assembly', '/fault', '/flight']);
 

@@ -16,7 +16,13 @@ non-sensitive preferences such as theme and sidebar state.
 The complete API, environment, error, and test contract is documented in
 [`../backend/runtime-auth-contract.md`](../backend/runtime-auth-contract.md).
 After a protected-route redirect, a successful login returns to the route in
-`location.state.from`; `/structure` is used only when no original route exists.
+`location.state.from`. Without an original route, teachers enter `/teacher`
+and students enter `/structure`. A user with `passwordResetRequired=true`
+must pass through `/change-password` before a role workspace renders.
+
+Teacher class and roster responses remain React Query data. Mutations
+invalidate `teacher-classes`, `teacher-class`, and `teacher-class-students`
+keys as needed; do not copy these collections into Zustand.
 
 ## When to Use Global State
 

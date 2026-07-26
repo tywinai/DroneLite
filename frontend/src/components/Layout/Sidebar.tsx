@@ -1,7 +1,8 @@
 import { forwardRef } from 'react';
 import styled from '@emotion/styled';
 import { NavLink, useLocation } from 'react-router-dom';
-import { homeNavItem, moduleNavItems, type ModuleNavItem } from './navigation';
+import { homeNavItem, moduleNavItems, teacherNavItems, type ModuleNavItem } from './navigation';
+import { useStore } from '@/store';
 
 const SidebarShell = styled.aside<{ collapsed: boolean; mobileOpen: boolean; $training: boolean }>`
   grid-area: sidebar;
@@ -119,6 +120,7 @@ function NavItem({ item, compact, onNavigate }: { item: ModuleNavItem; compact: 
   return (
     <Item
       to={item.path}
+      end={item.key === 'home' || item.key === 'teacher-home'}
       $compact={compact}
       aria-current={isStructureAlias ? 'page' : undefined}
       aria-label={item.label}
@@ -132,30 +134,42 @@ function NavItem({ item, compact, onNavigate }: { item: ModuleNavItem; compact: 
 }
 
 const Sidebar = forwardRef<HTMLElement, SidebarProps>(({ collapsed, mobileOpen, training, onNavigate }, ref) => {
+  const role = useStore((state) => state.user?.role);
   const trainingItems = moduleNavItems.filter((item) => item.group === 'training');
   const recordItems = moduleNavItems.filter((item) => item.group === 'records');
 
   const compact = mobileOpen ? false : collapsed;
 
   return (
-    <SidebarShell id="app-navigation" ref={ref} collapsed={collapsed} mobileOpen={mobileOpen} $training={training} aria-label="主导航">
-      <Nav>
-        <NavSection>
-          <SectionLabel $hidden={compact}>工作台</SectionLabel>
-          <NavItem item={homeNavItem} compact={compact} onNavigate={onNavigate} />
-        </NavSection>
-        <NavSection>
-          <SectionLabel $hidden={compact}>实训模块</SectionLabel>
-          {trainingItems.map((item) => (
-            <NavItem key={item.key} item={item} compact={compact} onNavigate={onNavigate} />
-          ))}
-        </NavSection>
-        <NavSection>
-          <SectionLabel $hidden={compact}>学习记录</SectionLabel>
-          {recordItems.map((item) => (
-            <NavItem key={item.key} item={item} compact={compact} onNavigate={onNavigate} />
-          ))}
-        </NavSection>
+    <SidebarShell id="app-navigation" ref={ref} collapsed={collapsed} mobileOpen={mobileOpen} $training={training}>
+      <Nav aria-label="主导航">
+        {role === 'teacher' ? (
+          <NavSection>
+            <SectionLabel $hidden={compact}>教师工作台</SectionLabel>
+            {teacherNavItems.map((item) => (
+              <NavItem key={item.key} item={item} compact={compact} onNavigate={onNavigate} />
+            ))}
+          </NavSection>
+        ) : (
+          <>
+            <NavSection>
+              <SectionLabel $hidden={compact}>工作台</SectionLabel>
+              <NavItem item={homeNavItem} compact={compact} onNavigate={onNavigate} />
+            </NavSection>
+            <NavSection>
+              <SectionLabel $hidden={compact}>实训模块</SectionLabel>
+              {trainingItems.map((item) => (
+                <NavItem key={item.key} item={item} compact={compact} onNavigate={onNavigate} />
+              ))}
+            </NavSection>
+            <NavSection>
+              <SectionLabel $hidden={compact}>学习记录</SectionLabel>
+              {recordItems.map((item) => (
+                <NavItem key={item.key} item={item} compact={compact} onNavigate={onNavigate} />
+              ))}
+            </NavSection>
+          </>
+        )}
       </Nav>
     </SidebarShell>
   );

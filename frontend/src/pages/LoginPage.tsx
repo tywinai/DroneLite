@@ -64,7 +64,7 @@ export default function LoginPage() {
   const [error, setError] = useState('');
 
   const from = (location.state as { from?: Location } | null)?.from;
-  const destination = from ? `${from.pathname}${from.search}${from.hash}` : '/structure';
+  const requestedDestination = from ? `${from.pathname}${from.search}${from.hash}` : null;
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -72,7 +72,8 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      await login(email, password);
+      const user = await login(email, password);
+      const destination = requestedDestination ?? (user.role === 'teacher' ? '/teacher' : '/structure');
       navigate(destination, { replace: true });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : '登录失败，请稍后重试。');

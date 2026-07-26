@@ -32,6 +32,7 @@ function renderLogin(from?: string) {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/structure" element={<div>结构认知</div>} />
           <Route path="/learning" element={<div>学习中心目标页</div>} />
+          <Route path="/teacher" element={<div>教师工作台目标页</div>} />
         </Routes>
       </MemoryRouter>
     </ThemeProvider>
@@ -39,10 +40,21 @@ function renderLogin(from?: string) {
 }
 
 describe('LoginPage', () => {
-  const login = vi.fn().mockResolvedValue(undefined);
+  const studentUser = {
+    id: 'student-id',
+    name: '张三',
+    email: 'student@example.com',
+    role: 'student' as const,
+    classId: 'class-id',
+    studentNumber: 'DL2026001',
+    status: 'active' as const,
+    passwordResetRequired: false,
+  };
+  const login = vi.fn();
 
   beforeEach(() => {
-    login.mockClear();
+    login.mockReset();
+    login.mockResolvedValue(studentUser);
     useStore.setState({ login });
   });
 
@@ -73,5 +85,26 @@ describe('LoginPage', () => {
 
     expect(await screen.findByText('实训中心目标页')).toBeInTheDocument();
     expect(login).not.toHaveBeenCalled();
+  });
+
+  it('sends students to training when no protected destination exists', async () => {
+    const user = userEvent.setup();
+    renderLogin();
+
+    await user.type(screen.getByLabelText('密码'), 'password');
+    await user.click(screen.getByRole('button', { name: '进入实训工作台' }));
+
+    expect(await screen.findByText('结构认知')).toBeInTheDocument();
+  });
+
+  it('sends teachers to the teacher workspace by default', async () => {
+    const user = userEvent.setup();
+    login.mockResolvedValueOnce({ ...studentUser, id: 'teacher-id', role: 'teacher' });
+    renderLogin();
+
+    await user.type(screen.getByLabelText('密码'), 'password');
+    await user.click(screen.getByRole('button', { name: '进入实训工作台' }));
+
+    expect(await screen.findByText('教师工作台目标页')).toBeInTheDocument();
   });
 });
