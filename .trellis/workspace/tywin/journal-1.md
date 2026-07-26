@@ -884,3 +884,36 @@
 ### Next Steps
 
 - None - task complete
+
+
+## Session 27: 完成单模块教学任务
+
+**Date**: 2026-07-26
+**Task**: 完成单模块教学任务
+**Branch**: `feat/teacher-side-planning`
+
+### Summary
+
+实现 PostgreSQL 单模块任务、不可变发布快照与收件范围，交付教师任务管理和学生任务投影，并通过前后端完整测试与桌面/移动浏览器验证。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `851230d` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
