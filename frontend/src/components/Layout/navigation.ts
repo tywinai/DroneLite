@@ -1,5 +1,5 @@
 import type { Icon } from '@phosphor-icons/react';
-import { AirplaneTilt, BookOpenText, ChalkboardTeacher, Circuitry, House, MagnifyingGlass, Package, Student, Wrench } from '@phosphor-icons/react';
+import { AirplaneTilt, BookOpenText, ChalkboardTeacher, Circuitry, ClipboardText, House, MagnifyingGlass, Package, Student, Wrench } from '@phosphor-icons/react';
 
 export interface ModuleNavItem {
   key: string;
@@ -87,6 +87,14 @@ export const teacherNavItems: ModuleNavItem[] = [
     description: '维护教学班级和学生账号。',
     group: 'teaching',
   },
+  {
+    key: 'teacher-tasks',
+    label: '任务管理',
+    path: '/teacher/tasks',
+    icon: ClipboardText,
+    description: '创建、发布并维护单模块教学任务。',
+    group: 'teaching',
+  },
 ];
 
 export const routeTitles: Record<string, { title: string; subtitle: string }> = {
@@ -100,12 +108,19 @@ export const routeTitles: Record<string, { title: string; subtitle: string }> = 
   '/learning': { title: '学习中心', subtitle: '进度总览与复盘建议' },
   '/teacher': { title: '教学总览', subtitle: '班级规模与教学准备状态' },
   '/teacher/classes': { title: '班级与学生', subtitle: '维护班级和学生账号' },
+  '/teacher/tasks': { title: '任务管理', subtitle: '单模块任务与收件范围' },
   '/change-password': { title: '账号安全', subtitle: '设置新的登录密码' },
 };
 
 export function getRouteMeta(pathname: string) {
   if (pathname.startsWith('/teacher/classes/')) {
     return { title: '班级名册', subtitle: '学生账号与班级状态管理' };
+  }
+  if (pathname.startsWith('/teacher/tasks/')) {
+    return { title: '任务详情', subtitle: '发布状态、时间与收件策略' };
+  }
+  if (pathname.startsWith('/assignments/')) {
+    return { title: '教学任务', subtitle: '任务要求与服务端时间状态' };
   }
   return routeTitles[pathname];
 }

@@ -24,6 +24,12 @@ Teacher class and roster responses remain React Query data. Mutations
 invalidate `teacher-classes`, `teacher-class`, and `teacher-class-students`
 keys as needed; do not copy these collections into Zustand.
 
+Assignment responses also remain React Query data. Use `teacher-assignments`,
+`teacher-assignment`, `student-assignments`, and `student-assignment` key roots.
+Publish/time/recipient mutations invalidate the teacher list and update or
+invalidate the current detail. Do not copy assignment or recipient collections
+into Zustand.
+
 ## When to Use Global State
 
 Use global state only for information needed across routes, such as the

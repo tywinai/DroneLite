@@ -31,8 +31,11 @@ vi.mock('./repository.js', () => ({
     createStudent: mocks.createStudent,
     updateStudent: vi.fn(),
     setPassword: mocks.setPassword,
-    appendAudit: mocks.appendAudit,
   },
+}));
+
+vi.mock('../../repositories/auditRepository.js', () => ({
+  auditRepository: { append: mocks.appendAudit },
 }));
 
 vi.mock('../../repositories/userRepository.js', () => ({

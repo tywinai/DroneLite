@@ -793,3 +793,18 @@ and the console has no errors. Good: one dense management surface plus compact
 context tiles. Base: a single-column mobile list with wrapped actions. Bad: a
 sparse marketing landing page, duplicated page-local dialog CSS, or a desktop
 Bento span leaking into mobile overflow.
+
+### Teacher Assignment Workspace
+
+Teacher assignment pages extend the same management workspace with
+`/teacher/tasks` and `/teacher/tasks/:id`. A task row always shows its server-
+derived availability, module/mode, effective task deadline, and recipient count.
+Publish, close, reopen, extension, explicit student sync, and recipient override
+use `FormDialog`; errors remain in the active dialog and reasons are visible
+form fields rather than placeholder-only inputs.
+
+The student `/assignments/:assignmentId` page is a projection, not a training
+workbench. While `trainingAvailable=false`, display `训练记录接入中` and do not
+label a direct module launcher as formal start/save/submit. The authenticated
+training center may show real tasks, but the guest page still has exactly one
+contextual login action and performs no protected assignment query.

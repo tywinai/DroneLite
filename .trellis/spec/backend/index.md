@@ -20,6 +20,7 @@ This directory contains guidelines for backend development. Fill in each file wi
 | [Quality Guidelines](./quality-guidelines.md) | Code standards, forbidden patterns | To fill |
 | [Logging Guidelines](./logging-guidelines.md) | Structured logging, log levels | To fill |
 | [Runtime Authentication Contract](./runtime-auth-contract.md) | PostgreSQL startup, JWT API, and browser session boundary | Active |
+| [Single-Module Assignment Contract](./assignment-contract.md) | Assignment snapshots, recipient scope, state/time projection, and APIs | Active |
 | [Structure Course Content](./structure-course-content.md) | Versioned Quad X course payload and validation boundary | Active |
 | [Circuit Course Content](./circuit-course-content.md) | Versioned Quad X wiring workflow, system groups, and safety gates | Active |
 | [Assembly Course Content](./assembly-course-content.md) | Versioned eight-step assembly payload and station-level target boundary | Active |

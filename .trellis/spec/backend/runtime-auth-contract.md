@@ -35,6 +35,12 @@ POST      /api/teacher/classes/:classId/students/import
 PATCH     /api/teacher/students/:studentId
 POST      /api/teacher/students/:studentId/password-reset
 POST      /api/account/password
+GET/POST  /api/teacher/assignments
+GET/PATCH /api/teacher/assignments/:assignmentId
+POST      /api/teacher/assignments/:assignmentId/{publish,close,reopen,extend,recipients}
+POST      /api/teacher/assignments/:assignmentId/students/:studentId/override
+GET       /api/student/assignments
+GET       /api/student/assignments/:assignmentId
 ```
 
 Only `/api/auth/login` is public. Every other `/api` signature above requires
@@ -48,6 +54,12 @@ users(id, name, email, password_hash, role, class_id, student_number, status,
 classes(id, name, teacher_id, status, created_at, updated_at)
 audit_events(id, actor_id, action, entity_type, entity_id, reason,
              before_state, after_state, created_at)
+assignments(id, teacher_id, class_id, title, module_key, mode, status,
+            pass_score, max_attempts, opens_at, due_at, course_version,
+            scoring_version, course_snapshot, published_at, closed_at,
+            created_at, updated_at)
+assignment_recipients(assignment_id, student_id, class_id_snapshot,
+                      due_at_override, extra_attempts, created_at, updated_at)
 schema_migrations(filename, applied_at)
 ```
 
@@ -106,6 +118,9 @@ input is never accepted as an authorization source.
 - Reset stores a bcrypt cost-12 hash and sets `passwordResetRequired=true`.
   `POST /api/account/password` verifies the current password and clears it.
 - Audit state is allowlisted and never includes credentials, JWT, or CSV text.
+- Assignment teacher ownership is derived from the JWT. Student assignment
+  visibility is derived from `assignment_recipients.student_id`; student JSON
+  never includes the course snapshot, another recipient, or teacher audit data.
 
 ### Error response
 

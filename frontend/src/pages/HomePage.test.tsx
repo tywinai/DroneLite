@@ -6,11 +6,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import HomePage from './HomePage';
 import { fetchDashboard } from '@/services/api';
+import { listStudentAssignments } from '@/services/assignmentApi';
 import { useStore } from '@/store';
 import { theme } from '@/themes/theme';
 
 vi.mock('@/services/api', () => ({ fetchDashboard: vi.fn() }));
+vi.mock('@/services/assignmentApi', () => ({ listStudentAssignments: vi.fn() }));
 const fetchDashboardMock = vi.mocked(fetchDashboard);
+const listStudentAssignmentsMock = vi.mocked(listStudentAssignments);
 
 function renderHome() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -26,6 +29,8 @@ function renderHome() {
 describe('HomePage', () => {
   beforeEach(() => {
     fetchDashboardMock.mockReset();
+    listStudentAssignmentsMock.mockReset();
+    listStudentAssignmentsMock.mockResolvedValue([]);
     useStore.setState({ isAuthenticated: true, user: { id: '1', name: '王同学', email: 'student@example.com', role: 'student', classId: '1', studentNumber: '20260001', status: 'active', passwordResetRequired: false } });
   });
 
@@ -66,5 +71,43 @@ describe('HomePage', () => {
     expect(screen.queryByRole('button', { name: '登录账号' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '查看学习记录' })).not.toBeInTheDocument();
     expect(fetchDashboardMock).not.toHaveBeenCalled();
+    expect(listStudentAssignmentsMock).not.toHaveBeenCalled();
+  });
+
+  it('shows persisted teaching assignments for an authenticated student', async () => {
+    fetchDashboardMock.mockResolvedValue({ modules: [] });
+    listStudentAssignmentsMock.mockResolvedValue([
+      {
+        id: 'assignment-1',
+        title: '结构认知阶段训练',
+        classId: 'class-1',
+        className: '无人机实训一班',
+        moduleKey: 'structure',
+        moduleLabel: '结构认知',
+        mode: 'practice',
+        status: 'published',
+        availability: 'open',
+        passScore: 80,
+        maxAttempts: null,
+        extraAttempts: 0,
+        allowedAttempts: null,
+        opensAt: '2026-07-26T08:00:00.000Z',
+        dueAt: '2026-07-27T08:00:00.000Z',
+        dueAtOverride: null,
+        effectiveDueAt: '2026-07-27T08:00:00.000Z',
+        courseVersion: '2026.07.3',
+        scoringVersion: 'structure-assignment-v1',
+        publishedAt: '2026-07-26T01:00:00.000Z',
+        closedAt: null,
+        updatedAt: '2026-07-26T01:00:00.000Z',
+        trainingAvailable: false,
+      },
+    ]);
+
+    renderHome();
+
+    expect(await screen.findByText('我的教学任务')).toBeInTheDocument();
+    expect(await screen.findByText('结构认知阶段训练')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '查看任务详情' })).toBeInTheDocument();
   });
 });

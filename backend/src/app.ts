@@ -19,6 +19,10 @@ import { requestLogger } from './middleware/requestLogger.js';
 import { userRepository, toPublicUser } from './repositories/userRepository.js';
 import { BadRequestError, NotFoundError, UnauthorizedError } from './types/errors.js';
 import { accountRouter, teacherClassesRouter } from './features/classes/router.js';
+import {
+  studentAssignmentsRouter,
+  teacherAssignmentsRouter,
+} from './features/assignments/router.js';
 
 const app = express();
 const loginSchema = z.object({
@@ -174,6 +178,8 @@ protectedRouter.get('/grading/summary', (_req, res) => {
 });
 
 protectedRouter.use('/teacher', authorize('teacher'), teacherClassesRouter);
+protectedRouter.use('/teacher', authorize('teacher'), teacherAssignmentsRouter);
+protectedRouter.use('/student', authorize('student'), studentAssignmentsRouter);
 protectedRouter.use('/account', accountRouter);
 
 app.use('/api', authenticate, resolveAuthenticatedUser, protectedRouter);

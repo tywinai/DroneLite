@@ -87,7 +87,7 @@ export default function TeacherDashboardPage() {
       <TeacherPageIntro
         eyebrow="TEACHING CONTROL"
         title="把每个班级，带进同一个教学节奏。"
-        description="先完成班级和学生账号准备；任务、训练、评分与评价将在后续教学闭环中沿用这套服务端数据基础。"
+        description="班级和学生账号已经成为任务发布的服务端边界；现在可按单个训练模块创建、发布并维护教学任务。"
         actions={
           <TeacherPrimaryAction onClick={() => navigate('/teacher/classes')}>
             管理班级
@@ -134,7 +134,7 @@ export default function TeacherDashboardPage() {
 
         <ManagementPanel
           title="数据基础就绪"
-          description="当前任务负责最小教学闭环的身份和组织边界。"
+          description="身份、组织与任务范围已建立稳定的持久化边界。"
           span={4}
         >
           <ReadinessList>

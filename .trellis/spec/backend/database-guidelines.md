@@ -40,6 +40,12 @@ the verified JWT and return no row for another teacher's resource.
 store password plaintext/hash, JWTs, complete CSV input, or arbitrary request
 bodies in audit JSON.
 
+Published single-module assignments store immutable versioned course JSON in
+`assignments.course_snapshot`; ordinary list/detail queries must not select that
+column. Recipient history is keyed by `(assignment_id, student_id)` and must not
+be reconstructed only from the student's current `class_id`. See
+[`assignment-contract.md`](./assignment-contract.md).
+
 ## Common Mistakes
 
 - Do not concatenate values into SQL.

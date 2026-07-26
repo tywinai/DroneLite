@@ -129,6 +129,7 @@ describe('runtime authentication', () => {
       '/api/modules/assembly',
       '/api/learning/summary',
       '/api/grading/summary',
+      '/api/student/assignments',
     ];
 
     const responses = await Promise.all(protectedPaths.map((path) => request(app).get(path)));
@@ -384,6 +385,93 @@ describe('runtime authentication', () => {
 
     expect(response.status).toBe(403);
     expect(response.body).toMatchObject({ success: false, error: 'FORBIDDEN' });
+  });
+
+  it('rejects teacher access to student assignment APIs', async () => {
+    query.mockResolvedValueOnce({ rows: [teacherRow] });
+
+    const response = await request(app)
+      .get('/api/student/assignments')
+      .set('Authorization', `Bearer ${accessTokenFor(teacherRow)}`);
+
+    expect(response.status).toBe(403);
+    expect(response.body).toMatchObject({ success: false, error: 'FORBIDDEN' });
+  });
+
+  it('hides another teacher assignment behind a not-found response', async () => {
+    query.mockResolvedValueOnce({ rows: [teacherRow] }).mockResolvedValueOnce({ rows: [] });
+
+    const response = await request(app)
+      .get('/api/teacher/assignments/09bca8d7-35a1-49d4-b84d-42eebc7157c3')
+      .set('Authorization', `Bearer ${accessTokenFor(teacherRow)}`);
+
+    expect(response.status).toBe(404);
+    expect(response.body).toMatchObject({ success: false, error: 'NOT_FOUND' });
+    expect(query).toHaveBeenLastCalledWith(expect.stringContaining('a.teacher_id = $2'), [
+      '09bca8d7-35a1-49d4-b84d-42eebc7157c3',
+      teacherRow.id,
+    ]);
+  });
+
+  it('rejects a practice draft that incorrectly configures attempt limits', async () => {
+    query.mockResolvedValueOnce({ rows: [teacherRow] });
+
+    const response = await request(app)
+      .post('/api/teacher/assignments')
+      .set('Authorization', `Bearer ${accessTokenFor(teacherRow)}`)
+      .send({
+        title: '结构认知阶段训练',
+        classId: 'f0ac6b08-49cf-48ed-a911-d20fd708bf4d',
+        moduleKey: 'structure',
+        mode: 'practice',
+        passScore: 80,
+        maxAttempts: 2,
+        opensAt: '2026-07-26T08:00:00.000Z',
+        dueAt: '2026-07-27T08:00:00.000Z',
+      });
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({ success: false, error: 'BAD_REQUEST' });
+    expect(connect).not.toHaveBeenCalled();
+  });
+
+  it('returns a student assignment projection without snapshot or other recipients', async () => {
+    const assignmentRow = {
+      id: '09bca8d7-35a1-49d4-b84d-42eebc7157c3',
+      title: '结构认知阶段训练',
+      class_id: studentRow.class_id,
+      class_name: '无人机实训一班',
+      module_key: 'structure',
+      mode: 'exam',
+      status: 'published',
+      pass_score: 80,
+      max_attempts: 2,
+      opens_at: new Date('2026-07-26T08:00:00.000Z'),
+      due_at: new Date('2026-07-27T08:00:00.000Z'),
+      due_at_override: null,
+      extra_attempts: 1,
+      course_version: '2026.07.3',
+      scoring_version: 'structure-assignment-v1',
+      published_at: new Date('2026-07-26T01:00:00.000Z'),
+      closed_at: null,
+      updated_at: new Date('2026-07-26T01:00:00.000Z'),
+    };
+    query.mockResolvedValueOnce({ rows: [studentRow] }).mockResolvedValueOnce({ rows: [assignmentRow] });
+
+    const response = await request(app)
+      .get(`/api/student/assignments/${assignmentRow.id}`)
+      .set('Authorization', `Bearer ${accessTokenFor(studentRow)}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({
+      id: assignmentRow.id,
+      moduleKey: 'structure',
+      allowedAttempts: 3,
+      trainingAvailable: false,
+    });
+    expect(JSON.stringify(response.body.data)).not.toMatch(
+      /courseSnapshot|course_snapshot|recipients|teacherId/
+    );
   });
 
   it('hides another teacher resource behind a not-found response', async () => {

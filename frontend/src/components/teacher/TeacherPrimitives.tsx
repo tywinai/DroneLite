@@ -518,6 +518,7 @@ export function FormDialog({
   description,
   submitLabel,
   submitting,
+  submitDisabled,
   onClose,
   onSubmit,
   children,
@@ -527,6 +528,7 @@ export function FormDialog({
   description?: string;
   submitLabel: string;
   submitting?: boolean;
+  submitDisabled?: boolean;
   onClose: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   children: ReactNode;
@@ -592,7 +594,7 @@ export function FormDialog({
               <TeacherAction type="button" variant="ghost" onClick={onClose} disabled={submitting}>
                 取消
               </TeacherAction>
-              <TeacherAction type="submit" disabled={submitting}>
+              <TeacherAction type="submit" disabled={submitting || submitDisabled}>
                 {submitting ? '正在保存…' : submitLabel}
               </TeacherAction>
             </Inline>

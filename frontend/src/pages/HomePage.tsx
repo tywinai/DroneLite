@@ -5,6 +5,8 @@ import { moduleNavItems } from '@/components/Layout/navigation';
 import { Button, EmptyState, ErrorState, LoadingState, Panel, Progress, Stack, StatusBadge } from '@/components/ui/primitives';
 import { PageHeader } from '@/components/workbench';
 import { fetchDashboard } from '@/services/api';
+import { listStudentAssignments } from '@/services/assignmentApi';
+import { assignmentAvailabilityLabel, assignmentTone, formatAssignmentDate } from '@/utils/assignments';
 import { useStore } from '@/store';
 
 const Page = styled(Stack)`
@@ -71,6 +73,11 @@ export default function HomePage() {
     queryKey: ['dashboard'],
     queryFn: fetchDashboard,
     enabled: isAuthenticated,
+  });
+  const assignments = useQuery({
+    queryKey: ['student-assignments'],
+    queryFn: listStudentAssignments,
+    enabled: isAuthenticated && user?.role === 'student',
   });
 
   const trainingItems = moduleNavItems.filter((item) => item.group === 'training');
@@ -152,6 +159,34 @@ export default function HomePage() {
           </Section>
         </Stack>
       </Overview>
+
+      {isAuthenticated && user?.role === 'student' ? (
+        <Section>
+          <SectionTitle>我的教学任务</SectionTitle>
+          <SectionText>任务时间、收件范围和个人延期均来自服务端；正式训练记录将在后续模块接入。</SectionText>
+          {assignments.isLoading ? <LoadingState label="正在加载教学任务" /> : null}
+          {assignments.isError ? (
+            <ErrorState description={assignments.error instanceof Error ? assignments.error.message : '暂时无法读取教学任务。'} onRetry={() => void assignments.refetch()} />
+          ) : null}
+          {assignments.isSuccess && assignments.data.length === 0 ? (
+            <EmptyState title="暂无教学任务" description="教师发布并将你加入收件范围后，任务会出现在这里。" />
+          ) : null}
+          {assignments.isSuccess && assignments.data.length > 0 ? (
+            <ModuleGrid style={{ marginTop: 20 }}>
+              {assignments.data.slice(0, 3).map((assignment) => (
+                <ModuleCard key={assignment.id} surface="subtle">
+                  <StatusBadge tone={assignmentTone(assignment.availability)}>
+                    {assignmentAvailabilityLabel(assignment.availability)}
+                  </StatusBadge>
+                  <ModuleTitle style={{ marginTop: 12 }}>{assignment.title}</ModuleTitle>
+                  <ModuleDescription>{assignment.className} · {assignment.moduleLabel} · 有效截止 {formatAssignmentDate(assignment.effectiveDueAt)}</ModuleDescription>
+                  <Button variant="secondary" onClick={() => navigate(`/assignments/${assignment.id}`)}>查看任务详情</Button>
+                </ModuleCard>
+              ))}
+            </ModuleGrid>
+          ) : null}
+        </Section>
+      ) : null}
 
       {isAuthenticated && !dashboard.isLoading && !dashboard.isError && dashboardModules?.length ? (
         <Section>

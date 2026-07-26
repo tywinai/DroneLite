@@ -1,6 +1,5 @@
 import bcrypt from 'bcryptjs';
-import type { PoolClient } from 'pg';
-import { database } from '../../config/database.js';
+import { auditRepository } from '../../repositories/auditRepository.js';
 import { userRepository } from '../../repositories/userRepository.js';
 import {
   AppError,
@@ -21,6 +20,7 @@ import type {
   UpdateStudentInput,
 } from './schemas.js';
 import type { ManagedStudent, StudentImportRowResult, TeacherClass } from './types.js';
+import { withTransaction } from '../../utils/transaction.js';
 
 interface PostgresError extends Error {
   code?: string;
@@ -45,21 +45,6 @@ function mapDatabaseConflict(error: unknown): never {
     throw new ConflictError('存在重复数据，请检查后重试。');
   }
   throw error;
-}
-
-async function withTransaction<T>(run: (client: PoolClient) => Promise<T>): Promise<T> {
-  const client = await database.getPool().connect();
-  try {
-    await client.query('BEGIN');
-    const result = await run(client);
-    await client.query('COMMIT');
-    return result;
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
 }
 
 function classAudit(value: TeacherClass) {
@@ -105,7 +90,7 @@ export const classService = {
     try {
       return await withTransaction(async (client) => {
         const created = await classRepository.create(client, teacherId, input.name);
-        await classRepository.appendAudit(client, {
+        await auditRepository.append(client, {
           actorId: teacherId,
           action: 'class.created',
           entityType: 'class',
@@ -133,7 +118,7 @@ export const classService = {
           input.name ?? current.name,
           input.status ?? current.status
         );
-        await classRepository.appendAudit(client, {
+        await auditRepository.append(client, {
           actorId: teacherId,
           action: input.status ? `class.${input.status}` : 'class.updated',
           entityType: 'class',
@@ -174,7 +159,7 @@ export const classService = {
           classId,
           passwordHash,
         });
-        await classRepository.appendAudit(client, {
+        await auditRepository.append(client, {
           actorId: teacherId,
           action: 'student.created',
           entityType: 'user',
@@ -213,7 +198,7 @@ export const classService = {
           classId: nextClassId,
           status: input.status ?? current.status,
         });
-        await classRepository.appendAudit(client, {
+        await auditRepository.append(client, {
           actorId: teacherId,
           action:
             input.status !== undefined && input.status !== current.status
@@ -243,7 +228,7 @@ export const classService = {
     const passwordHash = await bcrypt.hash(input.temporaryPassword, 12);
     await withTransaction(async (client) => {
       await classRepository.setPassword(client, studentId, passwordHash, true);
-      await classRepository.appendAudit(client, {
+      await auditRepository.append(client, {
         actorId: teacherId,
         action: 'student.password_reset',
         entityType: 'user',
@@ -264,7 +249,7 @@ export const classService = {
     const passwordHash = await bcrypt.hash(input.newPassword, 12);
     await withTransaction(async (client) => {
       await classRepository.setPassword(client, userId, passwordHash, false);
-      await classRepository.appendAudit(client, {
+      await auditRepository.append(client, {
         actorId: userId,
         action: 'account.password_changed',
         entityType: 'user',
