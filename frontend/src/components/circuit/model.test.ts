@@ -52,6 +52,16 @@ describe('parseCircuitCourse', () => {
     unknownPortType.components[0].ports[0].type = 'can-bus';
     expect(parseCircuitCourse(unknownPortType)).toBeNull();
   });
+
+  it('rejects topology or simulation views that omit a connection endpoint component', () => {
+    const missingStageComponent = structuredClone(circuitCourseFixture);
+    missingStageComponent.stages[1].componentIds = ['source', 'spare'];
+    expect(parseCircuitCourse(missingStageComponent)).toBeNull();
+
+    const missingGroupComponent = structuredClone(circuitCourseFixture);
+    missingGroupComponent.groups[0].componentIds = ['source', 'spare'];
+    expect(parseCircuitCourse(missingGroupComponent)).toBeNull();
+  });
 });
 
 describe('circuit progress', () => {

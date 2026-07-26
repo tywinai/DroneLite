@@ -302,10 +302,26 @@ export function parseCircuitCourse(value: unknown): CircuitCourseContent | null 
 
   const allStageConnections = course.stages.flatMap((stage) => stage.connectionIds);
   const allStageChecklists = course.stages.flatMap((stage) => stage.checklistIds);
+  const viewContainsConnectionEndpoints = (view: {
+    componentIds: string[];
+    connectionIds: string[];
+  }) =>
+    view.connectionIds.every((id) => {
+      const rule = index.connections.get(id);
+      const from = rule ? index.ports.get(rule.fromPortId) : null;
+      const to = rule ? index.ports.get(rule.toPortId) : null;
+      return Boolean(
+        from &&
+          to &&
+          view.componentIds.includes(from.component.id) &&
+          view.componentIds.includes(to.component.id)
+      );
+    });
   const stagesValid = course.stages.every((stage) =>
     stage.componentIds.every((id) => index.components.has(id)) &&
     stage.connectionIds.every((id) => index.connections.get(id)?.stageId === stage.id) &&
-    stage.checklistIds.every((id) => index.checklists.get(id)?.stageId === stage.id)
+    stage.checklistIds.every((id) => index.checklists.get(id)?.stageId === stage.id) &&
+    viewContainsConnectionEndpoints(stage)
   );
   if (
     !stagesValid ||
@@ -321,7 +337,8 @@ export function parseCircuitCourse(value: unknown): CircuitCourseContent | null 
   const groupedConnectionIds = course.groups.flatMap((group) => group.connectionIds);
   const groupsValid = Boolean(wiringStage) && course.groups.length > 0 && course.groups.every((group) =>
     group.componentIds.every((id) => index.components.has(id)) &&
-    group.connectionIds.every((id) => wiringStage?.connectionIds.includes(id))
+    group.connectionIds.every((id) => wiringStage?.connectionIds.includes(id)) &&
+    viewContainsConnectionEndpoints(group)
   );
   if (
     !groupsValid ||
