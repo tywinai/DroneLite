@@ -484,7 +484,7 @@ describe('runtime authentication', () => {
       id: assignmentRow.id,
       moduleKey: 'structure',
       allowedAttempts: 3,
-      trainingAvailable: false,
+      trainingAvailable: true,
     });
     expect(JSON.stringify(response.body.data)).not.toMatch(
       /courseSnapshot|course_snapshot|recipients|teacherId/
@@ -503,7 +503,7 @@ describe('runtime authentication', () => {
     expect(connect).not.toHaveBeenCalled();
   });
 
-  it('keeps unregistered production modules unavailable without training writes', async () => {
+  it('rejects a stale scoring version without training writes', async () => {
     query.mockResolvedValueOnce({ rows: [studentRow] });
     clientQuery
       .mockResolvedValueOnce({})
@@ -523,9 +523,9 @@ describe('runtime authentication', () => {
             opens_at: new Date(Date.now() - 60_000),
             due_at: new Date(Date.now() + 60_000),
             due_at_override: null,
-            course_version: '2026.07.3',
-            scoring_version: 'structure-assignment-v1',
-            course_snapshot: { version: '2026.07.3' },
+            course_version: '2020.01.0',
+            scoring_version: 'structure-assignment-v0-legacy',
+            course_snapshot: { version: '2020.01.0' },
           },
         ],
       })

@@ -87,7 +87,7 @@ export interface StudentAssignment {
   publishedAt: string;
   closedAt: string | null;
   updatedAt: string;
-  trainingAvailable: false;
+  trainingAvailable: boolean;
 }
 
 export interface AssignmentDraftInput {

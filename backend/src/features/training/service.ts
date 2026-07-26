@@ -11,6 +11,7 @@ import {
   type TrainingAdapterRegistry,
   type TrainingModuleAdapter,
 } from './adapter.js';
+import { registerProductionTrainingAdapters } from './adapters/index.js';
 import { requestHash } from './hash.js';
 import { learningProjectionService } from './learningProjection.js';
 import { trainingRepository, type TrainingRepository } from './repository.js';
@@ -647,5 +648,7 @@ export function createTrainingService(overrides: Partial<TrainingServiceDependen
     },
   };
 }
+
+registerProductionTrainingAdapters();
 
 export const trainingService = createTrainingService();

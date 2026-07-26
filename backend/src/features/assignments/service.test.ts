@@ -318,7 +318,7 @@ describe('assignmentService', () => {
     );
     const serialized = JSON.stringify(result);
 
-    expect(result).toMatchObject({ availability: 'open', trainingAvailable: false });
+    expect(result).toMatchObject({ availability: 'open', trainingAvailable: true });
     expect(serialized).not.toContain('courseSnapshot');
     expect(serialized).not.toContain('recipients');
     expect(serialized).not.toContain(teacherId);

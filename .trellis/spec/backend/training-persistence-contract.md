@@ -146,11 +146,29 @@ interface TrainingModuleAdapter {
 
 ### Adapter registry
 
-- Adapters are keyed by `(moduleKey, scoringVersion)`. The production registry
-  (`productionTrainingAdapterRegistry`) ships empty; a module with no registered
-  adapter returns `MODULE_NOT_READY` and performs no training writes. Do not
-  register a fake production adapter to make UI actions appear available. A
-  deterministic adapter exists only in `*.test-support.ts` for tests.
+- Adapters are keyed by `(moduleKey, scoringVersion)`. The five production
+  adapters live in `features/training/adapters/` (structure, circuit, assembly,
+  fault, flight) and are registered into `productionTrainingAdapterRegistry` by
+  `registerProductionTrainingAdapters()` — an idempotent, guarded call invoked
+  from both the training service and the assignments service at module load.
+- `require(moduleKey, scoringVersion)` looks up by BOTH keys. A module whose
+  registered current version differs from an attempt's stored `scoringVersion`
+  (course-version drift) still returns `MODULE_NOT_READY` and performs no
+  training writes, so historical attempts never silently re-score under a new
+  rule set. Never register a fake adapter to make UI actions appear available;
+  a deterministic fake adapter exists only in `*.test-support.ts` for tests.
+- Each adapter scores only from the server-stored checkpoint (the minimal
+  structured evidence), never from a client-submitted score. `score()` is a pure
+  function: same checkpoint + passScore + snapshot ⇒ identical result. Exam
+  feedback secrecy is applied inside `projectFeedback` (see above), not the UI.
+- `canSubmit` enforces the hard gates: circuit requires every connection plus
+  every safety/final checklist item; assembly requires every station of every
+  step; structure requires all stages + all answers; fault requires a submitted
+  cause and a verified fix; flight requires a completed run. A failed gate is a
+  `409 SUBMIT_GATE_FAILED` and yields no result.
+- `trainingAvailable` in the student assignment projection is derived from
+  `productionTrainingAdapterRegistry.has(moduleKey, scoringVersion)` — never
+  hardcoded. It is `true` only when a matching adapter is registered.
 
 ### Evaluation persistence
 

@@ -128,5 +128,5 @@ export interface StudentAssignment {
   publishedAt: Date;
   closedAt: Date | null;
   updatedAt: Date;
-  trainingAvailable: false;
+  trainingAvailable: boolean;
 }

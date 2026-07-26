@@ -3,6 +3,8 @@ import { BadRequestError, ConflictError, NotFoundError } from '../../types/error
 import { withTransaction } from '../../utils/transaction.js';
 import { deriveAvailability } from './availability.js';
 import { loadAssignmentCourse } from './courseRegistry.js';
+import { productionTrainingAdapterRegistry } from '../training/adapter.js';
+import { registerProductionTrainingAdapters } from '../training/adapters/index.js';
 import { assignmentRepository } from './repository.js';
 import { createAssignmentSchema } from './schemas.js';
 import type {
@@ -24,6 +26,18 @@ import type {
   TeacherAssignmentDetail,
   TeacherAssignmentRecipient,
 } from './types.js';
+
+// The production training adapter registry is populated on import; the student
+// assignment projection reports trainingAvailable from whether a matching
+// (module, scoringVersion) adapter is registered rather than a hardcoded flag.
+registerProductionTrainingAdapters();
+
+function trainingAvailableFor(value: {
+  moduleKey: StudentAssignmentRecord['moduleKey'];
+  scoringVersion: string;
+}): boolean {
+  return productionTrainingAdapterRegistry.has(value.moduleKey, value.scoringVersion);
+}
 
 function assignmentAudit(value: AssignmentRecord) {
   return {
@@ -83,7 +97,7 @@ function toStudentAssignment(value: StudentAssignmentRecord, now: Date): Student
     effectiveDueAt,
     allowedAttempts:
       value.mode === 'practice' ? null : (value.maxAttempts ?? 0) + value.extraAttempts,
-    trainingAvailable: false,
+    trainingAvailable: trainingAvailableFor(value),
   };
 }
 
