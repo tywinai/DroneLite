@@ -30,6 +30,17 @@ Publish/time/recipient mutations invalidate the teacher list and update or
 invalidate the current detail. Do not copy assignment or recipient collections
 into Zustand.
 
+## Training Session State
+
+Live training state (the current attempt, queued checkpoints, and pending
+events) lives in the framework-agnostic `TrainingSessionController`, not in
+Zustand and not in browser persistence. The controller owns a sequential save
+queue, event merge/dedupe, stable retry payloads, and conflict/locked
+transitions; the server is the only source of saved state. A network failure
+stays an unsaved in-memory queue and is never labeled as server-saved. See
+[`training-session.md`](./training-session.md) and the backend
+[`training-persistence-contract.md`](../backend/training-persistence-contract.md).
+
 ## When to Use Global State
 
 Use global state only for information needed across routes, such as the

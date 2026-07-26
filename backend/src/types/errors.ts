@@ -1,8 +1,12 @@
+export type AppErrorDetailValue = string | number | boolean | null;
+export type AppErrorDetails = Readonly<Record<string, AppErrorDetailValue>>;
+
 export class AppError extends Error {
   constructor(
     message: string,
     public readonly statusCode = 500,
-    public readonly code = 'INTERNAL_ERROR'
+    public readonly code = 'INTERNAL_ERROR',
+    public readonly details?: AppErrorDetails
   ) {
     super(message);
     this.name = 'AppError';
@@ -34,7 +38,11 @@ export class NotFoundError extends AppError {
 }
 
 export class ConflictError extends AppError {
-  constructor(message = '数据状态冲突，请刷新后重试。') {
-    super(message, 409, 'CONFLICT');
+  constructor(
+    message = '数据状态冲突，请刷新后重试。',
+    code = 'CONFLICT',
+    details?: AppErrorDetails
+  ) {
+    super(message, 409, code, details);
   }
 }

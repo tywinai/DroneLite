@@ -41,7 +41,17 @@ POST      /api/teacher/assignments/:assignmentId/{publish,close,reopen,extend,re
 POST      /api/teacher/assignments/:assignmentId/students/:studentId/override
 GET       /api/student/assignments
 GET       /api/student/assignments/:assignmentId
+POST      /api/student/assignments/:assignmentId/attempts
+POST      /api/student/practice/:moduleKey/attempts
+GET/PUT   /api/student/attempts/:attemptId[/checkpoint]
+POST      /api/student/attempts/:attemptId/submit
+GET       /api/student/attempts/:attemptId/result
+GET/PUT   /api/teacher/assignments/:assignmentId/students/:studentId/evaluation[s|-draft]
+POST      /api/teacher/assignments/:assignmentId/students/:studentId/evaluation-publish
 ```
+
+Training attempts, checkpoints, scoring, and evaluations follow
+[`training-persistence-contract.md`](./training-persistence-contract.md).
 
 Only `/api/auth/login` is public. Every other `/api` signature above requires
 `Authorization: Bearer <accessToken>`.
@@ -60,6 +70,8 @@ assignments(id, teacher_id, class_id, title, module_key, mode, status,
             created_at, updated_at)
 assignment_recipients(assignment_id, student_id, class_id_snapshot,
                       due_at_override, extra_attempts, created_at, updated_at)
+training_attempts(...), training_events(...), training_idempotency_keys(...),
+teacher_evaluations(...)  -- see training-persistence-contract.md
 schema_migrations(filename, applied_at)
 ```
 
@@ -121,12 +133,20 @@ input is never accepted as an authorization source.
 - Assignment teacher ownership is derived from the JWT. Student assignment
   visibility is derived from `assignment_recipients.student_id`; student JSON
   never includes the course snapshot, another recipient, or teacher audit data.
+- Training attempts, checkpoints, events, server scoring, and teacher
+  evaluations follow [`training-persistence-contract.md`](./training-persistence-contract.md).
+  It defines the durable idempotency, checkpoint-conflict, attempt-limit, and
+  `MODULE_NOT_READY` behavior behind the training and evaluation routes above.
 
 ### Error response
 
 ```json
 { "success": false, "error": "ERROR_CODE", "message": "Human-readable message" }
 ```
+
+The envelope may also carry an allowlisted scalar `details` object (for example
+`{ "currentVersion": 4 }` on `CHECKPOINT_CONFLICT`); internal state is never
+serialized into an error.
 
 ### Environment
 

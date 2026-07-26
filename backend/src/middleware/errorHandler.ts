@@ -40,6 +40,7 @@ export const errorHandler: ErrorRequestHandler = (error, req, res, _next) => {
       success: false,
       error: error.code,
       message: error.message,
+      ...(error.details ? { details: error.details } : {}),
     });
     return;
   }

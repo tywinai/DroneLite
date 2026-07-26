@@ -21,6 +21,7 @@ This directory contains guidelines for frontend development. Fill in each file w
 | [Quality Guidelines](./quality-guidelines.md) | Code standards, forbidden patterns | To fill |
 | [Type Safety](./type-safety.md) | Type patterns, validation | To fill |
 | [Assignment Workspace](./assignment-workspace.md) | Teacher task management and honest student task projection | Active |
+| [Training Session](./training-session.md) | Framework-agnostic training controller, save queue, and conflict/locked states | Active |
 
 ---
 

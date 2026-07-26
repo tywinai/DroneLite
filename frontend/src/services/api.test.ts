@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  ApiError,
   SESSION_TOKEN_KEY,
   apiRequest,
   setAccessToken,
@@ -41,16 +42,46 @@ describe('apiRequest', () => {
     setUnauthorizedHandler(unauthorized);
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(
-        new Response(
-          JSON.stringify({ success: false, error: 'UNAUTHORIZED', message: '账号已失效。' }),
-          { status: 401, headers: { 'Content-Type': 'application/json' } }
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(
+            JSON.stringify({ success: false, error: 'UNAUTHORIZED', message: '账号已失效。' }),
+            { status: 401, headers: { 'Content-Type': 'application/json' } }
+          )
         )
-      )
     );
 
     await expect(apiRequest('/api/users/me')).rejects.toThrow('账号已失效。');
     expect(sessionStorage.getItem(SESSION_TOKEN_KEY)).toBeNull();
     expect(unauthorized).toHaveBeenCalledOnce();
+  });
+
+  it('preserves status, code and allowlisted error details', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            success: false,
+            error: 'CHECKPOINT_CONFLICT',
+            message: '训练状态已更新。',
+            details: { currentVersion: 4 },
+          }),
+          { status: 409, headers: { 'Content-Type': 'application/json' } }
+        )
+      )
+    );
+
+    const error = await apiRequest('/api/student/attempts/attempt-id').catch(
+      (reason: unknown) => reason
+    );
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({
+      status: 409,
+      code: 'CHECKPOINT_CONFLICT',
+      details: { currentVersion: 4 },
+    });
   });
 });

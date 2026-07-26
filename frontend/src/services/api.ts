@@ -5,6 +5,19 @@ export interface ApiEnvelope<T> {
   data?: T;
   message?: string;
   error?: string;
+  details?: Record<string, string | number | boolean | null>;
+}
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number,
+    public readonly code: string,
+    public readonly details?: Record<string, string | number | boolean | null>
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
 }
 
 export interface UserPayload {
@@ -70,14 +83,19 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     },
   });
 
-  const payload = (await response.json()) as ApiEnvelope<T>;
+  const payload = (await response.json().catch(() => ({ success: false }))) as ApiEnvelope<T>;
   if (!response.ok || !payload.success || payload.data === undefined) {
     if (response.status === 401) {
       clearAccessToken();
       unauthorizedHandler?.();
     }
 
-    throw new Error(payload.message ?? payload.error ?? '请求失败');
+    throw new ApiError(
+      payload.message ?? payload.error ?? '请求失败',
+      response.status,
+      payload.error ?? 'HTTP_ERROR',
+      payload.details
+    );
   }
 
   return payload.data;

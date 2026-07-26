@@ -130,6 +130,8 @@ describe('runtime authentication', () => {
       '/api/learning/summary',
       '/api/grading/summary',
       '/api/student/assignments',
+      '/api/student/attempts/ad06db87-b0b8-4e90-8b0d-1a2ad32858a9',
+      '/api/teacher/assignments/09bca8d7-35a1-49d4-b84d-42eebc7157c3/students/c999ef7c-98ba-43e9-a0ef-3264d9930110/evaluations',
     ];
 
     const responses = await Promise.all(protectedPaths.map((path) => request(app).get(path)));
@@ -144,10 +146,18 @@ describe('runtime authentication', () => {
   });
 
   it('returns the standardized structure learning course', async () => {
-    const accessToken = jwt.sign({ userId: studentRow.id, role: 'student' }, env.jwtSecret, { algorithm: 'HS256', expiresIn: env.jwtExpiresIn });
-    const response = await request(app).get('/api/modules/structure').set('Authorization', `Bearer ${accessToken}`);
+    const accessToken = jwt.sign({ userId: studentRow.id, role: 'student' }, env.jwtSecret, {
+      algorithm: 'HS256',
+      expiresIn: env.jwtExpiresIn,
+    });
+    const response = await request(app)
+      .get('/api/modules/structure')
+      .set('Authorization', `Bearer ${accessToken}`);
     expect(response.status).toBe(200);
-    expect(response.body.data.content).toMatchObject({ version: '2026.07.3', profile: { aircraftType: 'quad-x', referencePlatform: 'px4', passScore: 80 } });
+    expect(response.body.data.content).toMatchObject({
+      version: '2026.07.3',
+      profile: { aircraftType: 'quad-x', referencePlatform: 'px4', passScore: 80 },
+    });
     expect(response.body.data.content.stages).toHaveLength(6);
     expect(response.body.data.content.systems).toHaveLength(7);
     expect(response.body.data.content.components.length).toBeGreaterThanOrEqual(12);
@@ -263,8 +273,13 @@ describe('runtime authentication', () => {
   });
 
   it('returns the versioned basic flight training configuration', async () => {
-    const accessToken = jwt.sign({ userId: studentRow.id, role: 'student' }, env.jwtSecret, { algorithm: 'HS256', expiresIn: env.jwtExpiresIn });
-    const response = await request(app).get('/api/modules/flight').set('Authorization', `Bearer ${accessToken}`);
+    const accessToken = jwt.sign({ userId: studentRow.id, role: 'student' }, env.jwtSecret, {
+      algorithm: 'HS256',
+      expiresIn: env.jwtExpiresIn,
+    });
+    const response = await request(app)
+      .get('/api/modules/flight')
+      .set('Authorization', `Bearer ${accessToken}`);
     expect(response.status).toBe(200);
     expect(response.body.data.content).toMatchObject({
       version: '2026.07.1',
@@ -456,7 +471,9 @@ describe('runtime authentication', () => {
       closed_at: null,
       updated_at: new Date('2026-07-26T01:00:00.000Z'),
     };
-    query.mockResolvedValueOnce({ rows: [studentRow] }).mockResolvedValueOnce({ rows: [assignmentRow] });
+    query
+      .mockResolvedValueOnce({ rows: [studentRow] })
+      .mockResolvedValueOnce({ rows: [assignmentRow] });
 
     const response = await request(app)
       .get(`/api/student/assignments/${assignmentRow.id}`)
@@ -474,10 +491,126 @@ describe('runtime authentication', () => {
     );
   });
 
+  it('requires a UUID idempotency key before starting a training transaction', async () => {
+    query.mockResolvedValueOnce({ rows: [studentRow] });
+
+    const response = await request(app)
+      .post('/api/student/assignments/09bca8d7-35a1-49d4-b84d-42eebc7157c3/attempts')
+      .set('Authorization', `Bearer ${accessTokenFor(studentRow)}`);
+
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({ success: false, error: 'BAD_REQUEST' });
+    expect(connect).not.toHaveBeenCalled();
+  });
+
+  it('keeps unregistered production modules unavailable without training writes', async () => {
+    query.mockResolvedValueOnce({ rows: [studentRow] });
+    clientQuery
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            assignment_id: '09bca8d7-35a1-49d4-b84d-42eebc7157c3',
+            student_id: studentRow.id,
+            class_id_snapshot: studentRow.class_id,
+            student_status: 'active',
+            module_key: 'structure',
+            mode: 'exam',
+            assignment_status: 'published',
+            pass_score: 80,
+            max_attempts: 2,
+            extra_attempts: 0,
+            opens_at: new Date(Date.now() - 60_000),
+            due_at: new Date(Date.now() + 60_000),
+            due_at_override: null,
+            course_version: '2026.07.3',
+            scoring_version: 'structure-assignment-v1',
+            course_snapshot: { version: '2026.07.3' },
+          },
+        ],
+      })
+      .mockResolvedValueOnce({});
+
+    const response = await request(app)
+      .post('/api/student/assignments/09bca8d7-35a1-49d4-b84d-42eebc7157c3/attempts')
+      .set('Authorization', `Bearer ${accessTokenFor(studentRow)}`)
+      .set('Idempotency-Key', 'd3f5ebf1-4aca-4fe8-a677-1041543ba54c');
+
+    expect(response.status).toBe(409);
+    expect(response.body).toMatchObject({ success: false, error: 'MODULE_NOT_READY' });
+    expect(clientQuery.mock.calls.map(([sql]) => String(sql)).join('\n')).not.toContain(
+      'INSERT INTO training_'
+    );
+  });
+
+  it('returns only the allowlisted current version on checkpoint conflict', async () => {
+    query.mockResolvedValueOnce({ rows: [studentRow] });
+    clientQuery
+      .mockResolvedValueOnce({})
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: 'ad06db87-b0b8-4e90-8b0d-1a2ad32858a9',
+            assignment_id: '09bca8d7-35a1-49d4-b84d-42eebc7157c3',
+            student_id: studentRow.id,
+            class_id_snapshot: studentRow.class_id,
+            module_key: 'structure',
+            mode: 'exam',
+            attempt_number: 1,
+            status: 'in_progress',
+            course_version: '2026.07.3',
+            scoring_version: 'structure-assignment-v1',
+            course_snapshot: null,
+            checkpoint_version: 4,
+            checkpoint: { secret: 'must-not-leak' },
+            elapsed_seconds: 60,
+            started_at: new Date(),
+            last_saved_at: new Date(),
+            submitted_at: null,
+            automatic_score: null,
+            passed: null,
+            score_breakdown: null,
+            metrics: null,
+            feedback: null,
+            created_at: new Date(),
+            updated_at: new Date(),
+            assignment_status: 'published',
+            pass_score: 80,
+            max_attempts: 2,
+            extra_attempts: 0,
+            opens_at: new Date(Date.now() - 60_000),
+            due_at: new Date(Date.now() + 60_000),
+            due_at_override: null,
+            resolved_course_snapshot: { version: '2026.07.3' },
+          },
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({});
+
+    const response = await request(app)
+      .put('/api/student/attempts/ad06db87-b0b8-4e90-8b0d-1a2ad32858a9/checkpoint')
+      .set('Authorization', `Bearer ${accessTokenFor(studentRow)}`)
+      .send({
+        expectedVersion: 3,
+        clientRequestId: 'd3f5ebf1-4aca-4fe8-a677-1041543ba54c',
+        elapsedSeconds: 70,
+        checkpoint: { progress: 70 },
+        events: [],
+      });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({
+      success: false,
+      error: 'CHECKPOINT_CONFLICT',
+      message: '训练状态已在其他位置更新。',
+      details: { currentVersion: 4 },
+    });
+    expect(JSON.stringify(response.body)).not.toContain('must-not-leak');
+  });
+
   it('hides another teacher resource behind a not-found response', async () => {
-    query
-      .mockResolvedValueOnce({ rows: [teacherRow] })
-      .mockResolvedValueOnce({ rows: [] });
+    query.mockResolvedValueOnce({ rows: [teacherRow] }).mockResolvedValueOnce({ rows: [] });
 
     const response = await request(app)
       .get('/api/teacher/classes/f0ac6b08-49cf-48ed-a911-d20fd708bf4d')
@@ -492,9 +625,7 @@ describe('runtime authentication', () => {
   });
 
   it('hides another teacher student behind a not-found response', async () => {
-    query
-      .mockResolvedValueOnce({ rows: [teacherRow] })
-      .mockResolvedValueOnce({ rows: [] });
+    query.mockResolvedValueOnce({ rows: [teacherRow] }).mockResolvedValueOnce({ rows: [] });
 
     const response = await request(app)
       .patch('/api/teacher/students/c999ef7c-98ba-43e9-a0ef-3264d9930110')
@@ -515,7 +646,10 @@ describe('runtime authentication', () => {
       code: '23505',
       constraint: 'classes_teacher_active_name_key',
     });
-    clientQuery.mockResolvedValueOnce({}).mockRejectedValueOnce(duplicate).mockResolvedValueOnce({});
+    clientQuery
+      .mockResolvedValueOnce({})
+      .mockRejectedValueOnce(duplicate)
+      .mockResolvedValueOnce({});
 
     const response = await request(app)
       .post('/api/teacher/classes')
@@ -529,7 +663,9 @@ describe('runtime authentication', () => {
   });
 
   it('rejects an incorrect current password without writing a new hash', async () => {
-    query.mockResolvedValueOnce({ rows: [studentRow] }).mockResolvedValueOnce({ rows: [studentRow] });
+    query
+      .mockResolvedValueOnce({ rows: [studentRow] })
+      .mockResolvedValueOnce({ rows: [studentRow] });
 
     const response = await request(app)
       .post('/api/account/password')
