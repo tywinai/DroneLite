@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from '@emotion/styled';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -12,6 +12,8 @@ import { KnowledgeCheck } from '@/components/structure/KnowledgeCheck';
 import { RelationshipLab } from '@/components/structure/RelationshipLab';
 import { SystemExplorer } from '@/components/structure/SystemExplorer';
 import { buildTrainingResult, calculateAssessment, parseStructureCourse, sourceLabels, type AssessmentResult, type CourseMode, type StructureViewMode } from '@/components/structure/model';
+import { TrainingSessionPanel } from '@/features/training/TrainingSessionPanel';
+import { toStructureCheckpoint, fromStructureCheckpoint, structureStageEvent } from '@/features/training/modules/structureBridge';
 
 const Page = styled(Stack)`
   width: 100%;
@@ -410,6 +412,26 @@ export default function StructurePage() {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const overlayRef = useRef<HTMLElement>(null);
   const lastTriggerRef = useRef<HTMLElement | null>(null);
+  const startedAtRef = useRef<number>(Date.now());
+
+  // Pure projection of the page's guided-course state into the server
+  // `structure-assignment-v1` checkpoint. The page's own interactions are
+  // untouched; the training layer only reads this snapshot.
+  const getCheckpoint = useCallback(() => {
+    const checkpoint = toStructureCheckpoint({ completedStageIds, assessmentAnswers });
+    return {
+      checkpoint,
+      elapsedSeconds: Math.max(0, Math.round((Date.now() - startedAtRef.current) / 1000)),
+      events: [...completedStageIds].map(structureStageEvent),
+    };
+  }, [completedStageIds, assessmentAnswers]);
+
+  // On resume, load the server checkpoint back into the page's own state.
+  const restoreCheckpoint = useCallback((checkpoint: unknown) => {
+    const restored = fromStructureCheckpoint(checkpoint);
+    setCompletedStageIds(new Set(restored.completedStageIds));
+    setAssessmentAnswers(restored.assessmentAnswers);
+  }, []);
 
   useEffect(() => {
     if (!overlayView) return;
@@ -587,6 +609,14 @@ export default function StructurePage() {
           <span>按系统或部件浏览，不改变引导课程进度。</span>
         </ExploreNotice>
       )}
+
+      <TrainingSessionPanel
+        moduleKey="structure"
+        getCheckpoint={getCheckpoint}
+        onRestore={restoreCheckpoint}
+        canSubmit={completedStageIds.has('assessment')}
+        submitHint="完成知识检查后即可提交训练。"
+      />
 
       <Workbench>
         <ModelPanel surface="inverse" aria-labelledby="structure-model-title">

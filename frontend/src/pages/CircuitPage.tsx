@@ -73,6 +73,11 @@ import {
 } from '@/components/ui/primitives';
 import { FeedbackBanner, TrainingHeader } from '@/components/workbench';
 import { fetchModuleSnapshot } from '@/services/api';
+import { TrainingSessionPanel } from '@/features/training/TrainingSessionPanel';
+import {
+  fromCircuitCheckpoint,
+  toCircuitCheckpoint,
+} from '@/features/training/modules/circuitBridge';
 
 const Circuit3DView = lazy(() =>
   import('@/components/circuit/Circuit3DView').then((module) => ({ default: module.Circuit3DView }))
@@ -3408,6 +3413,24 @@ function CircuitTraining({
     isCircuitStageComplete(inspectionStage, connectedSet, checkedSet) &&
     wiringComplete &&
     safetyComplete;
+
+  const trainingStartedAtRef = useRef<number>(Date.now());
+  const getTrainingCheckpoint = useCallback(() => {
+    const elapsedSeconds = Math.max(
+      0,
+      Math.round((Date.now() - trainingStartedAtRef.current) / 1000)
+    );
+    return {
+      checkpoint: toCircuitCheckpoint({ connectedRuleIds, checkedChecklistIds }),
+      elapsedSeconds,
+    };
+  }, [connectedRuleIds, checkedChecklistIds]);
+  const restoreTrainingCheckpoint = useCallback((checkpoint: unknown) => {
+    const restored = fromCircuitCheckpoint(checkpoint);
+    setConnectedRuleIds(restored.connectedRuleIds);
+    setCheckedChecklistIds(restored.checkedChecklistIds);
+  }, []);
+
   const activeOverlay: OverlayView | null =
     mode === 'safety'
       ? 'safety'
