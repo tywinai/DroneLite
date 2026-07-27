@@ -1,13 +1,19 @@
 import type { PoolClient } from 'pg';
 import { evaluationRepository, type EvaluationRepository } from '../evaluations/repository.js';
 import { toPublishedEvaluationView } from '../evaluations/types.js';
-import type { AssignmentAvailability, TrainingModuleKey } from '../assignments/types.js';
+import {
+  trainingModuleKeys,
+  trainingModuleLabels,
+  type AssignmentAvailability,
+  type TrainingModuleKey,
+} from '../assignments/types.js';
 import { trainingRepository, type TrainingRepository } from './repository.js';
 import type {
   AssignmentLearningProjection,
   AttemptLearningInput,
   PublishedEvaluationView,
   SelfPracticeLearningProjection,
+  StudentLearningSummary,
 } from './types.js';
 
 interface ProjectionInput {
@@ -96,14 +102,82 @@ export function projectSelfPracticeLearning(
   });
 }
 
+/**
+ * Pure projection of a student's self-practice history into the learning-centre
+ * DTO. Every figure is derived from real submitted attempts — there are no
+ * course-authored notes or coaching suggestions, because self-practice data
+ * cannot support them. `recentRecords` are the most recently submitted attempts
+ * (newest first), capped at `recentLimit`.
+ */
+export function projectStudentLearning(
+  attempts: AttemptLearningInput[],
+  recentLimit = 10
+): StudentLearningSummary {
+  const modules = projectSelfPracticeLearning(attempts)
+    .map((projection) => ({
+      moduleKey: projection.moduleKey,
+      label: trainingModuleLabels[projection.moduleKey],
+      attemptCount: projection.attemptCount,
+      submittedCount: projection.submittedCount,
+      bestAutomaticScore: projection.bestAutomaticScore,
+      durationSeconds: projection.durationSeconds,
+    }))
+    .sort((left, right) => left.moduleKey.localeCompare(right.moduleKey));
+
+  const scored = modules.filter((module) => module.bestAutomaticScore !== null);
+  const averageBestScore =
+    scored.length === 0
+      ? null
+      : Math.round(
+          scored.reduce((total, module) => total + (module.bestAutomaticScore ?? 0), 0) /
+            scored.length
+        );
+
+  const recentRecords = attempts
+    .filter(
+      (attempt): attempt is AttemptLearningInput & { submittedAt: Date; automaticScore: number } =>
+        attempt.status === 'submitted' &&
+        attempt.submittedAt !== null &&
+        attempt.automaticScore !== null
+    )
+    .sort((left, right) => right.submittedAt.getTime() - left.submittedAt.getTime())
+    .slice(0, recentLimit)
+    .map((attempt) => ({
+      attemptId: attempt.id,
+      moduleKey: attempt.moduleKey,
+      label: trainingModuleLabels[attempt.moduleKey],
+      automaticScore: attempt.automaticScore,
+      submittedAt: attempt.submittedAt.toISOString(),
+    }));
+
+  return {
+    summary: {
+      practicedModules: modules.length,
+      totalModules: trainingModuleKeys.length,
+      averageBestScore,
+      totalDurationSeconds: modules.reduce((total, module) => total + module.durationSeconds, 0),
+    },
+    modules,
+    recentRecords,
+  };
+}
+
 export function createLearningProjectionService(dependencies: {
   training: Pick<
     TrainingRepository,
-    'listAttemptsForProjection' | 'listAttemptsForProjectionWithClient'
+    | 'listAttemptsForProjection'
+    | 'listAttemptsForProjectionWithClient'
+    | 'listSelfPracticeForProjection'
   >;
   evaluations: Pick<EvaluationRepository, 'listPublished' | 'listPublishedWithClient'>;
 }) {
   return {
+    /** Honest self-practice learning summary for the student learning centre. */
+    async getStudentLearningSummary(studentId: string): Promise<StudentLearningSummary> {
+      const attempts = await dependencies.training.listSelfPracticeForProjection(studentId);
+      return projectStudentLearning(attempts);
+    },
+
     async getAssignmentProjection(
       assignmentId: string,
       studentId: string,

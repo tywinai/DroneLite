@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { projectAssignmentLearning, projectSelfPracticeLearning } from './learningProjection.js';
+import {
+  projectAssignmentLearning,
+  projectSelfPracticeLearning,
+  projectStudentLearning,
+} from './learningProjection.js';
 import type { AttemptLearningInput, PublishedEvaluationView } from './types.js';
 
 const assignmentId = '09bca8d7-35a1-49d4-b84d-42eebc7157c3';
@@ -96,5 +100,59 @@ describe('learning projections', () => {
         durationSeconds: 500,
       }),
     ]);
+  });
+
+  it('projects an honest student learning summary from self-practice attempts', () => {
+    const practice = (
+      overrides: Partial<AttemptLearningInput> & { id: string; moduleKey: AttemptLearningInput['moduleKey'] }
+    ): AttemptLearningInput => ({
+      assignmentId: null,
+      studentId,
+      attemptNumber: 1,
+      status: 'submitted',
+      automaticScore: 80,
+      elapsedSeconds: 120,
+      submittedAt: new Date('2026-07-20T10:00:00.000Z'),
+      ...overrides,
+    });
+
+    const summary = projectStudentLearning([
+      practice({ id: 'a1', moduleKey: 'structure', automaticScore: 70, elapsedSeconds: 100, submittedAt: new Date('2026-07-20T10:00:00.000Z') }),
+      practice({ id: 'a2', moduleKey: 'structure', automaticScore: 90, elapsedSeconds: 150, submittedAt: new Date('2026-07-22T10:00:00.000Z') }),
+      practice({ id: 'a3', moduleKey: 'flight', automaticScore: 60, elapsedSeconds: 200, submittedAt: new Date('2026-07-25T10:00:00.000Z') }),
+      // in-progress attempt contributes to attemptCount but not to score/duration.
+      practice({ id: 'a4', moduleKey: 'flight', status: 'in_progress', automaticScore: null, submittedAt: null }),
+    ]);
+
+    // Two modules practiced out of five; average of per-module best scores: (90 + 60) / 2 = 75.
+    expect(summary.summary).toEqual({
+      practicedModules: 2,
+      totalModules: 5,
+      averageBestScore: 75,
+      totalDurationSeconds: 250 + 200,
+    });
+    const structure = summary.modules.find((module) => module.moduleKey === 'structure');
+    expect(structure).toMatchObject({
+      label: '结构认知',
+      attemptCount: 2,
+      submittedCount: 2,
+      bestAutomaticScore: 90,
+      durationSeconds: 250,
+    });
+    // recentRecords: submitted only, newest first; the in-progress attempt is excluded.
+    expect(summary.recentRecords.map((record) => record.attemptId)).toEqual(['a3', 'a2', 'a1']);
+    expect(summary.recentRecords[0]).toMatchObject({ moduleKey: 'flight', label: '飞行仿真', automaticScore: 60 });
+  });
+
+  it('returns null average and empty records when no self-practice exists', () => {
+    const summary = projectStudentLearning([]);
+    expect(summary.summary).toEqual({
+      practicedModules: 0,
+      totalModules: 5,
+      averageBestScore: null,
+      totalDurationSeconds: 0,
+    });
+    expect(summary.modules).toEqual([]);
+    expect(summary.recentRecords).toEqual([]);
   });
 });

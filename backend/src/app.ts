@@ -24,6 +24,7 @@ import {
   teacherAssignmentsRouter,
 } from './features/assignments/router.js';
 import { studentTrainingRouter } from './features/training/router.js';
+import { learningProjectionService } from './features/training/learningProjection.js';
 import { teacherEvaluationsRouter } from './features/evaluations/router.js';
 import { teacherAnalyticsRouter } from './features/analytics/router.js';
 
@@ -157,11 +158,15 @@ protectedRouter.get('/modules/:key', (req, res, next) => {
   });
 });
 
-protectedRouter.get('/learning/summary', (_req, res) => {
-  res.json({
-    success: true,
-    data: moduleSnapshots.learning.content,
-  });
+protectedRouter.get('/learning/summary', async (req: AuthRequest, res, next) => {
+  try {
+    res.json({
+      success: true,
+      data: await learningProjectionService.getStudentLearningSummary(req.user!.userId),
+    });
+  } catch (error) {
+    next(error);
+  }
 });
 
 protectedRouter.get('/grading/summary', (_req, res) => {

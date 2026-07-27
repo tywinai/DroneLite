@@ -191,3 +191,37 @@ export interface SelfPracticeLearningProjection {
   bestAutomaticScore: number | null;
   durationSeconds: number;
 }
+
+export interface StudentLearningModuleRow {
+  moduleKey: TrainingModuleKey;
+  label: string;
+  attemptCount: number;
+  submittedCount: number;
+  bestAutomaticScore: number | null;
+  durationSeconds: number;
+}
+
+export interface StudentLearningRecord {
+  attemptId: string;
+  moduleKey: TrainingModuleKey;
+  label: string;
+  automaticScore: number;
+  submittedAt: string;
+}
+
+/**
+ * Honest self-practice learning summary: every field is derived from the
+ * student's own self-practice attempts. No prose notes or coaching suggestions
+ * are synthesised — those had no real source, so the DTO omits them rather than
+ * fabricating them.
+ */
+export interface StudentLearningSummary {
+  summary: {
+    practicedModules: number;
+    totalModules: number;
+    averageBestScore: number | null;
+    totalDurationSeconds: number;
+  };
+  modules: StudentLearningModuleRow[];
+  recentRecords: StudentLearningRecord[];
+}

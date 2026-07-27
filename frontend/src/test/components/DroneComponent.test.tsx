@@ -25,46 +25,76 @@ function renderLearning() {
   );
 }
 
-describe('LearningPage', () => {
-  beforeEach(() => fetchSummaryMock.mockReset());
+const emptySummary = {
+  summary: { practicedModules: 0, totalModules: 5, averageBestScore: null, totalDurationSeconds: 0 },
+  modules: [],
+  recentRecords: [],
+};
 
-  it('renders query data and a retraining action', async () => {
+describe('LearningPage', () => {
+  beforeEach(() => {
+    fetchSummaryMock.mockReset();
+  });
+
+  it('renders real self-practice figures and a retraining action', async () => {
     fetchSummaryMock.mockResolvedValue({
-      summary: { completed: 2, total: 5, average: 86, duration: 14.5 },
+      summary: {
+        practicedModules: 2,
+        totalModules: 5,
+        averageBestScore: 86,
+        totalDurationSeconds: 3600,
+      },
       modules: [
-        ['结构认知', 80, '需要复习部件层级'],
-        ['学习中心', 100, '复盘入口不应计入训练进度'],
+        {
+          moduleKey: 'structure',
+          label: '结构认知',
+          attemptCount: 3,
+          submittedCount: 2,
+          bestAutomaticScore: 92,
+          durationSeconds: 1800,
+        },
+        {
+          moduleKey: 'flight',
+          label: '飞行仿真',
+          attemptCount: 1,
+          submittedCount: 1,
+          bestAutomaticScore: 80,
+          durationSeconds: 1800,
+        },
       ],
-      records: [['2026-07-15', '结构认知', '86 分', '部件识别正确']],
-      suggestions: ['重新练习结构认知。'],
+      recentRecords: [
+        {
+          attemptId: 'attempt-1',
+          moduleKey: 'structure',
+          label: '结构认知',
+          automaticScore: 92,
+          submittedAt: '2026-07-22T02:00:00.000Z',
+        },
+      ],
     });
     renderLearning();
 
     expect(await screen.findByText('复盘实训结果')).toBeInTheDocument();
-    expect(screen.getAllByText('80%').length).toBeGreaterThan(0);
-    expect(screen.queryByText('复盘入口不应计入训练进度')).not.toBeInTheDocument();
-    expect(screen.getByText('86 分')).toBeInTheDocument();
+    // practiced 2 of 5 → 40%.
+    expect(screen.getByText('40%')).toBeInTheDocument();
+    expect(screen.getByText('86')).toBeInTheDocument();
+    expect(screen.getByText('练习 3 次 · 已提交 2 次')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '重新练习结构认知' })).toBeInTheDocument();
   });
 
-  it('shows an empty state without static scores', async () => {
-    fetchSummaryMock.mockResolvedValue({
-      summary: { completed: 0, total: 5, average: 0, duration: 0 },
-      modules: [], records: [], suggestions: [],
-    });
+  it('shows empty states when there is no practice data', async () => {
+    fetchSummaryMock.mockResolvedValue(emptySummary);
     renderLearning();
 
-    expect(await screen.findByText('还没有模块进度')).toBeInTheDocument();
+    expect(await screen.findByText('还没有练习记录')).toBeInTheDocument();
     expect(screen.getByText('尚无练习记录')).toBeInTheDocument();
+    // no fabricated score placeholder leaks through.
     expect(screen.queryByText('95 分')).not.toBeInTheDocument();
   });
 
   it('shows an error and retries the query', async () => {
     const user = userEvent.setup();
-    fetchSummaryMock.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({
-      summary: { completed: 0, total: 5, average: 0, duration: 0 },
-      modules: [], records: [], suggestions: [],
-    });
+    fetchSummaryMock.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(emptySummary);
     renderLearning();
 
     await user.click(await screen.findByRole('button', { name: '重新加载' }));

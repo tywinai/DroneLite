@@ -120,11 +120,34 @@ export function fetchModuleSnapshot(key: string): Promise<ModuleSnapshot> {
   return apiRequest<ModuleSnapshot>(`/api/modules/${key}`);
 }
 
-export function fetchLearningSummary(): Promise<{
-  summary: { completed: number; total: number; average: number; duration: number };
-  modules: [string, number, string][];
-  records: [string, string, string, string][];
-  suggestions: string[];
-}> {
+export interface StudentLearningModuleRow {
+  moduleKey: string;
+  label: string;
+  attemptCount: number;
+  submittedCount: number;
+  bestAutomaticScore: number | null;
+  durationSeconds: number;
+}
+
+export interface StudentLearningRecord {
+  attemptId: string;
+  moduleKey: string;
+  label: string;
+  automaticScore: number;
+  submittedAt: string;
+}
+
+export interface StudentLearningSummary {
+  summary: {
+    practicedModules: number;
+    totalModules: number;
+    averageBestScore: number | null;
+    totalDurationSeconds: number;
+  };
+  modules: StudentLearningModuleRow[];
+  recentRecords: StudentLearningRecord[];
+}
+
+export function fetchLearningSummary(): Promise<StudentLearningSummary> {
   return apiRequest('/api/learning/summary');
 }

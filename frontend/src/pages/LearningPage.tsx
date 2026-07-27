@@ -41,6 +41,28 @@ const Record = styled(Panel)`
   padding: ${({ theme }) => theme.spacing[3]};
 `;
 
+/** Path for a training module by its key (self-practice entry point). */
+function modulePathForKey(moduleKey: string): string | undefined {
+  return moduleNavItems.find((item) => item.key === moduleKey && item.group === 'training')?.path;
+}
+
+function formatHours(totalSeconds: number): string {
+  const hours = totalSeconds / 3600;
+  return hours >= 10 ? hours.toFixed(0) : hours.toFixed(1);
+}
+
+function formatDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
 const LearningPage: React.FC = () => {
   const navigate = useNavigate();
   const query = useQuery({ queryKey: ['learning-summary'], queryFn: fetchLearningSummary });
@@ -54,14 +76,12 @@ const LearningPage: React.FC = () => {
   }
 
   if (!query.data) {
-    return <EmptyState title="暂无学习数据" description="完成一次实训后，这里会显示模块进度和练习建议。" />;
+    return <EmptyState title="暂无学习数据" description="完成一次实训后，这里会显示模块进度和练习记录。" />;
   }
 
-  const { summary, modules, records, suggestions } = query.data;
-  const modulePath = (name: string) => moduleNavItems.find((item) => item.label === name && item.group === 'training')?.path;
-  const trainingModules = modules.filter(([name]) => Boolean(modulePath(name)));
-  const completion = trainingModules.length > 0
-    ? Math.round(trainingModules.reduce((total, [, value]) => total + Number(value), 0) / trainingModules.length)
+  const { summary, modules, recentRecords } = query.data;
+  const completion = summary.totalModules > 0
+    ? Math.round((summary.practicedModules / summary.totalModules) * 100)
     : 0;
 
   return (
@@ -69,15 +89,15 @@ const LearningPage: React.FC = () => {
       <PageHeader
         eyebrow="学习记录"
         title="复盘实训结果"
-        description="查看课程模块进度、最近练习结果和下一轮训练建议。"
-        status={query.isFetching ? <StatusBadge tone="info">正在加载</StatusBadge> : <StatusBadge tone="success">课程数据已加载</StatusBadge>}
+        description="查看自主练习的模块成绩、练习次数和最近记录。"
+        status={query.isFetching ? <StatusBadge tone="info">正在加载</StatusBadge> : <StatusBadge tone="success">练习数据已加载</StatusBadge>}
       />
 
       <Section>
         <Metrics>
-          <Metric><strong>{completion}%</strong><span>五个实训模块综合进度</span></Metric>
-          <Metric><strong>{summary.average}</strong><span>平均成绩</span></Metric>
-          <Metric><strong>{summary.duration} h</strong><span>累计训练时长</span></Metric>
+          <Metric><strong>{completion}%</strong><span>已练习模块占比（{summary.practicedModules}/{summary.totalModules}）</span></Metric>
+          <Metric><strong>{summary.averageBestScore ?? '—'}</strong><span>各模块最佳成绩均分</span></Metric>
+          <Metric><strong>{formatHours(summary.totalDurationSeconds)} h</strong><span>累计自主练习时长</span></Metric>
         </Metrics>
       </Section>
 
@@ -85,26 +105,31 @@ const LearningPage: React.FC = () => {
         <Stack gap={4}>
           <Section>
             <SectionTitle>模块进度</SectionTitle>
-            <Muted>学习记录独立于五个实训模块，不参与完成率计算。</Muted>
-            {trainingModules.length === 0 ? (
+            <Muted>基于你的自主练习记录，展示每个模块的最佳成绩与练习次数。</Muted>
+            {modules.length === 0 ? (
               <EmptyState
-                title="还没有模块进度"
-                description="选择一个实训模块开始练习，完成后可在这里查看结果。"
+                title="还没有练习记录"
+                description="选择一个实训模块开始自主练习，完成后可在这里查看成绩。"
                 action={<Button onClick={() => navigate('/structure')}>开始结构认知</Button>}
               />
             ) : (
               <Stack gap={3} style={{ marginTop: 16 }}>
-                {trainingModules.map(([name, value, text]) => {
-                  const path = modulePath(name);
+                {modules.map((module) => {
+                  const path = modulePathForKey(module.moduleKey);
                   return (
-                    <Record key={name} surface="subtle">
+                    <Record key={module.moduleKey} surface="subtle">
                       <Stack gap={3}>
-                        <div>
-                          <strong>{name}</strong>
-                          <Muted>{text}</Muted>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                          <strong>{module.label}</strong>
+                          <StatusBadge tone="info">
+                            {module.bestAutomaticScore ?? '—'} 分
+                          </StatusBadge>
                         </div>
-                        <Progress label={`${name}进度`} value={Number(value)} />
-                        {path ? <Button variant="secondary" onClick={() => navigate(path)}>重新练习{name}</Button> : null}
+                        <Muted>
+                          练习 {module.attemptCount} 次 · 已提交 {module.submittedCount} 次
+                        </Muted>
+                        <Progress label={`${module.label}最佳成绩`} value={module.bestAutomaticScore ?? 0} />
+                        {path ? <Button variant="secondary" onClick={() => navigate(path)}>重新练习{module.label}</Button> : null}
                       </Stack>
                     </Record>
                   );
@@ -112,23 +137,12 @@ const LearningPage: React.FC = () => {
               </Stack>
             )}
           </Section>
-
-          <Section>
-            <SectionTitle>训练建议</SectionTitle>
-            {suggestions.length === 0 ? (
-              <EmptyState title="暂无训练建议" description="积累更多练习记录后，系统会给出下一步方向。" />
-            ) : (
-              <Stack gap={3} style={{ marginTop: 16 }}>
-                {suggestions.map((suggestion) => <Record key={suggestion} surface="subtle">{suggestion}</Record>)}
-              </Stack>
-            )}
-          </Section>
         </Stack>
 
         <Section>
           <SectionTitle>最近练习</SectionTitle>
-          <Muted>按时间查看课程提供的成绩与反馈。</Muted>
-          {records.length === 0 ? (
+          <Muted>按提交时间查看最近的自主练习成绩。</Muted>
+          {recentRecords.length === 0 ? (
             <EmptyState
               title="尚无练习记录"
               description="完成并提交一次模块训练后，记录会显示在这里。"
@@ -136,19 +150,21 @@ const LearningPage: React.FC = () => {
             />
           ) : (
             <Stack gap={3} style={{ marginTop: 16 }}>
-              {records.map(([date, module, score, note]) => (
-                <Record key={`${date}-${module}`} surface="subtle">
-                  <Stack gap={2}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
-                      <strong>{module}</strong>
-                      <StatusBadge tone="info">{score}</StatusBadge>
-                    </div>
-                    <span style={{ fontSize: 13 }}>{date}</span>
-                    <Muted>{note}</Muted>
-                    {modulePath(module) ? <Button variant="ghost" onClick={() => navigate(modulePath(module)!)}>重新练习</Button> : null}
-                  </Stack>
-                </Record>
-              ))}
+              {recentRecords.map((record) => {
+                const path = modulePathForKey(record.moduleKey);
+                return (
+                  <Record key={record.attemptId} surface="subtle">
+                    <Stack gap={2}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                        <strong>{record.label}</strong>
+                        <StatusBadge tone="info">{record.automaticScore} 分</StatusBadge>
+                      </div>
+                      <span style={{ fontSize: 13 }}>{formatDate(record.submittedAt)}</span>
+                      {path ? <Button variant="ghost" onClick={() => navigate(path)}>重新练习</Button> : null}
+                    </Stack>
+                  </Record>
+                );
+              })}
             </Stack>
           )}
         </Section>

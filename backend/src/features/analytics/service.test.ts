@@ -54,7 +54,9 @@ function repositoryMock(overrides: Partial<AnalyticsRepository> = {}): Analytics
 }
 
 describe('analyticsService.assignmentResults', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
   it('computes state distribution, average final score and pass rate per submitted student', async () => {
     // pass (80), fail (40), in-progress (no submission), not-started (no attempt).
