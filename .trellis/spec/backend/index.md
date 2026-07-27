@@ -22,6 +22,7 @@ This directory contains guidelines for backend development. Fill in each file wi
 | [Runtime Authentication Contract](./runtime-auth-contract.md) | PostgreSQL startup, JWT API, and browser session boundary | Active |
 | [Single-Module Assignment Contract](./assignment-contract.md) | Assignment snapshots, recipient scope, state/time projection, and APIs | Active |
 | [Training Persistence Contract](./training-persistence-contract.md) | Attempts, checkpoints, events, idempotency, server scoring, learning projection, and evaluations | Active |
+| [Teacher Analytics Contract](./teacher-analytics-contract.md) | Read-only teacher overview, assignment result distribution, and student learning profile; projection consistency and confidentiality boundary | Active |
 | [Structure Course Content](./structure-course-content.md) | Versioned Quad X course payload and validation boundary | Active |
 | [Circuit Course Content](./circuit-course-content.md) | Versioned Quad X wiring workflow, system groups, and safety gates | Active |
 | [Assembly Course Content](./assembly-course-content.md) | Versioned eight-step assembly payload and station-level target boundary | Active |

@@ -12,7 +12,8 @@ DroneLite 是面向无人机应用技术专业的 Web 端虚拟实训平台，�
 - 单模块教学任务、发布时课程快照、收件学生范围、全班/个人截止策略和考核追加次数已持久化到 PostgreSQL
 - 训练尝试、带版本号的 checkpoint、关键事件、幂等键、服务端自动评分和教师评价版本已持久化到 PostgreSQL；前端训练会话核心（`TrainingSessionController` 与训练 API 客户端）已就绪
 - 结构认知、电路连接、装配实训、故障诊断和飞行仿真五个模块均已注册服务端评分适配器，按 `(模块, 评分版本)` 双键提供确定性 0–100 自动分、分项明细和考核反馈保密；评分版本不匹配的陈旧任务仍返回 `MODULE_NOT_READY` 且不产生训练写入
-- 学生任务的 `trainingAvailable` 由服务端 registry 是否登记对应适配器决定，不再硬编码；把模块工作台接入训练会话仍是后续子任务
+- 学生任务的 `trainingAvailable` 由服务端 registry 是否登记对应适配器决定，不再硬编码；五模块工作台到训练会话的纯桥接（`features/training/modules/*Bridge.ts`）已就绪并测试，页面接线仍是后续子任务
+- 教师聚合特性（`/api/teacher/overview`、`/api/teacher/assignments/:id/results`、`/api/teacher/students/:studentId/profile`）与学生 `/api/learning/summary` 均基于共享学情投影 `projectAssignmentLearning`/`projectSelfPracticeLearning`，教师端与学生端口径一致，且不泄漏课程快照、存储 checkpoint 或内部反馈；教师任务详情页展示结果分布与逐生结果、评价编辑/发布对话框、学生学情详情页已接入
 
 ## 环境要求
 
