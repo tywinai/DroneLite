@@ -1,4 +1,3 @@
-import { ApiError } from '../../services/api';
 import {
   trainingApi,
   type SaveCheckpointInput,
@@ -45,6 +44,31 @@ interface StartOperation {
 }
 
 type Listener = () => void;
+
+interface ApiErrorLike {
+  code: string;
+  details?: Record<string, string | number | boolean | null>;
+}
+
+/**
+ * Recognise an ApiError by its stable `code` field rather than by class
+ * identity. `error instanceof ApiError` is brittle across module/bundle
+ * boundaries (and in tests that construct a shaped error), whereas the string
+ * `code` is the actual server contract we branch on.
+ */
+function asApiErrorLike(error: unknown): ApiErrorLike | null {
+  if (typeof error !== 'object' || error === null) return null;
+  const code = (error as { code?: unknown }).code;
+  if (typeof code !== 'string') return null;
+  const details = (error as { details?: unknown }).details;
+  return {
+    code,
+    details:
+      typeof details === 'object' && details !== null
+        ? (details as ApiErrorLike['details'])
+        : undefined,
+  };
+}
 
 function mergeEvents(
   current: TrainingEventInput[],
@@ -103,22 +127,26 @@ export class TrainingSessionController {
 
   private applyError(error: unknown): Error {
     const normalized = error instanceof Error ? error : new Error('训练请求失败。');
-    if (error instanceof ApiError) {
-      if (error.code === 'CHECKPOINT_CONFLICT') {
-        const version = error.details?.currentVersion;
+    // Classify by the API error `code`, not by `instanceof ApiError`: the code is
+    // the stable contract, and duck-typing survives cases where the thrown error
+    // is shaped like an ApiError but not the same class instance.
+    const apiError = asApiErrorLike(error);
+    if (apiError) {
+      if (apiError.code === 'CHECKPOINT_CONFLICT') {
+        const version = apiError.details?.currentVersion;
         this.setSnapshot({
           status: 'conflict',
-          error,
+          error: normalized,
           conflictCurrentVersion: typeof version === 'number' ? version : null,
         });
         return normalized;
       }
       if (
-        error.code === 'ATTEMPT_LOCKED' ||
-        error.code === 'ASSIGNMENT_NOT_OPEN' ||
-        error.code === 'ATTEMPT_LIMIT_REACHED'
+        apiError.code === 'ATTEMPT_LOCKED' ||
+        apiError.code === 'ASSIGNMENT_NOT_OPEN' ||
+        apiError.code === 'ATTEMPT_LIMIT_REACHED'
       ) {
-        this.setSnapshot({ status: 'locked', error, conflictCurrentVersion: null });
+        this.setSnapshot({ status: 'locked', error: normalized, conflictCurrentVersion: null });
         return normalized;
       }
     }
