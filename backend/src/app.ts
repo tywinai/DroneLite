@@ -25,6 +25,7 @@ import {
 } from './features/assignments/router.js';
 import { studentTrainingRouter } from './features/training/router.js';
 import { teacherEvaluationsRouter } from './features/evaluations/router.js';
+import { teacherAnalyticsRouter } from './features/analytics/router.js';
 
 const app = express();
 const loginSchema = z.object({
@@ -182,6 +183,7 @@ protectedRouter.get('/grading/summary', (_req, res) => {
 protectedRouter.use('/teacher', authorize('teacher'), teacherClassesRouter);
 protectedRouter.use('/teacher', authorize('teacher'), teacherAssignmentsRouter);
 protectedRouter.use('/teacher', authorize('teacher'), teacherEvaluationsRouter);
+protectedRouter.use('/teacher', authorize('teacher'), teacherAnalyticsRouter);
 protectedRouter.use('/student', authorize('student'), studentAssignmentsRouter);
 protectedRouter.use('/student', authorize('student'), studentTrainingRouter);
 protectedRouter.use('/account', accountRouter);

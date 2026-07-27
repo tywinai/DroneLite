@@ -676,4 +676,76 @@ describe('runtime authentication', () => {
     expect(response.body).toMatchObject({ success: false, error: 'BAD_REQUEST' });
     expect(connect).not.toHaveBeenCalled();
   });
+
+  it('rejects an unauthenticated request to the teacher analytics overview', async () => {
+    const response = await request(app).get('/api/teacher/overview');
+
+    expect(response.status).toBe(401);
+  });
+
+  it('rejects student access to the teacher analytics overview', async () => {
+    const response = await request(app)
+      .get('/api/teacher/overview')
+      .set('Authorization', `Bearer ${accessTokenFor(studentRow)}`);
+
+    expect(response.status).toBe(403);
+    expect(response.body).toMatchObject({ success: false, error: 'FORBIDDEN' });
+  });
+
+  it('rejects student access to assignment results', async () => {
+    const response = await request(app)
+      .get('/api/teacher/assignments/09bca8d7-35a1-49d4-b84d-42eebc7157c3/results')
+      .set('Authorization', `Bearer ${accessTokenFor(studentRow)}`);
+
+    expect(response.status).toBe(403);
+    expect(response.body).toMatchObject({ success: false, error: 'FORBIDDEN' });
+  });
+
+  it('hides another teacher assignment behind a not-found result response', async () => {
+    query.mockResolvedValueOnce({ rows: [teacherRow] }).mockResolvedValueOnce({ rows: [] });
+
+    const response = await request(app)
+      .get('/api/teacher/assignments/09bca8d7-35a1-49d4-b84d-42eebc7157c3/results')
+      .set('Authorization', `Bearer ${accessTokenFor(teacherRow)}`);
+
+    expect(response.status).toBe(404);
+    expect(response.body).toMatchObject({ success: false, error: 'NOT_FOUND' });
+    expect(query).toHaveBeenLastCalledWith(expect.stringContaining('teacher_id = $2'), [
+      '09bca8d7-35a1-49d4-b84d-42eebc7157c3',
+      teacherRow.id,
+    ]);
+  });
+
+  it('returns an owned assignment result distribution without leaking raw training detail', async () => {
+    query
+      .mockResolvedValueOnce({ rows: [teacherRow] })
+      .mockResolvedValueOnce({ rows: [{ id: '09bca8d7-35a1-49d4-b84d-42eebc7157c3', pass_score: 60 }] })
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            student_id: studentRow.id,
+            name: studentRow.name,
+            email: studentRow.email,
+            student_number: studentRow.student_number,
+            class_id_snapshot: studentRow.class_id,
+            status: 'active',
+          },
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] });
+
+    const response = await request(app)
+      .get('/api/teacher/assignments/09bca8d7-35a1-49d4-b84d-42eebc7157c3/results')
+      .set('Authorization', `Bearer ${accessTokenFor(teacherRow)}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      success: true,
+      data: { recipientCount: 1, students: [{ studentId: studentRow.id }] },
+    });
+    expect(JSON.stringify(response.body)).not.toMatch(
+      /checkpoint|courseSnapshot|course_snapshot|feedback|detail/
+    );
+  });
 });
