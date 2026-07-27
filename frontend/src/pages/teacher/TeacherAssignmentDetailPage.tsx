@@ -53,6 +53,7 @@ import {
   formatAssignmentDate,
   toDateTimeLocal,
 } from '@/utils/assignments';
+import { AssignmentResultsPanel } from './AssignmentResultsPanel';
 
 type DialogState =
   | { type: 'publish' }
@@ -370,6 +371,8 @@ export default function TeacherAssignmentDetailPage() {
             </DataList>
           )}
         </ManagementPanel>
+
+        <AssignmentResultsPanel assignmentId={id} enabled={item.status !== 'draft'} />
       </BentoGrid>
 
       <FormDialog

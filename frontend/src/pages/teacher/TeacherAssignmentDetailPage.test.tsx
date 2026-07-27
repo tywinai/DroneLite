@@ -20,6 +20,12 @@ vi.mock('@/services/assignmentApi', () => ({
   overrideAssignmentRecipient: vi.fn(),
 }));
 
+const getAssignmentResults = vi.fn();
+
+vi.mock('@/services/analyticsApi', () => ({
+  getAssignmentResults: (id: string) => getAssignmentResults(id),
+}));
+
 const detail = {
   id: 'assignment-1',
   teacherId: 'teacher-1',
@@ -68,7 +74,21 @@ describe('TeacherAssignmentDetailPage', () => {
   beforeEach(() => {
     getTeacherAssignment.mockReset();
     publishAssignment.mockReset();
+    getAssignmentResults.mockReset();
     getTeacherAssignment.mockResolvedValue(detail);
+    getAssignmentResults.mockResolvedValue({
+      assignmentId: 'assignment-1',
+      recipientCount: 0,
+      notStarted: 0,
+      inProgress: 0,
+      submitted: 0,
+      passed: 0,
+      failed: 0,
+      evaluated: 0,
+      averageFinalScore: null,
+      passRate: null,
+      students: [],
+    });
   });
 
   it('requires explicit confirmation before publishing the frozen snapshot', async () => {
