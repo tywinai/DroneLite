@@ -5,6 +5,7 @@ import { parseWithSchema } from '../../utils/validation.js';
 import { analyticsService } from './service.js';
 
 const analyticsAssignmentIdSchema = z.string().uuid('任务 ID 不正确。');
+const analyticsStudentIdSchema = z.string().uuid('学生 ID 不正确。');
 
 function teacherId(req: AuthRequest): string {
   return req.user!.userId;
@@ -30,6 +31,19 @@ teacherAnalyticsRouter.get(
       const assignmentId = parseWithSchema(analyticsAssignmentIdSchema, req.params.assignmentId);
       const result = await analyticsService.assignmentResults(teacherId(req), assignmentId);
       res.json({ success: true, data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+teacherAnalyticsRouter.get(
+  '/students/:studentId/profile',
+  async (req: AuthRequest, res, next) => {
+    try {
+      const studentId = parseWithSchema(analyticsStudentIdSchema, req.params.studentId);
+      const profile = await analyticsService.studentProfile(teacherId(req), studentId);
+      res.json({ success: true, data: profile });
     } catch (error) {
       next(error);
     }

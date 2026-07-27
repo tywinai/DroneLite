@@ -748,4 +748,58 @@ describe('runtime authentication', () => {
       /checkpoint|courseSnapshot|course_snapshot|feedback|detail/
     );
   });
+
+  it('rejects student access to a student learning profile', async () => {
+    const response = await request(app)
+      .get('/api/teacher/students/c999ef7c-98ba-43e9-a0ef-3264d9930110/profile')
+      .set('Authorization', `Bearer ${accessTokenFor(studentRow)}`);
+
+    expect(response.status).toBe(403);
+    expect(response.body).toMatchObject({ success: false, error: 'FORBIDDEN' });
+  });
+
+  it('hides a student outside the teacher class behind a not-found profile', async () => {
+    query.mockResolvedValueOnce({ rows: [teacherRow] }).mockResolvedValueOnce({ rows: [] });
+
+    const response = await request(app)
+      .get('/api/teacher/students/c999ef7c-98ba-43e9-a0ef-3264d9930110/profile')
+      .set('Authorization', `Bearer ${accessTokenFor(teacherRow)}`);
+
+    expect(response.status).toBe(404);
+    expect(response.body).toMatchObject({ success: false, error: 'NOT_FOUND' });
+  });
+
+  it('returns an owned student profile without leaking raw training detail', async () => {
+    query
+      .mockResolvedValueOnce({ rows: [teacherRow] })
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id: studentRow.id,
+            name: studentRow.name,
+            email: studentRow.email,
+            student_number: studentRow.student_number,
+            status: 'active',
+            class_name: '无人机实训一班',
+          },
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] });
+
+    const response = await request(app)
+      .get(`/api/teacher/students/${studentRow.id}/profile`)
+      .set('Authorization', `Bearer ${accessTokenFor(teacherRow)}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      success: true,
+      data: { student: { studentId: studentRow.id }, formalHistory: [], selfPractice: [] },
+    });
+    expect(JSON.stringify(response.body)).not.toMatch(
+      /checkpoint|courseSnapshot|course_snapshot|feedback|detail/
+    );
+  });
 });

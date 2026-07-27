@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from '@emotion/react';
+import { MemoryRouter } from 'react-router-dom';
 import { AssignmentResultsPanel } from './AssignmentResultsPanel';
 import { theme } from '@/themes/theme';
 
@@ -16,11 +17,13 @@ function renderPanel(enabled: boolean) {
     defaultOptions: { queries: { retry: false } },
   });
   return render(
-    <ThemeProvider theme={theme}>
-      <QueryClientProvider client={queryClient}>
-        <AssignmentResultsPanel assignmentId="assignment-1" enabled={enabled} />
-      </QueryClientProvider>
-    </ThemeProvider>
+    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <ThemeProvider theme={theme}>
+        <QueryClientProvider client={queryClient}>
+          <AssignmentResultsPanel assignmentId="assignment-1" enabled={enabled} />
+        </QueryClientProvider>
+      </ThemeProvider>
+    </MemoryRouter>
   );
 }
 

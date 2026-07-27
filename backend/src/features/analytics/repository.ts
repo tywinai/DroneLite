@@ -42,6 +42,44 @@ interface RecipientRow {
   status: 'active' | 'inactive';
 }
 
+export interface StudentIdentity {
+  studentId: string;
+  name: string;
+  email: string;
+  studentNumber: string | null;
+  status: 'active' | 'inactive';
+  className: string;
+}
+
+interface StudentIdentityRow {
+  id: string;
+  name: string;
+  email: string;
+  student_number: string | null;
+  status: 'active' | 'inactive';
+  class_name: string;
+}
+
+export interface StudentAssignmentRow {
+  assignmentId: string;
+  title: string;
+  moduleKey: TrainingModuleKey;
+  mode: 'practice' | 'exam';
+  status: 'draft' | 'published' | 'closed';
+  passScore: number;
+  dueAt: Date;
+}
+
+interface AssignmentRow {
+  id: string;
+  title: string;
+  module_key: TrainingModuleKey;
+  mode: 'practice' | 'exam';
+  status: 'draft' | 'published' | 'closed';
+  pass_score: string | number;
+  due_at: Date;
+}
+
 interface AttemptRow {
   id: string;
   assignment_id: string | null;
@@ -148,6 +186,114 @@ export const analyticsRepository = {
        WHERE e.assignment_id = $1 AND a.teacher_id = $2 AND e.status = 'published'
        ORDER BY e.student_id, e.published_at DESC, e.version DESC`,
       [assignmentId, teacherId]
+    );
+    return result.rows.map((row) => ({
+      assignmentId: row.assignment_id,
+      studentId: row.student_id,
+      version: row.version,
+      automaticScoreSnapshot: Number(row.automatic_score_snapshot),
+      finalScore: Number(row.final_score),
+      reason: row.reason,
+      comment: row.comment,
+      publishedAt: row.published_at,
+    }));
+  },
+
+  /**
+   * Verify a student belongs to one of the teacher's classes; returns identity
+   * or null. A teacher can only ever read a student in their own class.
+   */
+  async findOwnedStudent(
+    studentId: string,
+    teacherId: string
+  ): Promise<StudentIdentity | null> {
+    const result = await database.getPool().query<StudentIdentityRow>(
+      `SELECT u.id, u.name, u.email, u.student_number, u.status, c.name AS class_name
+       FROM users u
+       JOIN classes c ON c.id = u.class_id
+       WHERE u.id = $1 AND c.teacher_id = $2 AND u.role = 'student'`,
+      [studentId, teacherId]
+    );
+    const row = result.rows[0];
+    return row
+      ? {
+          studentId: row.id,
+          name: row.name,
+          email: row.email,
+          studentNumber: row.student_number,
+          status: row.status,
+          className: row.class_name,
+        }
+      : null;
+  },
+
+  /** Assignments (teacher-owned) the student is a recipient of, newest first. */
+  async listStudentAssignments(
+    studentId: string,
+    teacherId: string
+  ): Promise<StudentAssignmentRow[]> {
+    const result = await database.getPool().query<AssignmentRow>(
+      `SELECT a.id, a.title, a.module_key, a.mode, a.status, a.pass_score, a.due_at
+       FROM assignment_recipients ar
+       JOIN assignments a ON a.id = ar.assignment_id
+       WHERE ar.student_id = $1 AND a.teacher_id = $2
+       ORDER BY a.due_at DESC, a.created_at DESC`,
+      [studentId, teacherId]
+    );
+    return result.rows.map((row) => ({
+      assignmentId: row.id,
+      title: row.title,
+      moduleKey: row.module_key,
+      mode: row.mode,
+      status: row.status,
+      passScore: Number(row.pass_score),
+      dueAt: row.due_at,
+    }));
+  },
+
+  /** All formal attempts by this student across the teacher's assignments. */
+  async listStudentFormalAttempts(
+    studentId: string,
+    teacherId: string
+  ): Promise<AttemptLearningInput[]> {
+    const result = await database.getPool().query<AttemptRow>(
+      `SELECT t.id, t.assignment_id, t.student_id, t.module_key, t.attempt_number,
+        t.status, t.automatic_score, t.elapsed_seconds, t.submitted_at
+       FROM training_attempts t
+       JOIN assignments a ON a.id = t.assignment_id
+       WHERE t.student_id = $1 AND a.teacher_id = $2
+       ORDER BY t.assignment_id, t.attempt_number`,
+      [studentId, teacherId]
+    );
+    return result.rows.map(mapAttempt);
+  },
+
+  /** All self-practice attempts by this student (no assignment). */
+  async listStudentSelfPractice(studentId: string): Promise<AttemptLearningInput[]> {
+    const result = await database.getPool().query<AttemptRow>(
+      `SELECT t.id, t.assignment_id, t.student_id, t.module_key, t.attempt_number,
+        t.status, t.automatic_score, t.elapsed_seconds, t.submitted_at
+       FROM training_attempts t
+       WHERE t.student_id = $1 AND t.assignment_id IS NULL
+       ORDER BY t.module_key, t.attempt_number`,
+      [studentId]
+    );
+    return result.rows.map(mapAttempt);
+  },
+
+  /** All published evaluation versions for this student across teacher assignments. */
+  async listStudentPublishedEvaluations(
+    studentId: string,
+    teacherId: string
+  ): Promise<PublishedEvaluationRow[]> {
+    const result = await database.getPool().query<EvaluationRow>(
+      `SELECT e.assignment_id, e.student_id, e.version,
+        e.automatic_score_snapshot, e.final_score, e.reason, e.comment, e.published_at
+       FROM teacher_evaluations e
+       JOIN assignments a ON a.id = e.assignment_id
+       WHERE e.student_id = $1 AND a.teacher_id = $2 AND e.status = 'published'
+       ORDER BY e.published_at DESC, e.version DESC`,
+      [studentId, teacherId]
     );
     return result.rows.map((row) => ({
       assignmentId: row.assignment_id,

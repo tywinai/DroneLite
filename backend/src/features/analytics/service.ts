@@ -1,4 +1,7 @@
-import { projectAssignmentLearning } from '../training/learningProjection.js';
+import {
+  projectAssignmentLearning,
+  projectSelfPracticeLearning,
+} from '../training/learningProjection.js';
 import type {
   AttemptLearningInput,
   PublishedEvaluationView,
@@ -46,6 +49,53 @@ export interface AssignmentResultDistribution {
   averageFinalScore: number | null;
   passRate: number | null;
   students: StudentResultRow[];
+}
+
+export interface StudentAssignmentResultRow {
+  assignmentId: string;
+  title: string;
+  moduleKey: string;
+  mode: 'practice' | 'exam';
+  status: 'draft' | 'published' | 'closed';
+  attemptCount: number;
+  submittedCount: number;
+  bestAutomaticScore: number | null;
+  finalScore: number | null;
+  passed: boolean;
+  durationSeconds: number;
+  hasPublishedEvaluation: boolean;
+}
+
+export interface StudentSelfPracticeRow {
+  moduleKey: string;
+  attemptCount: number;
+  submittedCount: number;
+  bestAutomaticScore: number | null;
+  durationSeconds: number;
+}
+
+export interface StudentEvaluationVersion {
+  assignmentId: string;
+  version: number;
+  automaticScoreSnapshot: number;
+  finalScore: number;
+  reason: string | null;
+  comment: string | null;
+  publishedAt: string;
+}
+
+export interface StudentProfile {
+  student: {
+    studentId: string;
+    name: string;
+    email: string;
+    studentNumber: string | null;
+    status: 'active' | 'inactive';
+    className: string;
+  };
+  formalHistory: StudentAssignmentResultRow[];
+  selfPractice: StudentSelfPracticeRow[];
+  evaluations: StudentEvaluationVersion[];
 }
 
 function toEvaluationView(row: PublishedEvaluationRow): PublishedEvaluationView {
@@ -158,6 +208,96 @@ export function createAnalyticsService(
         averageFinalScore,
         passRate,
         students,
+      };
+    },
+
+    /**
+     * Full learning profile for one student the teacher owns: per-assignment
+     * formal history (each via `projectAssignmentLearning`), self-practice
+     * aggregates, and the published evaluation version trail. Throws 404 if the
+     * student is not in one of the teacher's classes, so a foreign student is
+     * never revealed. Never returns course snapshots, stored checkpoints, or
+     * internal feedback — only the same figures the student sees.
+     */
+    async studentProfile(teacherId: string, studentId: string): Promise<StudentProfile> {
+      const student = await repository.findOwnedStudent(studentId, teacherId);
+      if (!student) throw new NotFoundError('未找到该学生。');
+
+      const [assignments, formalAttempts, selfPractice, evaluations] = await Promise.all([
+        repository.listStudentAssignments(studentId, teacherId),
+        repository.listStudentFormalAttempts(studentId, teacherId),
+        repository.listStudentSelfPractice(studentId),
+        repository.listStudentPublishedEvaluations(studentId, teacherId),
+      ]);
+
+      const attemptsByAssignment = new Map<string, AttemptLearningInput[]>();
+      for (const attempt of formalAttempts) {
+        if (!attempt.assignmentId) continue;
+        const list = attemptsByAssignment.get(attempt.assignmentId) ?? [];
+        list.push(attempt);
+        attemptsByAssignment.set(attempt.assignmentId, list);
+      }
+      const evaluationsByAssignment = new Map<string, PublishedEvaluationRow[]>();
+      for (const evaluation of evaluations) {
+        const list = evaluationsByAssignment.get(evaluation.assignmentId) ?? [];
+        list.push(evaluation);
+        evaluationsByAssignment.set(evaluation.assignmentId, list);
+      }
+
+      const formalHistory: StudentAssignmentResultRow[] = assignments.map((assignment) => {
+        const attempts = attemptsByAssignment.get(assignment.assignmentId) ?? [];
+        const assignmentEvaluations = evaluationsByAssignment.get(assignment.assignmentId) ?? [];
+        const projection = projectAssignmentLearning({
+          assignmentId: assignment.assignmentId,
+          studentId,
+          passScore: assignment.passScore,
+          attempts,
+          publishedEvaluations: assignmentEvaluations.map(toEvaluationView),
+          availability: null,
+        });
+        return {
+          assignmentId: assignment.assignmentId,
+          title: assignment.title,
+          moduleKey: assignment.moduleKey,
+          mode: assignment.mode,
+          status: assignment.status,
+          passScore: assignment.passScore,
+          dueAt: assignment.dueAt.toISOString(),
+          attemptCount: projection.attemptCount,
+          submittedCount: projection.submittedCount,
+          bestAutomaticScore: projection.bestAutomaticScore,
+          finalScore: projection.finalScore,
+          passed: projection.passed,
+          durationSeconds: projection.durationSeconds,
+          hasPublishedEvaluation: projection.latestPublishedEvaluation !== null,
+        };
+      });
+
+      const selfPracticeRows: StudentSelfPracticeRow[] = projectSelfPracticeLearning(selfPractice)
+        .map((row) => ({
+          moduleKey: row.moduleKey,
+          attemptCount: row.attemptCount,
+          submittedCount: row.submittedCount,
+          bestAutomaticScore: row.bestAutomaticScore,
+          durationSeconds: row.durationSeconds,
+        }))
+        .sort((left, right) => left.moduleKey.localeCompare(right.moduleKey));
+
+      const evaluationRows: StudentEvaluationVersion[] = evaluations.map((evaluation) => ({
+        assignmentId: evaluation.assignmentId,
+        version: evaluation.version,
+        automaticScoreSnapshot: evaluation.automaticScoreSnapshot,
+        finalScore: evaluation.finalScore,
+        reason: evaluation.reason,
+        comment: evaluation.comment,
+        publishedAt: evaluation.publishedAt.toISOString(),
+      }));
+
+      return {
+        student,
+        formalHistory,
+        selfPractice: selfPracticeRows,
+        evaluations: evaluationRows,
       };
     },
   };

@@ -43,6 +43,11 @@ function repositoryMock(overrides: Partial<AnalyticsRepository> = {}): Analytics
     listRecipientIdentities: vi.fn().mockResolvedValue([]),
     listAssignmentAttempts: vi.fn().mockResolvedValue([]),
     listAssignmentPublishedEvaluations: vi.fn().mockResolvedValue([]),
+    findOwnedStudent: vi.fn().mockResolvedValue(null),
+    listStudentAssignments: vi.fn().mockResolvedValue([]),
+    listStudentFormalAttempts: vi.fn().mockResolvedValue([]),
+    listStudentSelfPractice: vi.fn().mockResolvedValue([]),
+    listStudentPublishedEvaluations: vi.fn().mockResolvedValue([]),
     teacherOverview: vi.fn().mockResolvedValue({
       classCount: 0,
       studentCount: 0,
@@ -156,5 +161,111 @@ describe('analyticsService.assignmentResults', () => {
     );
     // ownership is checked first; no recipient/attempt data is fetched for a foreign task.
     expect(listRecipientIdentities).not.toHaveBeenCalled();
+  });
+});
+
+describe('analyticsService.studentProfile', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const student = {
+    studentId: 'student-1',
+    name: '张三',
+    email: 'zhangsan@example.com',
+    studentNumber: 'DL001',
+    status: 'active' as const,
+    className: '无人机实训一班',
+  };
+
+  it('throws NotFound for a student the teacher does not own, before loading history', async () => {
+    const listStudentAssignments = vi.fn();
+    const service = createAnalyticsService(
+      repositoryMock({
+        findOwnedStudent: vi.fn().mockResolvedValue(null),
+        listStudentAssignments,
+      })
+    );
+
+    await expect(service.studentProfile(teacherId, 'student-1')).rejects.toBeInstanceOf(
+      NotFoundError
+    );
+    expect(listStudentAssignments).not.toHaveBeenCalled();
+  });
+
+  it('projects per-assignment formal history, self-practice and evaluation versions', async () => {
+    const dueAt = new Date('2026-07-26T10:00:00.000Z');
+    const submittedAt = new Date('2026-07-25T10:00:00.000Z');
+    const service = createAnalyticsService(
+      repositoryMock({
+        findOwnedStudent: vi.fn().mockResolvedValue(student),
+        listStudentAssignments: vi.fn().mockResolvedValue([
+          {
+            assignmentId,
+            title: '结构认知阶段训练',
+            moduleKey: 'structure',
+            mode: 'exam',
+            status: 'closed',
+            passScore: 60,
+            dueAt,
+          },
+        ]),
+        listStudentFormalAttempts: vi.fn().mockResolvedValue([
+          {
+            id: 'attempt-1',
+            assignmentId,
+            studentId: 'student-1',
+            moduleKey: 'structure',
+            attemptNumber: 1,
+            status: 'submitted',
+            automaticScore: 70,
+            elapsedSeconds: 120,
+            submittedAt,
+          },
+        ]),
+        listStudentSelfPractice: vi.fn().mockResolvedValue([
+          {
+            id: 'practice-1',
+            assignmentId: null,
+            studentId: 'student-1',
+            moduleKey: 'flight',
+            attemptNumber: 1,
+            status: 'submitted',
+            automaticScore: 88,
+            elapsedSeconds: 300,
+            submittedAt,
+          },
+        ]),
+        listStudentPublishedEvaluations: vi.fn().mockResolvedValue([
+          {
+            assignmentId,
+            studentId: 'student-1',
+            version: 1,
+            automaticScoreSnapshot: 70,
+            finalScore: 82,
+            reason: '过程分调整',
+            comment: '不错',
+            publishedAt: new Date('2026-07-26T12:00:00.000Z'),
+          },
+        ]),
+      })
+    );
+
+    const profile = await service.studentProfile(teacherId, 'student-1');
+
+    expect(profile.student.name).toBe('张三');
+    expect(profile.formalHistory).toHaveLength(1);
+    const row = profile.formalHistory[0];
+    expect(row.attemptCount).toBe(1);
+    expect(row.bestAutomaticScore).toBe(70);
+    // final score follows the published evaluation, not the automatic score.
+    expect(row.finalScore).toBe(82);
+    expect(row.passed).toBe(true);
+    expect(row.hasPublishedEvaluation).toBe(true);
+    expect(profile.selfPractice).toEqual([
+      { moduleKey: 'flight', attemptCount: 1, submittedCount: 1, bestAutomaticScore: 88, durationSeconds: 300 },
+    ]);
+    expect(profile.evaluations).toHaveLength(1);
+    expect(profile.evaluations[0]).toMatchObject({ version: 1, finalScore: 82, publishedAt: '2026-07-26T12:00:00.000Z' });
   });
 });

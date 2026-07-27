@@ -53,4 +53,57 @@ export function getAssignmentResults(
   return apiRequest(`/api/teacher/assignments/${assignmentId}/results`);
 }
 
+export interface StudentAssignmentResultRow {
+  assignmentId: string;
+  title: string;
+  moduleKey: string;
+  mode: 'practice' | 'exam';
+  status: 'draft' | 'published' | 'closed';
+  passScore: number;
+  dueAt: string;
+  attemptCount: number;
+  submittedCount: number;
+  bestAutomaticScore: number | null;
+  finalScore: number | null;
+  passed: boolean;
+  durationSeconds: number;
+  hasPublishedEvaluation: boolean;
+}
+
+export interface StudentSelfPracticeRow {
+  moduleKey: string;
+  attemptCount: number;
+  submittedCount: number;
+  bestAutomaticScore: number | null;
+  durationSeconds: number;
+}
+
+export interface StudentEvaluationVersion {
+  assignmentId: string;
+  version: number;
+  automaticScoreSnapshot: number;
+  finalScore: number;
+  reason: string | null;
+  comment: string | null;
+  publishedAt: string;
+}
+
+export interface StudentProfile {
+  student: {
+    studentId: string;
+    name: string;
+    email: string;
+    studentNumber: string | null;
+    status: 'active' | 'inactive';
+    className: string;
+  };
+  formalHistory: StudentAssignmentResultRow[];
+  selfPractice: StudentSelfPracticeRow[];
+  evaluations: StudentEvaluationVersion[];
+}
+
+export function getStudentProfile(studentId: string): Promise<StudentProfile> {
+  return apiRequest(`/api/teacher/students/${studentId}/profile`);
+}
+
 export type { TrainingModuleKey };

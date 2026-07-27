@@ -19,6 +19,7 @@ import TeacherClassesPage from '@/pages/teacher/TeacherClassesPage';
 import TeacherClassDetailPage from '@/pages/teacher/TeacherClassDetailPage';
 import TeacherAssignmentsPage from '@/pages/teacher/TeacherAssignmentsPage';
 import TeacherAssignmentDetailPage from '@/pages/teacher/TeacherAssignmentDetailPage';
+import TeacherStudentDetailPage from '@/pages/teacher/TeacherStudentDetailPage';
 import StudentAssignmentPage from '@/pages/StudentAssignmentPage';
 import { ProtectedRoute, StudentRoleRoute, TeacherRoleRoute } from '@/components/ui/ProtectedRoute';
 import { setUnauthorizedHandler } from '@/services/api';
@@ -56,6 +57,8 @@ function App() {
           <Route path="/teacher/classes/:id" element={<TeacherRoleRoute><TeacherClassDetailPage /></TeacherRoleRoute>} />
           <Route path="/teacher/tasks" element={<TeacherRoleRoute><TeacherAssignmentsPage /></TeacherRoleRoute>} />
           <Route path="/teacher/tasks/:id" element={<TeacherRoleRoute><TeacherAssignmentDetailPage /></TeacherRoleRoute>} />
+          <Route path="/teacher/students/:studentId" element={<TeacherRoleRoute><TeacherStudentDetailPage /></TeacherRoleRoute>} />
+          <Route path="/teacher/students/:studentId" element={<TeacherRoleRoute><TeacherStudentDetailPage /></TeacherRoleRoute>} />
           <Route
             path="/change-password"
             element={<ProtectedRoute allowPasswordReset><ChangePasswordPage /></ProtectedRoute>}

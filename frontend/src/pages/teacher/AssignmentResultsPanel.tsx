@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import styled from '@emotion/styled';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { ChartBar } from '@phosphor-icons/react';
 import { EmptyState, ErrorState, LoadingState, StatusBadge } from '@/components/ui/primitives';
 import {
@@ -13,6 +14,17 @@ import {
 } from '@/components/teacher/TeacherPrimitives';
 import { getAssignmentResults, type AssignmentStudentResult } from '@/services/analyticsApi';
 import { EvaluationDialog } from './EvaluationDialog';
+
+const DetailLink = styled(Link)`
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+  padding-inline: ${({ theme }) => theme.spacing[4]};
+  border-radius: ${({ theme }) => theme.radii.full};
+  color: ${({ theme }) => theme.colors.accent};
+  font-size: 13px;
+  font-weight: 700;
+`;
 
 /** Format a whole-second duration as `Mm Ss` (or `Ss` under a minute). */
 function formatDuration(totalSeconds: number): string {
@@ -107,6 +119,7 @@ export function AssignmentResultsPanel({
                         ? `最终 ${student.finalScore ?? '—'}`
                         : '待评价'}
                     </StatusBadge>
+                    <DetailLink to={`/teacher/students/${student.studentId}`}>详情</DetailLink>
                     <TeacherAction
                       variant="ghost"
                       disabled={student.submittedCount === 0}
