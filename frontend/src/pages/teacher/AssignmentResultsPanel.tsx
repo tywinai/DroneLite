@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import styled from '@emotion/styled';
 import { useQuery } from '@tanstack/react-query';
 import { ChartBar } from '@phosphor-icons/react';
@@ -8,8 +9,10 @@ import {
   ManagementPanel,
   RowActions,
   RowIdentity,
+  TeacherAction,
 } from '@/components/teacher/TeacherPrimitives';
-import { getAssignmentResults } from '@/services/analyticsApi';
+import { getAssignmentResults, type AssignmentStudentResult } from '@/services/analyticsApi';
+import { EvaluationDialog } from './EvaluationDialog';
 
 /** Format a whole-second duration as `Mm Ss` (or `Ss` under a minute). */
 function formatDuration(totalSeconds: number): string {
@@ -44,6 +47,7 @@ export function AssignmentResultsPanel({
   assignmentId: string;
   enabled: boolean;
 }) {
+  const [evaluating, setEvaluating] = useState<AssignmentStudentResult | null>(null);
   const query = useQuery({
     queryKey: ['assignment-results', assignmentId],
     queryFn: () => getAssignmentResults(assignmentId),
@@ -103,6 +107,13 @@ export function AssignmentResultsPanel({
                         ? `最终 ${student.finalScore ?? '—'}`
                         : '待评价'}
                     </StatusBadge>
+                    <TeacherAction
+                      variant="ghost"
+                      disabled={student.submittedCount === 0}
+                      onClick={() => setEvaluating(student)}
+                    >
+                      评价
+                    </TeacherAction>
                   </RowActions>
                 </DataRow>
               );
@@ -110,6 +121,18 @@ export function AssignmentResultsPanel({
           </DataList>
         </>
       )}
+
+      {evaluating ? (
+        <EvaluationDialog
+          open
+          assignmentId={assignmentId}
+          studentId={evaluating.studentId}
+          studentName={evaluating.name}
+          automaticScore={evaluating.bestAutomaticScore}
+          onClose={() => setEvaluating(null)}
+          onSaved={() => void query.refetch()}
+        />
+      ) : null}
     </ManagementPanel>
   );
 }
