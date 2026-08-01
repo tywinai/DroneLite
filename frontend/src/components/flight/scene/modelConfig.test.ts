@@ -8,6 +8,15 @@ describe('flight model configuration', () => {
     expect(new Set(flightModelCalibration.rotorStations.map(([, , z]) => Math.sign(z)))).toEqual(new Set([-1, 1]));
   });
 
+  it('keeps animated rotors aligned with the authored motor centers', () => {
+    expect(flightModelCalibration.rotorStations).toEqual([
+      [0.314, 0.1365, -0.354],
+      [-0.384, 0.1765, 0.354],
+      [-0.314, 0.1365, -0.354],
+      [0.384, 0.1765, 0.354],
+    ]);
+  });
+
   it('maps the centimeter-authored OBJ to a realistic meter-scale footprint', () => {
     const [width, height, depth] = getFlightModelWorldSize();
     expect(width).toBeCloseTo(1.035, 3);

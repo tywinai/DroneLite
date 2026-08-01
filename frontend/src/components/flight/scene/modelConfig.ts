@@ -1,5 +1,16 @@
 import type { Vector3Tuple } from '../model';
 
+export const sourcePropellerGroupNames = new Set([
+  'object_29',
+  'object_31',
+  'object_56',
+  'object_58',
+  'object_64',
+  'object_66',
+  'object_96',
+  'object_98',
+]);
+
 export const flightModelCalibration = {
   sourceBounds: {
     min: [-51.751686, -42.885548, -0.067178] as Vector3Tuple,
@@ -9,10 +20,12 @@ export const flightModelCalibration = {
   sourceRotation: [-Math.PI / 2, 0, 0] as Vector3Tuple,
   sourceOffset: [0, -6.5, 0.067178] as Vector3Tuple,
   rotorStations: [
-    [0.36, 0.205, -0.34],
-    [-0.36, 0.205, 0.34],
-    [-0.36, 0.205, -0.34],
-    [0.36, 0.205, 0.34],
+    // Calibrated against the motor centers in the authored OBJ after its
+    // source rotation and scale are applied.
+    [0.314, 0.1365, -0.354],
+    [-0.384, 0.1765, 0.354],
+    [-0.314, 0.1365, -0.354],
+    [0.384, 0.1765, 0.354],
   ] as Vector3Tuple[],
   bodyColor: '#dfe6e8',
   rotorColor: '#20262b',

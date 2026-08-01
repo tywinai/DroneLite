@@ -1,14 +1,76 @@
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
-import { Group, Mesh, MeshStandardMaterial } from 'three';
+import { Group, Mesh, MeshStandardMaterial, Shape } from 'three';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import aircraftModelUrl from '../../../obj/4zhou.obj?url';
 import type { FlightState } from '../simulation';
-import { flightModelCalibration, rotorAngularSpeed, rotorDiscOpacity } from './modelConfig';
+import {
+  flightModelCalibration,
+  rotorAngularSpeed,
+  rotorDiscOpacity,
+  sourcePropellerGroupNames,
+} from './modelConfig';
 
 interface FlightDroneModelProps {
   stateRef: RefObject<FlightState>;
   motorOutputs: readonly number[];
+}
+
+interface FlightPropellerBladeProps {
+  clockwise: boolean;
+}
+
+function FlightPropellerBlade({ clockwise }: FlightPropellerBladeProps) {
+  const shape = useMemo(() => {
+    const blade = new Shape();
+    const sweep = clockwise ? 1 : -1;
+    blade.moveTo(0.026, -0.016 * sweep);
+    blade.bezierCurveTo(0.065, -0.03 * sweep, 0.145, -0.032 * sweep, 0.205, -0.008 * sweep);
+    blade.bezierCurveTo(0.187, 0.014 * sweep, 0.095, 0.034 * sweep, 0.026, 0.016 * sweep);
+    blade.closePath();
+    return blade;
+  }, [clockwise]);
+
+  const pitch = clockwise ? 0.07 : -0.07;
+
+  return (
+    <mesh rotation={[-Math.PI / 2 + pitch, 0, 0]} castShadow>
+      <extrudeGeometry
+        args={[
+          shape,
+          {
+            depth: 0.006,
+            bevelEnabled: true,
+            bevelSegments: 1,
+            bevelSize: 0.002,
+            bevelThickness: 0.002,
+            curveSegments: 5,
+            steps: 1,
+          },
+        ]}
+      />
+      <meshStandardMaterial
+        color={flightModelCalibration.rotorColor}
+        metalness={0.36}
+        roughness={0.24}
+      />
+    </mesh>
+  );
+}
+
+function FlightPropeller({ clockwise }: FlightPropellerBladeProps) {
+  return (
+    <>
+      <FlightPropellerBlade clockwise={clockwise} />
+      <group rotation={[0, Math.PI, 0]}>
+        <FlightPropellerBlade clockwise={clockwise} />
+      </group>
+      <mesh position={[0, 0.007, 0]} castShadow>
+        <cylinderGeometry args={[0.028, 0.034, 0.018, 20]} />
+        <meshStandardMaterial color="#4b5961" metalness={0.72} roughness={0.2} />
+      </mesh>
+    </>
+  );
 }
 
 export function FlightDroneModel({ stateRef, motorOutputs }: FlightDroneModelProps) {
@@ -26,6 +88,10 @@ export function FlightDroneModel({ stateRef, motorOutputs }: FlightDroneModelPro
     const clone = sourceModel.clone(true);
     clone.position.set(...flightModelCalibration.sourceOffset);
     clone.traverse((child) => {
+      if (sourcePropellerGroupNames.has(child.name)) {
+        child.visible = false;
+        return;
+      }
       if (!(child instanceof Mesh)) return;
       child.material = bodyMaterial;
       child.castShadow = true;
@@ -79,10 +145,7 @@ export function FlightDroneModel({ stateRef, motorOutputs }: FlightDroneModelPro
 
     {flightModelCalibration.rotorStations.map((position, index) => <group key={index} position={position}>
       <group ref={(node) => { if (node) rotors.current[index] = node; }}>
-        <mesh castShadow>
-          <boxGeometry args={[0.4, 0.008, 0.035]} />
-          <meshStandardMaterial color={flightModelCalibration.rotorColor} metalness={0.08} roughness={0.3} />
-        </mesh>
+        <FlightPropeller clockwise={index < 2} />
       </group>
       <mesh
         ref={(node) => { if (node) discs.current[index] = node; }}
