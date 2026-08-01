@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import styled from '@emotion/styled';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowCounterClockwise, ArrowLeft, Circuitry, Cube, ListBullets, X } from '@phosphor-icons/react';
@@ -42,6 +42,8 @@ import {
   type TrainingMode,
 } from '@/components/fault/scoring';
 import { fetchModuleSnapshot } from '@/services/api';
+import { TrainingSessionPanel } from '@/features/training/TrainingSessionPanel';
+import { toFaultCheckpoint, fromFaultCheckpoint } from '@/features/training/modules/faultBridge';
 
 const FaultScene3D = lazy(() =>
   import('@/components/fault/FaultScene3D').then((module) => ({ default: module.FaultScene3D }))
@@ -567,18 +569,11 @@ export default function FaultPage() {
     );
   };
 
-  const title = scenario ? `故障诊断：${scenario.title}` : '故障诊断：高级排故工作台';
-
   return (
     <Page>
       <TrainingHeader
         eyebrow="实训模块 / 故障诊断"
-        title={title}
-        meta={
-          scenario
-            ? `${scenario.summary} · ${mode === 'exam' ? '考核' : '练习'} · 观察 → 假设 → 测量 → 定位 → 修复 → 验证`
-            : '选择案例 · 建立证据链 · 完成闭环验证'
-        }
+        title="故障诊断"
         status={
           <StatusBadge
             tone={

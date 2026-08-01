@@ -1,5 +1,6 @@
 import { ThemeProvider } from '@emotion/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -28,11 +29,13 @@ function renderPage() {
   });
 
   return render(
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider theme={theme}>
-        <AssemblyPage />
-      </ThemeProvider>
-    </QueryClientProvider>
+    <MemoryRouter>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider theme={theme}>
+          <AssemblyPage />
+        </ThemeProvider>
+      </QueryClientProvider>
+    </MemoryRouter>
   );
 }
 
@@ -56,7 +59,7 @@ describe('AssemblyPage', () => {
   it('renders the task-oriented assembly workspace without development copy', async () => {
     renderPage();
 
-    expect(await screen.findByRole('heading', { name: '四轴无人机标准装配' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '装配实训' })).toBeInTheDocument();
     expect(await screen.findByRole('progressbar', { name: '装配进度' })).toHaveAttribute(
       'aria-valuenow',
       '0'

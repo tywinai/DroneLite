@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@emotion/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import CircuitPage from '@/pages/CircuitPage';
 import { fetchModuleSnapshot } from '@/services/api';
 import { circuitCourseFixture } from '@/test/fixtures/circuitCourse';
@@ -80,11 +81,13 @@ vi.mock('@/components/circuit/Circuit3DView', () => ({
 function renderPage() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider theme={theme}>
-        <CircuitPage />
-      </ThemeProvider>
-    </QueryClientProvider>
+    <MemoryRouter>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider theme={theme}>
+          <CircuitPage />
+        </ThemeProvider>
+      </QueryClientProvider>
+    </MemoryRouter>
   );
 }
 
@@ -337,7 +340,7 @@ describe('CircuitPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('电路数据不可用');
     await user.click(screen.getByRole('button', { name: '重新加载' }));
-    expect(await screen.findByText('四轴无人机电气装配工作台')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '电路连接' })).toBeInTheDocument();
   });
 
   it('shows an explicit configuration error without fabricated fallback data', async () => {
@@ -352,6 +355,6 @@ describe('CircuitPage', () => {
     renderPage();
 
     expect(await screen.findByText('电路课程配置无效')).toBeInTheDocument();
-    expect(screen.queryByText('四轴无人机电气装配工作台')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: '电路连接' })).not.toBeInTheDocument();
   });
 });

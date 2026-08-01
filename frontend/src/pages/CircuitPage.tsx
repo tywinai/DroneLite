@@ -3725,8 +3725,7 @@ function CircuitTraining({
     <PageShell>
       <TrainingHeader
         eyebrow="实训模块 / 电路连接"
-        title="四轴无人机电气装配工作台"
-        meta="断电无桨 · 整机自由布线 · 最终上电检查"
+        title="电路连接"
         status={
           <Inline wrap>
             {courseComplete ? <StatusBadge tone="success">上电前检查通过</StatusBadge> : null}
@@ -3740,6 +3739,13 @@ function CircuitTraining({
           value: progress,
           detail: `总进度 ${progress}% · ${mode === 'wiring' && focusGroup ? `${focusGroup.shortTitle}系统` : ''}`,
         }}
+      />
+
+      <TrainingSessionPanel
+        moduleKey="circuit"
+        getCheckpoint={getTrainingCheckpoint}
+        onRestore={restoreTrainingCheckpoint}
+        canSubmit={courseComplete}
       />
 
       <WorkbenchStage>

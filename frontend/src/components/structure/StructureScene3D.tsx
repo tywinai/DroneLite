@@ -66,7 +66,7 @@ export function StructureScene3D(props: {
   selectedComponentId: string;
   selectedSystemId: string | null;
   viewMode: StructureViewMode;
-  onSelect: (id: string) => void;
+  onSelect: (id: string, anchor?: { x: number; y: number }) => void;
 }) {
   const controls = useRef<OrbitControlsImpl>(null);
   const webgl = useMemo(supportsWebGL, []);

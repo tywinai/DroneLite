@@ -23,6 +23,8 @@ import {
   type AssemblyPartDefinition,
 } from '@/components/assembly/model';
 import { fetchModuleSnapshot } from '@/services/api';
+import { TrainingSessionPanel } from '@/features/training/TrainingSessionPanel';
+import { toAssemblyCheckpoint, fromAssemblyCheckpoint } from '@/features/training/modules/assemblyBridge';
 
 type Feedback = {
   tone: 'info' | 'success' | 'warning' | 'danger';
@@ -579,6 +581,7 @@ const AssemblyPage = () => {
   const equipmentRailRef = useRef<HTMLUListElement>(null);
   const overlayRef = useRef<HTMLElement>(null);
   const lastTriggerRef = useRef<HTMLElement | null>(null);
+  const assemblyStartedAtRef = useRef<number>(Date.now());
   const [logs, setLogs] = useState<string[]>([
     '工位已就绪。先选择物料，再点击 3D 目标位或“安装到当前工位”。',
   ]);
@@ -591,6 +594,20 @@ const AssemblyPage = () => {
   const progress = Math.round((completedStepIds.length / flowSteps.length) * 100);
   const isFinished = completedStepIds.length === flowSteps.length;
   const usedPartIds = useMemo(() => new Set(Object.values(placedByStep)), [placedByStep]);
+
+  const getTrainingCheckpoint = useCallback(() => {
+    const elapsedSeconds = Math.max(
+      0,
+      Math.round((Date.now() - assemblyStartedAtRef.current) / 1000)
+    );
+    return {
+      checkpoint: toAssemblyCheckpoint({ placedSlotsByStep: completedSlotsByStep, errorLog: [] }),
+      elapsedSeconds,
+    };
+  }, [completedSlotsByStep]);
+  const restoreTrainingCheckpoint = useCallback((checkpoint: unknown) => {
+    setCompletedSlotsByStep(fromAssemblyCheckpoint(checkpoint).placedSlotsByStep);
+  }, []);
   const selectedPart = inventory.find((item) => item.id === selectedPartId) ?? null;
   const currentCompletedSlots = currentStep ? (completedSlotsByStep[currentStep.id] ?? []) : [];
   const activeSlotId = currentStep
@@ -818,8 +835,7 @@ const AssemblyPage = () => {
     <Page>
       <TrainingHeader
         eyebrow="实训课程 / 装配实训"
-        title="四轴无人机标准装配"
-        meta="标准工序 · 3D 精细装配 · 选择物料后点击目标位"
+        title="装配实训"
         status={headerStatus}
         progress={
           !isLoading && !isError
@@ -847,6 +863,12 @@ const AssemblyPage = () => {
 
       {!isLoading && !isError ? (
         <>
+          <TrainingSessionPanel
+            moduleKey="assembly"
+            getCheckpoint={getTrainingCheckpoint}
+            onRestore={restoreTrainingCheckpoint}
+            canSubmit={isFinished}
+          />
           <WorkbenchStage aria-label="装配工位">
             <AssemblyScene3D
               placedByStep={placedByStep}

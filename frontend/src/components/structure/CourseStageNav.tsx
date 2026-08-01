@@ -8,15 +8,27 @@ const Nav = styled.nav`
   display: flex;
   gap: ${({ theme }) => theme.spacing[2]};
   overflow-x: auto;
-  padding-bottom: 3px;
+  overscroll-behavior-inline: contain;
+  padding-bottom: 6px;
+  scroll-snap-type: x proximity;
   scrollbar-width: thin;
   scrollbar-color: ${({ theme }) => `${theme.colors.borderStrong} transparent`};
+
+  &::-webkit-scrollbar {
+    height: 6px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    border-radius: ${({ theme }) => theme.radii.full};
+    background: ${({ theme }) => theme.colors.borderStrong};
+  }
 `;
 
 const Stage = styled.button<{ $active: boolean }>`
-  min-width: 126px;
+  width: 168px;
+  min-width: 168px;
   min-height: 40px;
-  flex: 1 0 126px;
+  flex: 0 0 168px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -28,6 +40,7 @@ const Stage = styled.button<{ $active: boolean }>`
   background: ${({ theme, $active }) =>
     $active ? theme.colors.accentSubtle : theme.colors.surface};
   color: ${({ theme }) => theme.colors.text};
+  scroll-snap-align: start;
   text-align: left;
   cursor: pointer;
 
@@ -42,9 +55,10 @@ const Stage = styled.button<{ $active: boolean }>`
   }
 
   @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
-    min-width: 132px;
+    width: 156px;
+    min-width: 156px;
     min-height: 44px;
-    flex-basis: 132px;
+    flex-basis: 156px;
   }
 `;
 

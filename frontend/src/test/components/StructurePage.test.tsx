@@ -11,7 +11,7 @@ import { structureCourse } from '../../../../backend/src/content/structureCourse
 
 vi.mock('@/services/api', () => ({ fetchModuleSnapshot: vi.fn() }));
 vi.mock('@/components/structure/StructureScene3D', () => ({
-  StructureScene3D: () => <div aria-label="Quad X 结构教学替代视图"><span>M1 前右</span></div>,
+  StructureScene3D: ({ onSelect }: { onSelect: (id: string, anchor: { x: number; y: number }) => void }) => <div aria-label="Quad X 结构教学替代视图"><span>M1 前右</span><button type="button" onClick={() => onSelect('battery', { x: 240, y: 320 })}>锂聚合物电池</button></div>,
 }));
 
 const structureSnapshot = { key: 'structure', title: '结构认知', summary: '标准课程', status: 'ready', metrics: [], content: structureCourse };
@@ -31,7 +31,7 @@ describe('StructurePage', () => {
     const user = userEvent.setup();
     renderPage();
 
-    expect(await screen.findByText('从整机构型到系统协同')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '结构认知' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '当前任务' }));
     expect(screen.getByText('课程导学与安全边界')).toBeInTheDocument();
     expect(screen.getByText(/桌面进行电机方向或输出检查时默认拆除桨叶/)).toBeInTheDocument();
@@ -93,12 +93,25 @@ describe('StructurePage', () => {
     expect(screen.getByRole('dialog', { name: '本次训练结果' })).toHaveTextContent('训练进行中');
   });
 
+  it('opens component details as a non-modal floating inspector', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: '锂聚合物电池' }));
+
+    const inspector = screen.getByRole('dialog', { name: '锂聚合物电池' });
+    expect(inspector).not.toHaveAttribute('aria-modal', 'true');
+    expect(screen.getByRole('region', { name: 'Quad X 程序化教学模型' })).toBeInTheDocument();
+    expect(inspector).toHaveTextContent('能源与供电系统');
+    expect(screen.queryByRole('button', { name: '关闭面板遮罩' })).not.toBeInTheDocument();
+  });
+
   it('reveals an error and retries the module query', async () => {
     const user = userEvent.setup();
     vi.mocked(fetchModuleSnapshot).mockRejectedValueOnce(new Error('网络暂时不可用')).mockResolvedValueOnce(structureSnapshot);
     renderPage();
     expect(await screen.findByRole('alert')).toHaveTextContent('网络暂时不可用');
     await user.click(screen.getByRole('button', { name: '重新加载' }));
-    expect(await screen.findByText('从整机构型到系统协同')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '结构认知' })).toBeInTheDocument();
   });
 });

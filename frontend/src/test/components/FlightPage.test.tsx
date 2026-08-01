@@ -88,6 +88,7 @@ describe('FlightPage', () => {
   it('renders a full workbench with persistent controls and an initial safety briefing', async () => {
     renderPage();
 
+    expect(await screen.findByRole('heading', { name: '飞行仿真' })).toBeInTheDocument();
     expect(await screen.findByRole('region', { name: '飞行仿真主工作台' })).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: '飞行训练进度' })).toHaveAttribute(
       'aria-valuenow',

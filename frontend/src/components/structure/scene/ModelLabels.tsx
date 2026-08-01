@@ -5,7 +5,7 @@ import { addVectors, materialColors, motorStations, type Vector3Tuple } from './
 
 function Label({ position, children, accent = false }: { position: Vector3Tuple; children: ReactNode; accent?: boolean }) {
   return (
-    <Html position={position} center distanceFactor={8} style={{ pointerEvents: 'none' }}>
+    <Html position={position} center distanceFactor={8} zIndexRange={[4, 0]} style={{ pointerEvents: 'none' }}>
       <span style={{
         display: 'inline-flex',
         padding: '4px 7px',

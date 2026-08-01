@@ -72,14 +72,14 @@ const TrainingHeaderRoot = styled.div`
   border-bottom: 1px solid ${({ theme }) => theme.colors.border};
 
   [data-training-header-slot] & {
-    grid-template-columns: minmax(300px, 1fr) minmax(190px, 300px) auto;
+    grid-template-columns: 120px minmax(240px, 360px) minmax(0, 1fr);
     align-items: center;
     gap: ${({ theme }) => theme.spacing[1]} ${({ theme }) => theme.spacing[3]};
     padding-bottom: 0;
     border-bottom: 0;
 
     @media (max-width: 1050px) {
-      grid-template-columns: minmax(220px, 1fr) minmax(150px, 220px) auto;
+      grid-template-columns: 120px minmax(180px, 280px) minmax(0, 1fr);
     }
 
     @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
@@ -239,7 +239,7 @@ export function TrainingHeader({
 }: {
   eyebrow: string;
   title: string;
-  meta: ReactNode;
+  meta?: ReactNode;
   status?: ReactNode;
   actions?: ReactNode;
   progress?: { ariaLabel: string; label: ReactNode; value: number; detail?: ReactNode };
@@ -255,7 +255,7 @@ export function TrainingHeader({
         <Breadcrumb>{eyebrow}</Breadcrumb>
         <TrainingTitleRow>
           <TrainingTitle id="page-title" tabIndex={-1}>{title}</TrainingTitle>
-          <TrainingMeta>{meta}</TrainingMeta>
+          {meta ? <TrainingMeta>{meta}</TrainingMeta> : null}
         </TrainingTitleRow>
       </TrainingIdentity>
       {status || actions ? <TrainingControls>{status}{actions}</TrainingControls> : null}

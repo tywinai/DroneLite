@@ -15,7 +15,7 @@ export function QuadXTeachingModel({
   selectedComponentId: string;
   selectedSystemId: string | null;
   viewMode: StructureViewMode;
-  onSelect: (id: string) => void;
+  onSelect: (id: string, anchor?: { x: number; y: number }) => void;
 }) {
   const selectedComponent = components.find((component) => component.id === selectedComponentId) ?? components[0];
   const relatedIds = new Set([selectedComponent.id, ...selectedComponent.relatedComponentIds]);
@@ -34,7 +34,7 @@ export function QuadXTeachingModel({
             scale={component.scene.scale}
             onClick={(event: ThreeEvent<MouseEvent>) => {
               event.stopPropagation();
-              onSelect(component.id);
+              onSelect(component.id, { x: event.nativeEvent.clientX, y: event.nativeEvent.clientY });
             }}
           >
             <PartRenderer

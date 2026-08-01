@@ -33,12 +33,31 @@ const Page = styled(Stack)`
 const ModeSwitch = styled.div`
   display: flex;
   align-self: center;
-  gap: ${({ theme }) => theme.spacing[2]};
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid ${({ theme }) => theme.colors.borderStrong};
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: ${({ theme }) => theme.colors.surfaceSubtle};
 
   @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
     width: 100%;
 
     & > button { flex: 1; }
+  }
+`;
+const HeaderActions = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing[3]};
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    width: 100%;
+    align-items: stretch;
+    flex-direction: column;
+
+    [aria-label='训练会话'] {
+      width: 100%;
+    }
   }
 `;
 const ExploreNotice = styled.div`
@@ -53,12 +72,13 @@ const ExploreNotice = styled.div`
   font-size: 13px;
 `;
 const ModeButton = styled(Button)<{ $active: boolean }>`
-  min-height: 34px;
-  padding: 0 11px;
-  border-color: ${({ theme, $active }) => $active ? theme.colors.accent : theme.colors.borderStrong};
-  background: ${({ theme, $active }) => $active ? theme.colors.accentSubtle : theme.colors.surface};
-  color: ${({ theme }) => theme.colors.text};
-  font-size: 13px;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 0;
+  background: ${({ theme, $active }) => $active ? theme.colors.surface : 'transparent'};
+  color: ${({ theme, $active }) => $active ? theme.colors.text : theme.colors.textMuted};
+  box-shadow: ${({ $active }) => $active ? '0 1px 2px rgba(23, 42, 56, 0.12)' : 'none'};
+  font-size: 12px;
 
   svg {
     width: 15px;
@@ -66,7 +86,7 @@ const ModeButton = styled(Button)<{ $active: boolean }>`
   }
 
   @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
-    min-height: 44px;
+    min-height: 40px;
   }
 `;
 const StagePanel = styled(WorkPanel)`h2, h3 { margin: 0; font-size: 18px; } p { line-height: 1.7; }`;
@@ -172,6 +192,7 @@ const ModelStage = styled.div`
   min-width: 0;
   min-height: 0;
   flex: 1;
+  overflow: hidden;
 `;
 const SceneViewport = styled.div`
   height: 100%;
@@ -311,7 +332,33 @@ const OverlaySurface = styled.aside<{ $dialog: boolean }>`
       `}
   }
 `;
-const OverlayHeader = styled.div`
+const InspectorSurface = styled.aside<{ $side: 'left' | 'right' }>`
+  position: absolute;
+  top: 68px;
+  ${({ $side }) => $side}: 14px;
+  z-index: ${({ theme }) => theme.zIndex.popover};
+  width: min(320px, calc(100% - 28px));
+  max-height: min(460px, calc(100% - 86px));
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(102, 205, 235, 0.46);
+  border-radius: 8px;
+  background: linear-gradient(145deg, rgba(15, 42, 59, 0.98), rgba(7, 24, 37, 0.98));
+  color: ${({ theme }) => theme.colors.textInverse};
+  box-shadow: 0 18px 42px rgba(2, 12, 20, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(16px);
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    top: 112px;
+    right: 10px;
+    left: 10px;
+    width: auto;
+    max-height: min(380px, calc(100% - 130px));
+  }
+`;
+const OverlayHeader = styled.div<{ $floating?: boolean }>`
   display: flex;
   min-width: 0;
   align-items: center;
@@ -320,19 +367,41 @@ const OverlayHeader = styled.div`
   padding: ${({ theme }) => theme.spacing[3]} ${({ theme }) => theme.spacing[4]};
   border-bottom: 1px solid ${({ theme }) => theme.colors.border};
 
+  ${({ $floating }) => $floating ? `
+    padding: 12px 14px;
+    border-bottom-color: rgba(125, 219, 241, 0.18);
+
+    button {
+      color: #dff8ff;
+    }
+
+    button:hover:not(:disabled) {
+      background: rgba(126, 220, 242, 0.12);
+    }
+  ` : ''}
+
   strong {
-    font-size: 15px;
+    font-size: ${({ $floating }) => $floating ? '14px' : '15px'};
+
+    ${({ $floating }) => $floating ? `
+      color: #8fe8ff;
+    ` : ''}
   }
 `;
-const OverlayClose = styled(IconButton)`
-  width: 36px;
-  height: 36px;
-  min-height: 36px;
+const OverlayClose = styled(IconButton)<{ $compact?: boolean }>`
+  width: ${({ $compact }) => $compact ? '30px' : '36px'};
+  height: ${({ $compact }) => $compact ? '30px' : '36px'};
+  min-height: ${({ $compact }) => $compact ? '30px' : '36px'};
 `;
-const OverlayBody = styled.div`
+const OverlayBody = styled.div<{ $floating?: boolean }>`
   min-height: 0;
   overflow: auto;
   padding: ${({ theme }) => theme.spacing[4]};
+
+  ${({ $floating }) => $floating ? `
+    padding: 14px;
+    scrollbar-color: rgba(104, 211, 237, 0.42) transparent;
+  ` : ''}
 `;
 const DrawerFooter = styled.div`
   display: flex;
@@ -409,6 +478,8 @@ export default function StructurePage() {
   const [assessmentAnswers, setAssessmentAnswers] = useState<Record<string, string>>({});
   const [assessmentResult, setAssessmentResult] = useState<AssessmentResult | null>(null);
   const [overlayView, setOverlayView] = useState<OverlayView | null>(null);
+  const [inspectorSide, setInspectorSide] = useState<'left' | 'right'>('right');
+  const modelStageRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const overlayRef = useRef<HTMLElement>(null);
   const lastTriggerRef = useRef<HTMLElement | null>(null);
@@ -436,7 +507,8 @@ export default function StructurePage() {
   useEffect(() => {
     if (!overlayView) return;
     const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const modal = overlayView !== 'inspector';
+    if (modal) document.body.style.overflow = 'hidden';
     const focusFrame = window.requestAnimationFrame(() => {
       if (!overlayRef.current?.contains(document.activeElement)) {
         closeButtonRef.current?.focus();
@@ -450,7 +522,7 @@ export default function StructurePage() {
         return;
       }
 
-      if (event.key !== 'Tab') return;
+      if (!modal || event.key !== 'Tab') return;
       const focusable = Array.from(
         overlayRef.current?.querySelectorAll<HTMLElement>(
           'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -472,7 +544,7 @@ export default function StructurePage() {
     return () => {
       window.cancelAnimationFrame(focusFrame);
       window.removeEventListener('keydown', onKeyDown);
-      document.body.style.overflow = previousOverflow;
+      if (modal) document.body.style.overflow = previousOverflow;
     };
   }, [overlayView]);
 
@@ -494,11 +566,15 @@ export default function StructurePage() {
     if (first) setSelectedComponentId(first.id);
     setViewMode('systems');
   };
-  const selectComponent = (id: string) => {
+  const selectComponent = (id: string, anchor?: { x: number; y: number }) => {
     const component = course.components.find((item) => item.id === id);
     setSelectedComponentId(id);
     setVisitedComponentIds((current) => new Set(current).add(id));
     if (component) setSelectedSystemId(component.systemId);
+    if (anchor) {
+      const bounds = modelStageRef.current?.getBoundingClientRect();
+      setInspectorSide(bounds && anchor.x > bounds.left + bounds.width / 2 ? 'left' : 'right');
+    }
     setOverlayView('inspector');
   };
   const previewSystem = (id: string) => {
@@ -507,14 +583,23 @@ export default function StructurePage() {
     if (first) setSelectedComponentId(first.id);
     setViewMode('systems');
   };
-  const previewComponent = (id: string) => {
+  const previewComponent = (id: string, anchor?: { x: number; y: number }) => {
     const component = course.components.find((item) => item.id === id);
     setSelectedComponentId(id);
     if (component) setSelectedSystemId(component.systemId);
+    if (anchor) {
+      const bounds = modelStageRef.current?.getBoundingClientRect();
+      setInspectorSide(bounds && anchor.x > bounds.left + bounds.width / 2 ? 'left' : 'right');
+    }
     setOverlayView('inspector');
   };
   const openOverlay = (view: OverlayView, trigger?: HTMLElement | null) => {
     lastTriggerRef.current = trigger ?? null;
+    if (view === 'inspector' && trigger) {
+      const bounds = trigger.getBoundingClientRect();
+      const stageBounds = modelStageRef.current?.getBoundingClientRect();
+      setInspectorSide(stageBounds && bounds.left + bounds.width / 2 > stageBounds.left + stageBounds.width / 2 ? 'left' : 'right');
+    }
     setOverlayView((current) => current === view ? null : view);
   };
   const closeOverlay = () => {
@@ -551,36 +636,44 @@ export default function StructurePage() {
     <Page>
       <TrainingHeader
         eyebrow="实训模块 / 结构认知"
-        title="从整机构型到系统协同"
-        meta={<>通用 Quad X · PX4 教学参考 · {course.profile.estimatedMinutes} 分钟</>}
+        title="结构认知"
         status={query.isFetching ? <StatusBadge>同步中</StatusBadge> : null}
         actions={
-          <ModeSwitch role="group" aria-label="课程模式">
-            <ModeButton
-              type="button"
-              $active={mode === 'guided'}
-              aria-pressed={mode === 'guided'}
-              onClick={() => {
-                setMode('guided');
-                setOverlayView('task');
-              }}
-            >
-              <BookOpenText weight="bold" aria-hidden="true" />
-              引导课程
-            </ModeButton>
-            <ModeButton
-              type="button"
-              $active={mode === 'explore'}
-              aria-pressed={mode === 'explore'}
-              onClick={() => {
-                setMode('explore');
-                setOverlayView('directory');
-              }}
-            >
-              <Compass weight="bold" aria-hidden="true" />
-              自由探索
-            </ModeButton>
-          </ModeSwitch>
+          <HeaderActions>
+            <ModeSwitch role="group" aria-label="课程模式">
+              <ModeButton
+                type="button"
+                $active={mode === 'guided'}
+                aria-pressed={mode === 'guided'}
+                onClick={() => {
+                  setMode('guided');
+                  setOverlayView('task');
+                }}
+              >
+                <BookOpenText weight="bold" aria-hidden="true" />
+                引导课程
+              </ModeButton>
+              <ModeButton
+                type="button"
+                $active={mode === 'explore'}
+                aria-pressed={mode === 'explore'}
+                onClick={() => {
+                  setMode('explore');
+                  setOverlayView('directory');
+                }}
+              >
+                <Compass weight="bold" aria-hidden="true" />
+                自由探索
+              </ModeButton>
+            </ModeSwitch>
+            <TrainingSessionPanel
+              compact
+              moduleKey="structure"
+              getCheckpoint={getCheckpoint}
+              onRestore={restoreCheckpoint}
+              canSubmit={completedStageIds.has('assessment')}
+            />
+          </HeaderActions>
         }
         progress={{
           ariaLabel: '课程完成进度',
@@ -610,14 +703,6 @@ export default function StructurePage() {
         </ExploreNotice>
       )}
 
-      <TrainingSessionPanel
-        moduleKey="structure"
-        getCheckpoint={getCheckpoint}
-        onRestore={restoreCheckpoint}
-        canSubmit={completedStageIds.has('assessment')}
-        submitHint="完成知识检查后即可提交训练。"
-      />
-
       <Workbench>
         <ModelPanel surface="inverse" aria-labelledby="structure-model-title">
           <ModelHeader>
@@ -642,7 +727,7 @@ export default function StructurePage() {
               ))}
             </ViewTabs>
           </ModelHeader>
-          <ModelStage>
+          <ModelStage ref={modelStageRef}>
             <SceneViewport>
               <Suspense fallback={<LoadingState label="正在加载三维教学模型" />}>
                 <StructureScene3D
@@ -650,7 +735,7 @@ export default function StructurePage() {
                   selectedComponentId={selectedComponent.id}
                   selectedSystemId={viewMode === 'systems' ? selectedSystemId : null}
                   viewMode={viewMode}
-                  onSelect={mode === 'guided' ? selectComponent : previewComponent}
+                  onSelect={(id, anchor) => (mode === 'guided' ? selectComponent : previewComponent)(id, anchor)}
                 />
               </Suspense>
             </SceneViewport>
@@ -676,11 +761,38 @@ export default function StructurePage() {
                 </ToolButton>
               ))}
             </ToolDock>
+            {overlayView === 'inspector' ? (
+              <InspectorSurface
+                ref={overlayRef}
+                id="structure-workbench-overlay"
+                $side={inspectorSide}
+                role="dialog"
+                aria-labelledby="structure-overlay-title"
+              >
+                <OverlayHeader $floating>
+                  <strong id="structure-overlay-title">{selectedComponent.name}</strong>
+                  <OverlayClose
+                    ref={closeButtonRef}
+                    $compact
+                    type="button"
+                    variant="ghost"
+                    aria-label="关闭工作台面板"
+                    title="关闭"
+                    onClick={closeOverlay}
+                  >
+                    <X weight="bold" aria-hidden="true" />
+                  </OverlayClose>
+                </OverlayHeader>
+                <OverlayBody $floating>
+                  <ComponentInspector component={selectedComponent} system={selectedSystem} />
+                </OverlayBody>
+              </InspectorSurface>
+            ) : null}
           </ModelStage>
         </ModelPanel>
       </Workbench>
 
-      {overlayView ? (
+      {overlayView && overlayView !== 'inspector' ? (
         <>
           <OverlayBackdrop type="button" aria-label="关闭面板遮罩" onClick={closeOverlay} />
           <OverlaySurface
@@ -697,9 +809,7 @@ export default function StructurePage() {
                   ? (mode === 'guided' ? `当前任务 · ${activeStage.shortTitle}` : '自由探索')
                   : overlayView === 'directory'
                     ? '部件目录'
-                    : overlayView === 'inspector'
-                      ? '部件详情'
-                      : '本次训练结果'}
+                    : '本次训练结果'}
               </strong>
               <OverlayClose
                 ref={closeButtonRef}
@@ -734,7 +844,10 @@ export default function StructurePage() {
                           key={item.id}
                           type="button"
                           $active={item.id === selectedComponent.id}
-                          onClick={() => mode === 'guided' ? selectComponent(item.id) : previewComponent(item.id)}
+                          onClick={(event) => {
+                            const anchor = { x: event.clientX, y: event.clientY };
+                            (mode === 'guided' ? selectComponent : previewComponent)(item.id, anchor);
+                          }}
                         >
                           <strong>{item.name}</strong>
                           <div style={{ marginTop: 5, fontSize: 12 }}>{item.location}</div>
@@ -742,9 +855,6 @@ export default function StructurePage() {
                       ))}
                   </ComponentGrid>
                 </div>
-              ) : null}
-              {overlayView === 'inspector' ? (
-                <ComponentInspector component={selectedComponent} system={selectedSystem} />
               ) : null}
               {overlayView === 'result' ? (
                 <ResultSummary>

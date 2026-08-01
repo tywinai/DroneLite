@@ -233,7 +233,7 @@ describe('FaultPage workbench', () => {
       })
     );
 
-    expect(await screen.findByText('故障诊断：电源模块 5V 稳压失效')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '故障诊断' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '推理' }));
     expect(screen.getByText('无人机接入主电源后，飞控指示灯不亮。')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /提交诊断/ })).toBeDisabled();

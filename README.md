@@ -37,7 +37,7 @@ Windows：
 .\start-dev.ps1
 ```
 
-首次启动会自动检查依赖和 `.env`，启动 PostgreSQL，执行增量迁移和本地账号 seed，再依次启动后端与前端。运行状态和日志保存在 `.run/`（已忽略）。
+首次启动会自动检查依赖和 `.env`，定位 Docker CLI，按需启动 Docker Desktop 并等待其就绪，然后启动 PostgreSQL、执行增量迁移和本地账号 seed，再依次启动后端与前端。运行状态和日志保存在 `.run/`（已忽略）。macOS 即使没有把 Docker Desktop 的 CLI 加入 `PATH`，脚本也会识别其标准安装位置。
 
 Vite 和 `tsx watch` 会自动处理前端 HMR 与后端源码重载，普通代码修改无需手动重启。修改环境变量、依赖或需要彻底重启时使用：
 
@@ -63,6 +63,14 @@ Windows 对应 `.\stop-dev.ps1`。数据库容器默认保持运行，以缩短�
 --skip-seed    完整启动时跳过 seed
 --no-docker    使用 DATABASE_URL 指向的已有数据库
 ```
+
+如果 Docker 安装在非标准位置，可显式指定 CLI 路径后再启动：
+
+```bash
+DRONELITE_DOCKER=/path/to/docker ./start-dev.sh
+```
+
+启动失败时会区分 Docker CLI 缺失、Compose 不可用、Docker daemon 未运行和服务就绪超时，不再只输出底层的 `spawn docker ENOENT`。
 
 ### 手动启动
 

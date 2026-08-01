@@ -3,6 +3,9 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+  F_OK,
+  X_OK,
+  accessSync,
   closeSync,
   copyFileSync,
   existsSync,
@@ -13,6 +16,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -20,8 +24,8 @@ const backendDir = path.join(root, 'backend');
 const frontendDir = path.join(root, 'frontend');
 const stateDir = path.join(root, '.run');
 const isWindows = process.platform === 'win32';
-const npmCommand = isWindows ? 'npm.cmd' : 'npm';
-const dockerCommand = isWindows ? 'docker.exe' : 'docker';
+let npmCommand;
+let dockerCommand;
 
 const services = {
   backend: {
@@ -63,6 +67,99 @@ function removeState(name) {
   rmSync(statePath(name), { force: true });
 }
 
+function isExecutable(file) {
+  try {
+    accessSync(file, isWindows ? F_OK : X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function findExecutable(command) {
+  if (!command) {
+    return null;
+  }
+
+  if (path.isAbsolute(command) || command.includes('/') || command.includes('\\')) {
+    return isExecutable(command) ? command : null;
+  }
+
+  const extensions = isWindows
+    ? (process.env.PATHEXT ?? '.EXE;.CMD;.BAT;.COM').split(';')
+    : [''];
+  const hasExtension = isWindows && extensions.some(
+    (extension) => command.toLowerCase().endsWith(extension.toLowerCase())
+  );
+
+  for (const directory of (process.env.PATH ?? '').split(path.delimiter).filter(Boolean)) {
+    for (const extension of hasExtension ? [''] : extensions) {
+      const candidate = path.join(directory, `${command}${extension}`);
+      if (isExecutable(candidate)) {
+        return candidate;
+      }
+    }
+  }
+  return null;
+}
+
+function resolveNpmCommand() {
+  const command = findExecutable(isWindows ? 'npm.cmd' : 'npm');
+  if (!command) {
+    throw new Error('找不到 npm。请安装 Node.js 18+，并确认 node 和 npm 已加入 PATH');
+  }
+  return command;
+}
+
+function dockerCandidates() {
+  const candidates = [process.env.DRONELITE_DOCKER];
+  if (isWindows) {
+    for (const base of [process.env.ProgramFiles, process.env.ProgramW6432]) {
+      if (base) {
+        candidates.push(path.join(base, 'Docker', 'Docker', 'resources', 'bin', 'docker.exe'));
+      }
+    }
+  } else if (process.platform === 'darwin') {
+    candidates.push(
+      '/Applications/Docker.app/Contents/Resources/bin/docker',
+      path.join(os.homedir(), 'Applications', 'Docker.app', 'Contents', 'Resources', 'bin', 'docker')
+    );
+  }
+  return candidates.filter(Boolean);
+}
+
+function resolveDockerCommand() {
+  if (process.env.DRONELITE_DOCKER) {
+    const configuredCommand = findExecutable(process.env.DRONELITE_DOCKER);
+    if (configuredCommand) {
+      return configuredCommand;
+    }
+    throw new Error(`DRONELITE_DOCKER 指向的文件不可执行：${process.env.DRONELITE_DOCKER}`);
+  }
+
+  for (const candidate of [
+    findExecutable(isWindows ? 'docker.exe' : 'docker'),
+    ...dockerCandidates(),
+  ]) {
+    const command = findExecutable(candidate);
+    if (command) {
+      return command;
+    }
+  }
+
+  throw new Error(
+    '找不到 Docker CLI。请安装 Docker Desktop，或通过 DRONELITE_DOCKER 指定 docker 可执行文件的完整路径'
+  );
+}
+
+function exposeDockerTools(command) {
+  const directory = path.dirname(command);
+  const directories = (process.env.PATH ?? '').split(path.delimiter).filter(Boolean);
+  if (!directories.includes(directory)) {
+    process.env.PATH = [directory, ...directories].join(path.delimiter);
+  }
+}
+
 function isProcessAlive(pid) {
   if (!Number.isInteger(pid) || pid <= 0) {
     return false;
@@ -84,7 +181,13 @@ function run(command, args, options = {}) {
       shell: false,
     });
 
-    child.once('error', reject);
+    child.once('error', (error) => {
+      if (error && error.code === 'ENOENT') {
+        reject(new Error(`找不到命令：${command}。请检查安装状态和 PATH`));
+        return;
+      }
+      reject(error);
+    });
     child.once('exit', (code, signal) => {
       if (code === 0) {
         resolve();
@@ -153,6 +256,77 @@ async function ensureDependencies(directory, name, forceInstall) {
   }
 }
 
+async function launchDockerDesktop() {
+  if (process.platform === 'darwin') {
+    const applications = [
+      '/Applications/Docker.app/Contents/MacOS/Docker Desktop.app',
+      path.join(os.homedir(), 'Applications', 'Docker.app', 'Contents', 'MacOS', 'Docker Desktop.app'),
+      '/Applications/Docker.app',
+      path.join(os.homedir(), 'Applications', 'Docker.app'),
+    ];
+    const application = applications.find(existsSync);
+    if (!application) {
+      return false;
+    }
+    await run('/usr/bin/open', ['-g', '-j', application]);
+    return true;
+  }
+
+  if (isWindows) {
+    for (const base of [process.env.ProgramFiles, process.env.ProgramW6432]) {
+      if (!base) {
+        continue;
+      }
+      const executable = path.join(base, 'Docker', 'Docker', 'Docker Desktop.exe');
+      if (existsSync(executable)) {
+        const child = spawn(executable, [], { detached: true, stdio: 'ignore' });
+        child.unref();
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+async function ensureDockerReady() {
+  dockerCommand = resolveDockerCommand();
+  exposeDockerTools(dockerCommand);
+  log(`[docker] CLI：${dockerCommand}`);
+
+  try {
+    await run(dockerCommand, ['compose', 'version'], { quiet: true });
+  } catch {
+    throw new Error('Docker Compose 不可用。请更新 Docker Desktop，确保支持 docker compose');
+  }
+
+  try {
+    await run(dockerCommand, ['info'], { quiet: true });
+    log('[docker] Docker daemon 已就绪');
+    return;
+  } catch {
+    // Docker Desktop can be installed while its daemon has not started yet.
+  }
+
+  if (await launchDockerDesktop()) {
+    log('[docker] Docker Desktop 未运行，正在自动启动并等待就绪...');
+  } else {
+    throw new Error('Docker daemon 不可用。请启动 Docker Desktop（Linux 请启动 Docker 服务）后重试');
+  }
+
+  const deadline = Date.now() + 120000;
+  while (Date.now() < deadline) {
+    try {
+      await run(dockerCommand, ['info'], { quiet: true });
+      log('[docker] Docker daemon 已就绪');
+      return;
+    } catch {
+      await sleep(2000);
+    }
+  }
+  throw new Error('等待 Docker Desktop 就绪超时（120 秒）。请打开 Docker Desktop 查看启动状态后重试');
+}
+
 function ensureEnvironment() {
   const target = path.join(backendDir, '.env');
   if (!existsSync(target)) {
@@ -180,15 +354,18 @@ async function waitForDatabase() {
 }
 
 async function prepare({ seed, forceInstall, noDocker }) {
+  npmCommand = resolveNpmCommand();
   ensureEnvironment();
-  await ensureDependencies(backendDir, 'backend', forceInstall);
-  await ensureDependencies(frontendDir, 'frontend', forceInstall);
 
   if (!noDocker) {
+    await ensureDockerReady();
     log('[database] 启动 PostgreSQL...');
     await run(dockerCommand, ['compose', 'up', '-d', 'db']);
     await waitForDatabase();
   }
+
+  await ensureDependencies(backendDir, 'backend', forceInstall);
+  await ensureDependencies(frontendDir, 'frontend', forceInstall);
 
   log('[database] 执行增量迁移...');
   await run(npmCommand, ['run', 'migrate'], { cwd: backendDir });
@@ -331,6 +508,8 @@ function printHelp() {
   log('  --seed              restart 时也执行 seed');
   log('  --install           强制重新执行 npm install');
   log('  --no-docker         不启动 Docker，使用已有 DATABASE_URL');
+  log('环境变量：');
+  log('  DRONELITE_DOCKER    docker 可执行文件的完整路径（自动探测失败时使用）');
 }
 
 async function main() {

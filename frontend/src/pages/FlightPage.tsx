@@ -1203,8 +1203,7 @@ function TrainingWorkspace({ content }: { content: FlightTrainingContent }) {
     <Page>
       <TrainingHeader
         eyebrow="实训模块 / 飞行仿真"
-        title="Quad X 基础起飞与悬停训练"
-        meta={`${content.profile.estimatedMinutes} 分钟 · 检查、起飞、2 米悬停、偏航与精准降落`}
+        title="飞行仿真"
         status={
           <Inline wrap>
             <StatusBadge tone={stage === 'completed' ? 'success' : armed ? 'warning' : 'info'}>

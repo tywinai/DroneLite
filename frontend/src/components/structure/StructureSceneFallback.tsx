@@ -89,7 +89,7 @@ export function StructureSceneFallback({
   selectedComponentId: string;
   selectedSystemId: string | null;
   viewMode: StructureViewMode;
-  onSelect: (id: string) => void;
+  onSelect: (id: string, anchor?: { x: number; y: number }) => void;
 }) {
   const visible = components.filter((component) => positions[component.id]);
   return (
@@ -113,7 +113,7 @@ export function StructureSceneFallback({
               $color={component.scene.color}
               style={{ opacity: dimmed ? 0.3 : 1 }}
               aria-pressed={active}
-              onClick={() => onSelect(component.id)}
+              onClick={(event) => onSelect(component.id, { x: event.clientX, y: event.clientY })}
             >
               {component.name}
             </Part>

@@ -1,7 +1,8 @@
 import { useCallback } from 'react';
 import styled from '@emotion/styled';
 import { useSearchParams } from 'react-router-dom';
-import { Button, Inline, Panel, Stack, StatusBadge } from '@/components/ui/primitives';
+import { ArrowClockwise, ClipboardText, FloppyDisk, PaperPlaneTilt, Play } from '@phosphor-icons/react';
+import { Button, IconButton, Inline, Stack, StatusBadge } from '@/components/ui/primitives';
 import type { StatusTone } from '@/components/ui/primitives';
 import type { TrainingModuleKey } from '@/services/assignmentApi';
 import type { TrainingEventInput } from '@/services/trainingApi';
@@ -18,15 +19,117 @@ import type { TrainingSessionStatus } from './TrainingSessionController';
  * Assignment context comes from the `?assignment=<id>` search param. Without it
  * the panel runs the self-practice path (no deadline, unlimited attempts).
  */
-const Wrap = styled(Panel)`
+const Wrap = styled.section<{ $compact: boolean }>`
+  min-width: 0;
   display: grid;
-  gap: ${({ theme }) => theme.spacing[3]};
+  gap: ${({ theme }) => theme.spacing[2]};
+  padding: ${({ theme, $compact }) => ($compact ? '0' : `${theme.spacing[2]} 0`)};
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  border-width: ${({ $compact }) => ($compact ? '0' : '1px 0')};
+  background: transparent;
+
+  ${({ $compact }) => $compact ? 'width: max-content;' : ''}
+`;
+
+const SessionRow = styled.div<{ $compact: boolean }>`
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: ${({ theme, $compact }) => ($compact ? theme.spacing[2] : theme.spacing[3])};
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    ${({ $compact }) => $compact ? '' : 'align-items: flex-start; flex-direction: column;'}
+  }
+`;
+
+const SessionIdentity = styled.div<{ $compact: boolean }>`
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: ${({ theme }) => theme.spacing[2]};
+  flex-wrap: ${({ $compact }) => ($compact ? 'nowrap' : 'wrap')};
 `;
 
 const Title = styled.h3`
   margin: 0;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 720;
+`;
+
+const CompactLabel = styled.span`
+  display: inline-flex;
+  align-items: center;
+  color: ${({ theme }) => theme.colors.textMuted};
+
+  svg {
+    width: 18px;
+    height: 18px;
+  }
+`;
+
+const compactToneColor = {
+  neutral: 'textMuted',
+  info: 'accent',
+  success: 'success',
+  warning: 'warning',
+  danger: 'danger',
+} as const;
+
+const CompactStatus = styled.span<{ $tone: StatusTone }>`
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: ${({ theme }) => theme.colors.textMuted};
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+
+  &::before {
+    width: 7px;
+    height: 7px;
+    flex: 0 0 auto;
+    border-radius: ${({ theme }) => theme.radii.full};
+    background: ${({ theme, $tone }) => theme.colors[compactToneColor[$tone]]};
+    content: '';
+  }
+`;
+
+const Actions = styled(Inline)`
+  flex-shrink: 0;
+
+  button {
+    min-height: 34px;
+    padding-block: 6px;
+    font-size: 13px;
+  }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    width: 100%;
+
+    button {
+      flex: 1;
+    }
+  }
+`;
+
+const CompactActions = styled(Inline)`
+  flex-shrink: 0;
+  gap: 4px;
+`;
+
+const CompactAction = styled(IconButton)`
+  && {
+    width: 34px;
+    min-width: 34px;
+    min-height: 34px;
+    padding: 0;
+  }
+
+  svg {
+    width: 17px;
+    height: 17px;
+  }
 `;
 
 const Text = styled.p`
@@ -58,12 +161,23 @@ const statusTone: Record<TrainingSessionStatus, StatusTone> = {
   submitted: 'success',
 };
 
+const compactStatusText: Record<TrainingSessionStatus, string> = {
+  idle: '未记录',
+  saving: '保存中',
+  saved: '已保存',
+  error: '保存失败',
+  conflict: '版本冲突',
+  locked: '已锁定',
+  submitting: '提交中',
+  submitted: '已提交',
+};
+
 export interface TrainingSessionPanelProps {
   moduleKey: TrainingModuleKey;
   getCheckpoint: () => { checkpoint: unknown; elapsedSeconds: number; events?: TrainingEventInput[] };
   onRestore?: (checkpoint: unknown) => void;
   canSubmit?: boolean;
-  submitHint?: string;
+  compact?: boolean;
 }
 
 export function TrainingSessionPanel({
@@ -71,7 +185,7 @@ export function TrainingSessionPanel({
   getCheckpoint,
   onRestore,
   canSubmit = true,
-  submitHint,
+  compact = false,
 }: TrainingSessionPanelProps) {
   const [searchParams] = useSearchParams();
   const assignmentId = searchParams.get('assignment');
@@ -102,58 +216,124 @@ export function TrainingSessionPanel({
 
   const started = snapshot.attempt !== null;
   const isTerminal = snapshot.status === 'submitted';
+  const compactStatusTitle = snapshot.error?.message
+    ?? (snapshot.result
+      ? `自动评分 ${snapshot.result.automaticScore} / 100，最终成绩 ${snapshot.result.finalScore} / 100`
+      : statusText[snapshot.status]);
+
+  const startAction = compact ? (
+    <CompactAction
+      aria-label={assignmentId ? '开始或恢复任务训练' : '开始记录'}
+      title={assignmentId ? '开始或恢复任务训练' : '开始记录'}
+      onClick={() => void handleStart()}
+    >
+      <Play weight="fill" aria-hidden="true" />
+    </CompactAction>
+  ) : (
+    <Button onClick={() => void handleStart()}>
+      {assignmentId ? '开始 / 恢复任务训练' : '开始记录'}
+    </Button>
+  );
 
   return (
-    <Wrap aria-label="训练会话">
-      <Inline gap={2} wrap>
-        <Title>训练记录</Title>
-        <StatusBadge tone={statusTone[snapshot.status]}>{statusText[snapshot.status]}</StatusBadge>
-        {assignmentId ? (
-          <StatusBadge tone="info">任务模式</StatusBadge>
+    <Wrap aria-label="训练会话" $compact={compact}>
+      <SessionRow $compact={compact}>
+        <SessionIdentity $compact={compact}>
+          {compact ? (
+            <CompactLabel aria-label="训练记录" title="训练记录">
+              <ClipboardText weight="bold" aria-hidden="true" />
+            </CompactLabel>
+          ) : (
+            <Title>训练记录</Title>
+          )}
+          {compact ? (
+            <CompactStatus
+              $tone={statusTone[snapshot.status]}
+              title={compactStatusTitle}
+              aria-label={`训练记录：${statusText[snapshot.status]}`}
+            >
+              {compactStatusText[snapshot.status]}
+            </CompactStatus>
+          ) : (
+            <StatusBadge tone={statusTone[snapshot.status]}>{statusText[snapshot.status]}</StatusBadge>
+          )}
+          {assignmentId ? <StatusBadge tone="info">任务模式</StatusBadge> : null}
+        </SessionIdentity>
+
+        {!started ? (
+          compact ? <CompactActions>{startAction}</CompactActions> : <Actions gap={2} wrap>{startAction}</Actions>
+        ) : compact ? (
+          <CompactActions>
+            <CompactAction
+              variant="secondary"
+              aria-label="保存进度"
+              title="保存进度"
+              onClick={() => void handleSave()}
+              disabled={isTerminal || snapshot.status === 'saving'}
+            >
+              <FloppyDisk weight="bold" aria-hidden="true" />
+            </CompactAction>
+            {snapshot.status === 'conflict' ? (
+              <CompactAction
+                variant="secondary"
+                aria-label="重新加载"
+                title="重新加载"
+                onClick={() => void session.reload()}
+              >
+                <ArrowClockwise weight="bold" aria-hidden="true" />
+              </CompactAction>
+            ) : null}
+            {snapshot.status === 'error' ? (
+              <CompactAction
+                variant="secondary"
+                aria-label="重试保存"
+                title="重试保存"
+                onClick={() => void session.retrySave()}
+              >
+                <ArrowClockwise weight="bold" aria-hidden="true" />
+              </CompactAction>
+            ) : null}
+            <CompactAction
+              aria-label="提交训练"
+              title="提交训练"
+              onClick={() => void handleSubmit()}
+              disabled={isTerminal || !canSubmit || snapshot.status === 'submitting'}
+            >
+              <PaperPlaneTilt weight="fill" aria-hidden="true" />
+            </CompactAction>
+          </CompactActions>
         ) : (
-          <StatusBadge tone="neutral">自主练习</StatusBadge>
+          <Actions gap={2} wrap>
+            <Button
+              variant="secondary"
+              onClick={() => void handleSave()}
+              disabled={isTerminal || snapshot.status === 'saving'}
+            >
+              保存进度
+            </Button>
+            {snapshot.status === 'conflict' ? (
+              <Button variant="secondary" onClick={() => void session.reload()}>
+                重新加载
+              </Button>
+            ) : null}
+            {snapshot.status === 'error' ? (
+              <Button variant="secondary" onClick={() => void session.retrySave()}>
+                重试保存
+              </Button>
+            ) : null}
+            <Button
+              onClick={() => void handleSubmit()}
+              disabled={isTerminal || !canSubmit || snapshot.status === 'submitting'}
+            >
+              提交训练
+            </Button>
+          </Actions>
         )}
-      </Inline>
+      </SessionRow>
 
-      {snapshot.error ? <Text role="alert">{snapshot.error.message}</Text> : null}
+      {!compact && snapshot.error ? <Text role="alert">{snapshot.error.message}</Text> : null}
 
-      {!started ? (
-        <Button onClick={() => void handleStart()}>
-          {assignmentId ? '开始 / 恢复任务训练' : '开始自主练习'}
-        </Button>
-      ) : (
-        <Inline gap={2} wrap>
-          <Button
-            variant="secondary"
-            onClick={() => void handleSave()}
-            disabled={isTerminal || snapshot.status === 'saving'}
-          >
-            保存进度
-          </Button>
-          {snapshot.status === 'conflict' ? (
-            <Button variant="secondary" onClick={() => void session.reload()}>
-              重新加载
-            </Button>
-          ) : null}
-          {snapshot.status === 'error' ? (
-            <Button variant="secondary" onClick={() => void session.retrySave()}>
-              重试保存
-            </Button>
-          ) : null}
-          <Button
-            onClick={() => void handleSubmit()}
-            disabled={isTerminal || !canSubmit || snapshot.status === 'submitting'}
-          >
-            提交训练
-          </Button>
-        </Inline>
-      )}
-
-      {!canSubmit && submitHint && started && !isTerminal ? (
-        <Text>{submitHint}</Text>
-      ) : null}
-
-      {snapshot.result ? (
+      {!compact && snapshot.result ? (
         <Stack gap={1}>
           <Text>
             自动评分：{snapshot.result.automaticScore} / 100 ·{' '}
