@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import styled from '@emotion/styled';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowCounterClockwise, ArrowLeft, Circuitry, Cube, ListBullets, X } from '@phosphor-icons/react';
@@ -42,8 +42,6 @@ import {
   type TrainingMode,
 } from '@/components/fault/scoring';
 import { fetchModuleSnapshot } from '@/services/api';
-import { TrainingSessionPanel } from '@/features/training/TrainingSessionPanel';
-import { toFaultCheckpoint, fromFaultCheckpoint } from '@/features/training/modules/faultBridge';
 
 const FaultScene3D = lazy(() =>
   import('@/components/fault/FaultScene3D').then((module) => ({ default: module.FaultScene3D }))

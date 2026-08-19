@@ -48,6 +48,7 @@ describe('MainLayout', () => {
 
     expect(useStore.getState().sidebarCollapsed).toBe(true);
     expect(screen.getByRole('link', { name: '结构认知' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: '场景模拟' })).toBeInTheDocument();
   });
 
   it('merges the training title into the application header', async () => {
@@ -107,5 +108,6 @@ describe('MainLayout', () => {
     expect(screen.getByRole('link', { name: '教学总览' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '班级与学生' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '结构认知' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '场景模拟' })).not.toBeInTheDocument();
   });
 });

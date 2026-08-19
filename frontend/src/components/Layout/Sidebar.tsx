@@ -1,7 +1,7 @@
 import { forwardRef } from 'react';
 import styled from '@emotion/styled';
 import { NavLink, useLocation } from 'react-router-dom';
-import { homeNavItem, moduleNavItems, teacherNavItems, type ModuleNavItem } from './navigation';
+import { homeNavItem, moduleNavItems, scenarioNavItem, teacherNavItems, type ModuleNavItem } from './navigation';
 import { useStore } from '@/store';
 
 const SidebarShell = styled.aside<{ collapsed: boolean; mobileOpen: boolean; $training: boolean }>`
@@ -161,6 +161,7 @@ const Sidebar = forwardRef<HTMLElement, SidebarProps>(({ collapsed, mobileOpen, 
               {trainingItems.map((item) => (
                 <NavItem key={item.key} item={item} compact={compact} onNavigate={onNavigate} />
               ))}
+              <NavItem item={scenarioNavItem} compact={compact} onNavigate={onNavigate} />
             </NavSection>
             <NavSection>
               <SectionLabel $hidden={compact}>学习记录</SectionLabel>

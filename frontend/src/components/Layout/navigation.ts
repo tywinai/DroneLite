@@ -1,5 +1,5 @@
 import type { Icon } from '@phosphor-icons/react';
-import { AirplaneTilt, BookOpenText, ChalkboardTeacher, Circuitry, ClipboardText, House, MagnifyingGlass, Package, Student, Wrench } from '@phosphor-icons/react';
+import { AirplaneTilt, BookOpenText, ChalkboardTeacher, Circuitry, ClipboardText, GameController, House, MagnifyingGlass, Package, Student, Wrench } from '@phosphor-icons/react';
 
 export interface ModuleNavItem {
   key: string;
@@ -16,6 +16,15 @@ export const homeNavItem: ModuleNavItem = {
   path: '/',
   icon: House,
   description: '选择模块并继续当前训练。',
+  group: 'training',
+};
+
+export const scenarioNavItem: ModuleNavItem = {
+  key: 'scenarios',
+  label: '场景模拟',
+  path: '/scenarios',
+  icon: GameController,
+  description: '进入植保模拟与无人机足球场景。',
   group: 'training',
 };
 
@@ -105,6 +114,9 @@ export const routeTitles: Record<string, { title: string; subtitle: string }> = 
   '/assembly': { title: '装配实训', subtitle: '标准流程与工艺检查' },
   '/fault': { title: '故障诊断', subtitle: '症状分析与排故验证' },
   '/flight': { title: '飞行仿真', subtitle: '姿态、动力与任务控制' },
+  '/scenarios': { title: '场景模拟', subtitle: '进入应用场景并开始体验' },
+  '/scenarios/crop-protection': { title: '植保模拟', subtitle: '农田喷洒与覆盖作业' },
+  '/scenarios/drone-football': { title: '无人机足球', subtitle: '标准连续计时对抗赛' },
   '/learning': { title: '学习中心', subtitle: '进度总览与复盘建议' },
   '/teacher': { title: '教学总览', subtitle: '班级规模与教学准备状态' },
   '/teacher/classes': { title: '班级与学生', subtitle: '维护班级和学生账号' },
@@ -125,6 +137,6 @@ export function getRouteMeta(pathname: string) {
   return routeTitles[pathname];
 }
 
-const trainingRoutePaths = new Set(['/structure', '/components', '/circuit', '/assembly', '/fault', '/flight']);
+const trainingRoutePaths = new Set(['/structure', '/components', '/circuit', '/assembly', '/fault', '/flight', '/scenarios', '/scenarios/crop-protection', '/scenarios/drone-football']);
 
 export const isTrainingRoute = (pathname: string) => trainingRoutePaths.has(pathname);

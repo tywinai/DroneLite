@@ -21,6 +21,9 @@ import TeacherAssignmentsPage from '@/pages/teacher/TeacherAssignmentsPage';
 import TeacherAssignmentDetailPage from '@/pages/teacher/TeacherAssignmentDetailPage';
 import TeacherStudentDetailPage from '@/pages/teacher/TeacherStudentDetailPage';
 import StudentAssignmentPage from '@/pages/StudentAssignmentPage';
+import ScenariosPage from '@/pages/ScenariosPage';
+import CropProtectionPage from '@/pages/CropProtectionPage';
+import DroneFootballPage from '@/pages/DroneFootballPage';
 import { ProtectedRoute, StudentRoleRoute, TeacherRoleRoute } from '@/components/ui/ProtectedRoute';
 import { setUnauthorizedHandler } from '@/services/api';
 import { useStore } from '@/store';
@@ -50,6 +53,9 @@ function App() {
           <Route path="/assembly" element={<StudentRoleRoute><AssemblyPage /></StudentRoleRoute>} />
           <Route path="/fault" element={<StudentRoleRoute><FaultPage /></StudentRoleRoute>} />
           <Route path="/flight" element={<StudentRoleRoute><FlightPage /></StudentRoleRoute>} />
+          <Route path="/scenarios" element={<StudentRoleRoute><ScenariosPage /></StudentRoleRoute>} />
+          <Route path="/scenarios/crop-protection" element={<StudentRoleRoute><CropProtectionPage /></StudentRoleRoute>} />
+          <Route path="/scenarios/drone-football" element={<StudentRoleRoute><DroneFootballPage /></StudentRoleRoute>} />
           <Route path="/learning" element={<StudentRoleRoute><LearningPage /></StudentRoleRoute>} />
           <Route path="/assignments/:assignmentId" element={<StudentRoleRoute><StudentAssignmentPage /></StudentRoleRoute>} />
           <Route path="/teacher" element={<TeacherRoleRoute><TeacherDashboardPage /></TeacherRoleRoute>} />

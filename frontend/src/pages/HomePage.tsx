@@ -2,7 +2,7 @@ import styled from '@emotion/styled';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { moduleNavItems } from '@/components/Layout/navigation';
-import { Button, EmptyState, ErrorState, LoadingState, Panel, Progress, Stack, StatusBadge } from '@/components/ui/primitives';
+import { Button, EmptyState, ErrorState, Inline, LoadingState, Panel, Progress, Stack, StatusBadge } from '@/components/ui/primitives';
 import { PageHeader } from '@/components/workbench';
 import { fetchDashboard } from '@/services/api';
 import { listStudentAssignments } from '@/services/assignmentApi';
@@ -206,6 +206,17 @@ export default function HomePage() {
           </ModuleGrid>
         </Section>
       ) : null}
+
+      <Section>
+        <Inline style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 16 }}>
+          <div>
+            <StatusBadge tone="info">应用场景</StatusBadge>
+            <SectionTitle style={{ marginTop: 12 }}>场景模拟</SectionTitle>
+            <SectionText>进入独立场景大厅，体验植保作业、无人机足球等应用场景；结果不计入训练进度。</SectionText>
+          </div>
+          <Button variant="secondary" onClick={() => navigate('/scenarios')}>进入场景大厅</Button>
+        </Inline>
+      </Section>
     </Page>
   );
 }

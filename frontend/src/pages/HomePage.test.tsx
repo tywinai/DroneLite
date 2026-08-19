@@ -50,6 +50,8 @@ describe('HomePage', () => {
     expect(screen.getByRole('button', { name: '查看学习记录' })).toBeInTheDocument();
     expect(screen.getAllByRole('progressbar')).toHaveLength(6);
     expect(screen.getByText('王同学，继续今天的训练')).toBeInTheDocument();
+    expect(screen.getByText('场景模拟')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '进入场景大厅' })).toBeInTheDocument();
   });
 
   it('shows query errors and retries', async () => {
