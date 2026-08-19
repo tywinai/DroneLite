@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 27
-- **Last Active**: 2026-07-26
+- **Total Sessions**: 28
+- **Last Active**: 2026-08-19
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~919 | Active |
+| `journal-1.md` | ~952 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 28 | 2026-08-19 | 落地标准场景模拟 | `5055c3d` | `feat/teacher-side-planning` |
 | 27 | 2026-07-26 | 完成单模块教学任务 | `851230d` | `feat/teacher-side-planning` |
 | 26 | 2026-07-26 | 完成教师班级与学生基础 | `da61026` | `feat/teacher-side-planning` |
 | 25 | 2026-07-23 | 优化电路仿真整机布局与布线 | `3f32370` | `main` |

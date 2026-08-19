@@ -917,3 +917,36 @@
 ### Next Steps
 
 - None - task complete
+
+
+## Session 28: 落地标准场景模拟
+
+**Date**: 2026-08-19
+**Task**: 落地标准场景模拟
+**Branch**: `feat/teacher-side-planning`
+
+### Summary
+
+新增场景模拟入口、植保模拟与无人机足球，完成规则模型、3D场景、虚拟控制和页面测试；lint、type-check、全量测试与生产构建均通过。场景结果不计入训练记录。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `5055c3d` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
