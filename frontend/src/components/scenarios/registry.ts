@@ -16,7 +16,7 @@ export const scenarioDefinitions: readonly ScenarioDefinition[] = [
   {
     id: 'crop-protection',
     title: '植保模拟',
-    summary: '进入农田，完成网格化喷洒作业，观察覆盖率与资源状态。',
+    summary: '按植保标准流程规划参数、检查设备、执行航线喷洒与返航加药，并复盘剂量质量。',
     path: '/scenarios/crop-protection',
     icon: Plant,
     accent: 'green',

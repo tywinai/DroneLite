@@ -7,8 +7,9 @@ import type {
   FootballState,
   ScenarioDroneState,
   ScenarioInput,
-  Vector2,
 } from './model';
+import { initialDrone, moveDrone, worldDirectionToInput } from './shared/kinematics';
+import { addVectors, clamp, length, scaleVector, toward } from './shared/vector';
 
 export const CROP_COLUMNS = 10;
 export const CROP_ROWS = 8;
@@ -29,56 +30,6 @@ export const CROP_BOUNDS = { minX: -10, maxX: 10, minZ: -7, maxZ: 7 } as const;
 export const FOOTBALL_BOUNDS = { minX: -14, maxX: 14, minZ: -8, maxZ: 8 } as const;
 export const FOOTBALL_GOAL_Z = 0;
 export const FOOTBALL_GOAL_HALF_WIDTH = 2.5;
-
-const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
-const length = (vector: Vector2) => Math.hypot(vector.x, vector.z);
-
-function normalizeInput(input: ScenarioInput): ScenarioInput {
-  const magnitude = Math.hypot(input.forward, input.strafe);
-  const scale = magnitude > 1 ? 1 / magnitude : 1;
-  return {
-    forward: clamp(input.forward * scale, -1, 1),
-    strafe: clamp(input.strafe * scale, -1, 1),
-    yaw: clamp(input.yaw, -1, 1),
-  };
-}
-
-function moveDrone(
-  drone: ScenarioDroneState,
-  input: ScenarioInput,
-  deltaSeconds: number,
-  speed: number,
-  bounds: typeof CROP_BOUNDS | typeof FOOTBALL_BOUNDS
-): ScenarioDroneState {
-  const normalized = normalizeInput(input);
-  const sin = Math.sin(drone.heading);
-  const cos = Math.cos(drone.heading);
-  const worldX = normalized.strafe * cos + normalized.forward * sin;
-  const worldZ = normalized.strafe * sin - normalized.forward * cos;
-  const velocity = { x: worldX * speed, z: worldZ * speed };
-  return {
-    position: {
-      x: clamp(drone.position.x + velocity.x * deltaSeconds, bounds.minX, bounds.maxX),
-      z: clamp(drone.position.z + velocity.z * deltaSeconds, bounds.minZ, bounds.maxZ),
-    },
-    heading: drone.heading + normalized.yaw * 2.2 * deltaSeconds,
-    velocity,
-  };
-}
-
-function initialDrone(position: Vector2, heading = 0): ScenarioDroneState {
-  return { position, heading, velocity: { x: 0, z: 0 } };
-}
-
-function worldDirectionToInput(heading: number, direction: Vector2): ScenarioInput {
-  const sin = Math.sin(heading);
-  const cos = Math.cos(heading);
-  return {
-    forward: direction.x * sin - direction.z * cos,
-    strafe: direction.x * cos + direction.z * sin,
-    yaw: 0,
-  };
-}
 
 export function createCropPlots(): CropPlot[] {
   return Array.from({ length: CROP_PLOT_COUNT }, (_, id) => ({
@@ -175,20 +126,6 @@ export function createFootballState(): FootballState {
     aiThinkSeconds: 0,
     aiInput: { forward: 0, strafe: 0, yaw: 0 },
   };
-}
-
-function addVectors(left: Vector2, right: Vector2): Vector2 {
-  return { x: left.x + right.x, z: left.z + right.z };
-}
-
-function scaleVector(vector: Vector2, scale: number): Vector2 {
-  return { x: vector.x * scale, z: vector.z * scale };
-}
-
-function toward(from: Vector2, target: Vector2): Vector2 {
-  const delta = { x: target.x - from.x, z: target.z - from.z };
-  const size = length(delta);
-  return size === 0 ? { x: 0, z: 0 } : scaleVector(delta, 1 / size);
 }
 
 function reflectBall(ball: FootballState['ball']): FootballState['ball'] {

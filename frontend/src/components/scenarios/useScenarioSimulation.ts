@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CropProtectionState, FootballState, ScenarioInput } from './model';
-import {
-  createCropState,
-  createFootballState,
-  stepCropSimulation,
-  stepFootballSimulation,
-} from './simulation';
+import type { FootballState, ScenarioInput } from './model';
+import { createFootballState, stepFootballSimulation } from './simulation';
 
 function useAnimationLoop<T>({
   initial,
@@ -59,48 +54,8 @@ function useAnimationLoop<T>({
   return { snapshot, replace };
 }
 
-const cropRuns = (state: CropProtectionState) => state.phase === 'running';
 const footballRuns = (state: FootballState) =>
   state.phase === 'running' || state.phase === 'countdown';
-
-export function useCropProtectionSimulation(input: ScenarioInput) {
-  const { snapshot, replace } = useAnimationLoop({
-    initial: createCropState,
-    input,
-    step: stepCropSimulation,
-    shouldRun: cropRuns,
-  });
-  useEffect(() => {
-    const onVisibility = () => {
-      if (document.hidden)
-        replace((state) =>
-          state.phase === 'running' ? { ...state, phase: 'paused', sprayOn: false } : state
-        );
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, [replace]);
-  return {
-    state: snapshot,
-    start: () =>
-      replace((state) => (state.phase === 'ready' ? { ...state, phase: 'running' } : state)),
-    reset: () => replace(createCropState()),
-    togglePause: () =>
-      replace((state) =>
-        state.phase === 'running'
-          ? { ...state, phase: 'paused', sprayOn: false }
-          : state.phase === 'paused'
-            ? { ...state, phase: 'running' }
-            : state
-      ),
-    toggleSpray: () =>
-      replace((state) =>
-        state.phase === 'running' && state.chemical > 0
-          ? { ...state, sprayOn: !state.sprayOn }
-          : state
-      ),
-  };
-}
 
 export function useFootballSimulation(input: ScenarioInput) {
   const { snapshot, replace } = useAnimationLoop({

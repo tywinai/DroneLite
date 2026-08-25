@@ -808,3 +808,15 @@ workbench. While `trainingAvailable=false`, display `训练记录接入中` and 
 label a direct module launcher as formal start/save/submit. The authenticated
 training center may show real tasks, but the guest page still has exactly one
 contextual login action and performs no protected assignment query.
+
+## Canvas and Simulation Components
+
+Canvas-heavy training surfaces must have a non-WebGL/readable fallback. The
+fallback keeps the status text and the equivalent keyboard/button controls
+usable; it must not be an empty canvas or a color-only status indicator.
+
+For large spatial state, prefer one batched visual representation (for example,
+`InstancedMesh` for crop rows and a `DataTexture` backed by a `Float32Array`
+for a dose grid) over creating or recoloring hundreds of React mesh nodes on
+every simulation tick. Keep domain labels and thresholds in the domain module,
+not in the renderer.
