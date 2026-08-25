@@ -950,3 +950,36 @@
 ### Next Steps
 
 - None - task complete
+
+
+## Session 29: 完成植保无人机精细化
+
+**Date**: 2026-08-25
+**Task**: 完成植保无人机精细化
+**Branch**: `feat/teacher-side-planning`
+
+### Summary
+
+完成植保无人机模型、农田场景和标准作业流程精细化，接入定步长剂量仿真、返航加药与断点续喷、WebGL 降级和作业复盘；足球兼容保持不变，前端完整门禁通过。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `02197c2` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
