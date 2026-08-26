@@ -1,77 +1,157 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import styled from '@emotion/styled';
-import {
-  ArrowCounterClockwise,
-  ArrowLeft,
-  Eye,
-  EyeSlash,
-  Hand,
-  Pause,
-  Plant,
-  Play,
-  Robot,
-  Stop,
-} from '@phosphor-icons/react';
+import { Eye, EyeSlash, MapTrifold, NavigationArrow, ShieldCheck } from '@phosphor-icons/react';
 import { useNavigate } from 'react-router-dom';
-import { Button, Inline, Panel, Stack, StatusBadge } from '@/components/ui/primitives';
-import { PageHeader } from '@/components/workbench';
-import { ScenarioVirtualControls } from '@/components/scenarios/ScenarioVirtualControls';
+import { Inline, StatusBadge } from '@/components/ui/primitives';
+import { TrainingHeader } from '@/components/workbench';
 import type { ScenarioInput } from '@/components/scenarios/model';
 import { useScenarioInput } from '@/components/scenarios/useScenarioInput';
-import { BriefingPanel } from '@/components/scenarios/crop/BriefingPanel';
-import { CropHud } from '@/components/scenarios/crop/CropHud';
-import { CropScene3D } from '@/components/scenarios/crop/CropScene3D';
-import { PreflightPanel } from '@/components/scenarios/crop/PreflightPanel';
-import { SummaryPanel } from '@/components/scenarios/crop/SummaryPanel';
+import { CropControlDeck } from '@/components/scenarios/crop/CropControlDeck';
+import { CropScene3D, type CropCameraMode } from '@/components/scenarios/crop/CropScene3D';
+import { CropTopMonitor } from '@/components/scenarios/crop/CropTopMonitor';
+import {
+  CropWorkbenchOverlay,
+  type CropDrawerView,
+  type CropOverlayView,
+} from '@/components/scenarios/crop/CropWorkbenchOverlay';
 import { useCropSimulation } from '@/components/scenarios/crop/useCropSimulation';
 
-const Page = styled(Stack)`
-  max-width: ${({ theme }) => theme.sizes.contentMax};
-  margin: 0 auto;
-`;
+const Page = styled.div`
+  min-width: 0;
+  height: calc(
+    100dvh - ${({ theme }) => theme.sizes.trainingTopbar} - ${({ theme }) => theme.spacing[5]} -
+      ${({ theme }) => theme.spacing[5]}
+  );
+  min-height: 650px;
 
-const Work = styled.div`
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 390px;
-  gap: 16px;
-  align-items: start;
-
-  @media (max-width: 1100px) {
-    grid-template-columns: 1fr;
+  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
+    height: max(620px, calc(100dvh - 188px));
+    min-height: 620px;
   }
 `;
 
-const Scene = styled(Panel)`
-  min-height: 580px;
+const Workbench = styled.section`
+  position: relative;
+  height: 100%;
+  min-width: 0;
   overflow: hidden;
-  padding: 0;
-  background: #aac9d0;
+  border-radius: ${({ theme }) => theme.radii.md};
+  background: ${({ theme }) => theme.colors.surfaceInverse};
+`;
+
+const Dock = styled.div`
+  position: absolute;
+  z-index: 9;
+  right: 12px;
+  bottom: 128px;
+  display: grid;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid rgba(222, 236, 244, 0.2);
+  border-radius: 10px;
+  background: rgba(8, 24, 35, 0.84);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+  backdrop-filter: blur(10px);
 
   @media (max-width: 768px) {
-    min-height: 430px;
+    top: 92px;
+    right: 8px;
+    bottom: auto;
   }
 `;
 
-const Controls = styled(Panel)`
-  padding: 16px;
+const DockButton = styled.button<{ $active?: boolean }>`
+  display: grid;
+  width: 38px;
+  min-height: 38px;
+  place-items: center;
+  border: 1px solid ${({ $active }) => ($active ? '#70d1b9' : 'transparent')};
+  border-radius: 7px;
+  background: ${({ $active }) => ($active ? 'rgba(112, 209, 185, 0.16)' : 'transparent')};
+  color: ${({ $active }) => ($active ? '#f3f7f9' : 'rgba(243,247,249,.68)')};
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: rgba(243, 247, 249, 0.12);
+    outline: none;
+  }
+
+  @media (max-width: 768px) {
+    width: 42px;
+    min-height: 42px;
+  }
 `;
 
-const activePhases = ['takeoff', 'working', 'returning', 'refilling', 'landing'] as const;
+const Legend = styled.div`
+  position: absolute;
+  z-index: 8;
+  bottom: 126px;
+  left: 12px;
+  display: flex;
+  max-width: calc(100% - 150px);
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 1px solid rgba(222, 236, 244, 0.18);
+  border-radius: 8px;
+  background: rgba(8, 24, 35, 0.72);
+  color: rgba(243, 247, 249, 0.72);
+  font-size: 10px;
+  backdrop-filter: blur(8px);
+
+  span {
+    white-space: nowrap;
+  }
+  i {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+  .route {
+    background: #5ff0a7;
+  }
+  .dose {
+    background: #f0c04a;
+  }
+  .hazard {
+    background: #ef665b;
+  }
+
+  @media (max-width: 768px) {
+    bottom: 105px;
+    left: 8px;
+    gap: 5px;
+    padding: 5px 6px;
+    font-size: 8px;
+  }
+`;
 
 const phaseLabels = {
   briefing: '参数规划',
   preflight: '起飞前检查',
-  takeoff: '起飞中',
-  working: '作业中',
-  returning: '返航中',
-  refilling: '加药中',
-  landing: '降落中',
-  summary: '作业已结束',
+  takeoff: '起飞爬升',
+  working: '田间作业',
+  returning: '返航',
+  refilling: '地头加药',
+  landing: '降落',
+  summary: '作业总结',
 } as const;
 
 export default function CropProtectionPage() {
   const navigate = useNavigate();
-  const [showHeatmap, setShowHeatmap] = useState(true);
+  const [cameraMode, setCameraMode] = useState<CropCameraMode>('follow');
+  const [drawerView, setDrawerView] = useState<CropDrawerView | null>(null);
+  const [overlayView, setOverlayView] = useState<CropOverlayView | null>('briefing');
+  const [viewOptions, setViewOptions] = useState({
+    showRoute: true,
+    showHeatmap: true,
+    showSafety: true,
+  });
+  const [logs, setLogs] = useState<string[]>(['场景已载入，等待完成参数规划。']);
+  const lastPhase = useRef<string>('briefing');
+  const lastTrigger = useRef<HTMLElement | null>(null);
   const actionsRef = useRef<{ spray: () => void; pause: () => void }>({
     spray: () => undefined,
     pause: () => undefined,
@@ -84,135 +164,236 @@ export default function CropProtectionPage() {
     spray: simulation.toggleManualSpray,
     pause: simulation.togglePause,
   };
-
   const { state } = simulation;
-  const active = activePhases.includes(state.phase as (typeof activePhases)[number]);
-  const manualEnabled =
-    state.phase === 'working' && state.working.mode === 'manual' && !state.paused;
-  const { setVirtualInput } = controls;
-  const setInput = useCallback((next: ScenarioInput) => setVirtualInput(next), [setVirtualInput]);
   const exit = () => navigate('/scenarios');
+  const addLog = useCallback((message: string) => {
+    setLogs((current) => [message, ...current].slice(0, 8));
+  }, []);
+  const openDrawer = (view: CropDrawerView) => {
+    setOverlayView(null);
+    setDrawerView((current) => (current === view ? null : view));
+  };
+  const openOverlay = (view: CropOverlayView) => {
+    setDrawerView(null);
+    setOverlayView(view);
+  };
+  const closePanels = useCallback(() => {
+    setDrawerView(null);
+    setOverlayView(null);
+    window.requestAnimationFrame(() => lastTrigger.current?.focus());
+  }, []);
+  const setInput = useCallback((next: ScenarioInput) => controls.setVirtualInput(next), [controls]);
+
+  useEffect(() => {
+    const previous = document.body.style.overflow;
+    if (drawerView || overlayView) document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [drawerView, overlayView]);
+
+  useEffect(() => {
+    const phase = state.phase;
+    const returnPurpose = state.returnPurpose;
+    if (lastPhase.current === phase) return;
+    const messages: Partial<Record<typeof phase, string>> = {
+      preflight: '参数已确认，进入起飞前逐项检查。',
+      takeoff: '检查完成，已解锁并开始自动爬升。',
+      working: '已进入田间作业航段。',
+      returning:
+        returnPurpose === 'refill'
+          ? '低药量触发返航，准备地头加药。'
+          : '作业结束或低电量，正在返航降落。',
+      refilling: '已到达加药点，完成加药后将从断点续喷。',
+      landing: '已进入降落流程。',
+      summary: '作业完成，已生成本次复盘数据。',
+    };
+    addLog(messages[phase] ?? `进入${phaseLabels[phase]}阶段。`);
+    lastPhase.current = phase;
+    if (phase === 'preflight') setOverlayView('preflight');
+    if (phase === 'summary') setOverlayView('summary');
+  }, [addLog, state.phase, state.returnPurpose]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && (drawerView || overlayView)) closePanels();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [closePanels, drawerView, overlayView]);
+
+  const actionForCurrent = () => {
+    if (state.phase === 'briefing') openOverlay('briefing');
+    else if (state.phase === 'preflight') openOverlay('preflight');
+    else if (state.phase === 'summary') openOverlay('summary');
+    else if (state.phase === 'working') simulation.togglePause();
+  };
 
   return (
-    <Page gap={4}>
-      <PageHeader
-        eyebrow="实训中心 / 场景模拟"
+    <>
+      <TrainingHeader
+        eyebrow="实训模块 / 植保作业仿真"
         title="植保无人机标准作业"
-        description="按真实植保 SOP 完成参数规划、起飞前检查、自动或手动作业、低药量返航加药、断点续喷与作业复盘。数据仅保留在当前页面。"
+        meta="800 m² 教学田块 · 自动航线 / 手动作业 · 结果仅保留在当前页面"
         status={
-          <StatusBadge
-            tone={state.phase === 'summary' ? 'success' : state.paused ? 'warning' : 'info'}
-          >
-            <Plant size={15} />
-            {state.paused ? '已暂停' : phaseLabels[state.phase]}
-          </StatusBadge>
+          <Inline wrap>
+            <StatusBadge
+              tone={state.phase === 'summary' ? 'success' : state.paused ? 'warning' : 'info'}
+            >
+              {state.paused ? '已暂停' : phaseLabels[state.phase]}
+            </StatusBadge>
+            <StatusBadge>{state.working.mode === 'auto' ? '自动航线' : '手动作业'}</StatusBadge>
+          </Inline>
         }
-        actions={
-          <Button variant="secondary" onClick={exit}>
-            <ArrowLeft size={17} />
-            退出场景
-          </Button>
-        }
+        progress={{
+          ariaLabel: '植保作业流程进度',
+          label: `当前：${phaseLabels[state.phase]}`,
+          value:
+            state.phase === 'summary'
+              ? 100
+              : state.phase === 'briefing'
+                ? 0
+                : simulation.summary.coverageRatio * 100,
+          detail: `${phaseLabels[state.phase]} · ${Math.round(simulation.summary.coverageRatio * 100)}% 达标覆盖`,
+        }}
       />
-
-      <Work>
-        <Stack gap={3}>
-          <Scene aria-label="植保无人机作业场景">
-            <CropScene3D
-              state={state}
-              doseGrid={simulation.doseGrid}
-              route={simulation.route}
-              showHeatmap={showHeatmap}
-            />
-          </Scene>
-          <Controls>
-            <Stack gap={3}>
-              <Inline style={{ justifyContent: 'space-between' }} wrap>
-                <div>
-                  <strong>场景视图与手动操纵</strong>
-                  <p style={{ margin: '5px 0 0', color: '#5e7180', fontSize: 13 }}>
-                    自动模式由航线控制器接管；切换手动后可使用键盘或普通按钮等效操纵。
-                  </p>
-                </div>
-                <Button variant="secondary" onClick={() => setShowHeatmap((current) => !current)}>
-                  {showHeatmap ? <EyeSlash size={17} /> : <Eye size={17} />}
-                  {showHeatmap ? '隐藏剂量热力图' : '显示剂量热力图'}
-                </Button>
-              </Inline>
-              <ScenarioVirtualControls
-                input={controls.virtualInput}
-                disabled={!manualEnabled}
-                onChange={setInput}
-              />
-            </Stack>
-          </Controls>
-        </Stack>
-
-        <Stack gap={3}>
-          {state.phase === 'briefing' ? (
-            <BriefingPanel params={state.params} onConfirm={simulation.confirmParameters} />
-          ) : null}
-          {state.phase === 'preflight' ? (
-            <PreflightPanel onComplete={simulation.completePreflight} />
-          ) : null}
-          {active ? (
-            <>
-              <CropHud state={state} summary={simulation.summary} route={simulation.route} />
-              <Panel surface="subtle" aria-label="植保作业控制" style={{ padding: 16 }}>
-                <Stack gap={2}>
-                  <Inline wrap>
-                    <Button
-                      variant={state.working.mode === 'auto' ? 'primary' : 'secondary'}
-                      disabled={state.phase !== 'working'}
-                      onClick={() => simulation.setMode('auto')}
-                    >
-                      <Robot size={17} /> 自动航线
-                    </Button>
-                    <Button
-                      variant={state.working.mode === 'manual' ? 'primary' : 'secondary'}
-                      disabled={state.phase !== 'working'}
-                      onClick={() => simulation.setMode('manual')}
-                    >
-                      <Hand size={17} /> 手动作业
-                    </Button>
-                  </Inline>
-                  <Button
-                    variant="secondary"
-                    disabled={
-                      state.phase !== 'working' || state.working.mode !== 'manual' || state.paused
-                    }
-                    onClick={simulation.toggleManualSpray}
-                  >
-                    {state.sprayOn ? '关闭手动喷洒' : '开启手动喷洒（空格）'}
-                  </Button>
-                  <Button variant="secondary" onClick={simulation.togglePause}>
-                    {state.paused ? <Play size={17} /> : <Pause size={17} />}
-                    {state.paused ? '继续作业（Esc）' : '暂停作业（Esc）'}
-                  </Button>
-                  <Button
-                    variant="danger"
-                    disabled={state.phase !== 'working'}
-                    onClick={simulation.finishManually}
-                  >
-                    <Stop size={17} /> 手动结束并返航降落
-                  </Button>
-                  <Button variant="secondary" onClick={() => simulation.reset()}>
-                    <ArrowCounterClockwise size={17} /> 重新规划
-                  </Button>
-                </Stack>
-              </Panel>
-            </>
-          ) : null}
-          {state.phase === 'summary' ? (
-            <SummaryPanel
-              state={state}
-              summary={simulation.summary}
-              onReset={() => simulation.reset()}
-              onExit={exit}
-            />
-          ) : null}
-        </Stack>
-      </Work>
-    </Page>
+      <Page>
+        <Workbench aria-label="植保无人机标准作业主工作台">
+          <CropScene3D
+            state={state}
+            doseGrid={simulation.doseGrid}
+            route={simulation.route}
+            showHeatmap={viewOptions.showHeatmap}
+            showRoute={viewOptions.showRoute}
+            showSafety={viewOptions.showSafety}
+            cameraMode={cameraMode}
+          />
+          <CropTopMonitor
+            state={state}
+            summary={simulation.summary}
+            route={simulation.route}
+            onOpenSop={() => openDrawer('sop')}
+            onOpenRecords={() => openDrawer('records')}
+            onOpenCurrent={actionForCurrent}
+            onExit={exit}
+          />
+          <Dock aria-label="植保场景工具">
+            <DockButton
+              type="button"
+              $active={cameraMode === 'follow'}
+              aria-label="作业跟随视角"
+              title="作业跟随视角"
+              onClick={() => setCameraMode('follow')}
+            >
+              <NavigationArrow size={18} />
+            </DockButton>
+            <DockButton
+              type="button"
+              $active={cameraMode === 'overview'}
+              aria-label="全田俯视视角"
+              title="全田俯视视角"
+              onClick={() => setCameraMode('overview')}
+            >
+              <MapTrifold size={18} />
+            </DockButton>
+            <DockButton
+              type="button"
+              $active={cameraMode === 'home'}
+              aria-label="起降点观察视角"
+              title="起降点观察视角"
+              onClick={() => setCameraMode('home')}
+            >
+              <ShieldCheck size={18} />
+            </DockButton>
+            <DockButton
+              type="button"
+              $active={viewOptions.showRoute}
+              aria-label={viewOptions.showRoute ? '隐藏规划航线' : '显示规划航线'}
+              title="切换规划航线"
+              onClick={() => setViewOptions((v) => ({ ...v, showRoute: !v.showRoute }))}
+            >
+              <NavigationArrow size={18} />
+            </DockButton>
+            <DockButton
+              type="button"
+              $active={viewOptions.showHeatmap}
+              aria-label={viewOptions.showHeatmap ? '隐藏剂量热力图' : '显示剂量热力图'}
+              title="切换剂量热力图"
+              onClick={() => setViewOptions((v) => ({ ...v, showHeatmap: !v.showHeatmap }))}
+            >
+              {viewOptions.showHeatmap ? <EyeSlash size={18} /> : <Eye size={18} />}
+            </DockButton>
+            <DockButton
+              type="button"
+              $active={viewOptions.showSafety}
+              aria-label={viewOptions.showSafety ? '隐藏障碍安全圈' : '显示障碍安全圈'}
+              title="切换障碍安全圈"
+              onClick={() => setViewOptions((v) => ({ ...v, showSafety: !v.showSafety }))}
+            >
+              <ShieldCheck size={18} />
+            </DockButton>
+          </Dock>
+          <Legend aria-label="场景图例">
+            <span>
+              <i className="route" /> 已完成/规划航线
+            </span>
+            <span>
+              <i className="dose" /> 当前喷幅
+            </span>
+            <span>
+              <i className="hazard" /> 障碍安全圈
+            </span>
+          </Legend>
+          <CropControlDeck
+            state={state}
+            input={controls.virtualInput}
+            onInputChange={setInput}
+            onModeChange={(mode) => {
+              simulation.setMode(mode);
+              addLog(mode === 'auto' ? '切换为自动航线作业。' : '切换为手动作业。');
+            }}
+            onTogglePause={() => {
+              simulation.togglePause();
+              addLog(state.paused ? '恢复作业。' : '暂停作业。');
+            }}
+            onToggleSpray={() => {
+              simulation.toggleManualSpray();
+              addLog(state.sprayOn ? '关闭手动喷洒。' : '开启手动喷洒。');
+            }}
+            onFinish={() => {
+              simulation.finishManually();
+              addLog('手动结束作业，返航降落。');
+            }}
+            onOpenCurrent={actionForCurrent}
+          />
+          <CropWorkbenchOverlay
+            drawerView={drawerView}
+            overlayView={overlayView}
+            state={state}
+            summary={simulation.summary}
+            route={simulation.route}
+            doseGrid={simulation.doseGrid}
+            logs={logs}
+            params={state.params}
+            onClose={closePanels}
+            onOpenOverlay={openOverlay}
+            onConfirmParameters={(params) => {
+              simulation.confirmParameters(params);
+              addLog('已确认作业参数。');
+            }}
+            onCompletePreflight={() => {
+              simulation.completePreflight();
+              addLog('起飞前检查已完成。');
+            }}
+            onReset={() => {
+              simulation.reset();
+              setLogs(['作业已复位，等待重新规划。']);
+              setOverlayView('briefing');
+            }}
+            onExit={exit}
+          />
+        </Workbench>
+      </Page>
+    </>
   );
 }
