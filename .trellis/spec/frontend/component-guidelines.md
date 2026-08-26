@@ -820,3 +820,25 @@ For large spatial state, prefer one batched visual representation (for example,
 for a dose grid) over creating or recoloring hundreds of React mesh nodes on
 every simulation tick. Keep domain labels and thresholds in the domain module,
 not in the renderer.
+
+## Scenario Workbench Overlay Pattern
+
+Flight-like scenario pages may use a full-viewport workbench, but the scenario's
+own state machine remains the source of truth for actions and labels. Keep
+scene rendering and interaction surfaces separate:
+
+```tsx
+<CropScene3D state={state} doseGrid={doseGrid} route={route} cameraMode={cameraMode} />
+<CropTopMonitor state={state} onOpenSop={openSop} onOpenRecords={openRecords} />
+<CropControlDeck state={state} onTogglePause={togglePause} onFinish={finish} />
+<CropWorkbenchOverlay overlayView={overlayView} drawerView={drawerView} onClose={closePanels} />
+```
+
+- Render drawers and overlays as siblings of the Canvas so opening them does
+  not unmount or recreate the scene.
+- Keep `Escape`, a visible close button, and a keyboard/touch equivalent for
+  pointer-first controls. Restore focus to the trigger after a panel closes.
+- Canvas-heavy scenarios must retain a readable non-WebGL fallback with the
+  same status information and equivalent HTML controls.
+- Put domain transitions in the simulation hook/engine; workbench components
+  only format state and dispatch callbacks.

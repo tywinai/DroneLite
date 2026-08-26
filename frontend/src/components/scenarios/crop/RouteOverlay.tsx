@@ -9,7 +9,15 @@ const circlePoints = (radius: number) =>
     return [Math.cos(angle) * radius, 0.1, Math.sin(angle) * radius] as [number, number, number];
   });
 
-export function RouteOverlay({ route, state }: { route: CropRoute; state: CropState }) {
+export function RouteOverlay({
+  route,
+  state,
+  showSafety = true,
+}: {
+  route: CropRoute;
+  state: CropState;
+  showSafety?: boolean;
+}) {
   const targetIndex = Math.min(state.working.waypointIndex, route.waypoints.length - 1);
   return (
     <group>
@@ -43,11 +51,16 @@ export function RouteOverlay({ route, state }: { route: CropRoute; state: CropSt
           <meshBasicMaterial color="#ffb12b" />
         </mesh>
       ) : null}
-      {OBSTACLES.map((obstacle) => (
-        <group key={`safety-${obstacle.x}-${obstacle.z}`} position={[obstacle.x, 0, obstacle.z]}>
-          <Line points={circlePoints(obstacle.radius)} color="#ef5447" lineWidth={1.6} />
-        </group>
-      ))}
+      {showSafety
+        ? OBSTACLES.map((obstacle) => (
+            <group
+              key={`safety-${obstacle.x}-${obstacle.z}`}
+              position={[obstacle.x, 0, obstacle.z]}
+            >
+              <Line points={circlePoints(obstacle.radius)} color="#ef5447" lineWidth={1.6} />
+            </group>
+          ))
+        : null}
     </group>
   );
 }

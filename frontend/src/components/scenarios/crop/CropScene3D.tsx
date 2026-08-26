@@ -9,11 +9,16 @@ import { SprayVisual } from './SprayVisual';
 import type { CropRoute } from './route';
 import type { CropState } from './state';
 
+export type CropCameraMode = 'follow' | 'overview' | 'home';
+
 export interface CropScene3DProps {
   state: CropState;
   doseGrid: Float32Array;
   route: CropRoute;
   showHeatmap: boolean;
+  showRoute?: boolean;
+  showSafety?: boolean;
+  cameraMode?: CropCameraMode;
 }
 
 function supportsWebGL() {
@@ -26,9 +31,27 @@ function supportsWebGL() {
   }
 }
 
-function CameraRig({ state }: { state: CropState }) {
+function CameraRig({
+  state,
+  cameraMode = 'follow',
+}: {
+  state: CropState;
+  cameraMode?: CropCameraMode;
+}) {
   const target = useMemo(() => new Vector3(), []);
   useFrame(({ camera }, delta) => {
+    if (cameraMode === 'overview') {
+      target.set(0, 24, 5);
+      camera.position.lerp(target, 1 - Math.exp(-3 * delta));
+      camera.lookAt(0, 0, 1);
+      return;
+    }
+    if (cameraMode === 'home') {
+      target.set(-15, 10, -17);
+      camera.position.lerp(target, 1 - Math.exp(-3 * delta));
+      camera.lookAt(-16, 0, -10);
+      return;
+    }
     const behindX = -Math.sin(state.drone.heading);
     const behindZ = Math.cos(state.drone.heading);
     target.set(
@@ -42,7 +65,11 @@ function CameraRig({ state }: { state: CropState }) {
   return null;
 }
 
-function Fallback({ state, doseGrid, route }: Omit<CropScene3DProps, 'showHeatmap'>) {
+function Fallback({
+  state,
+  doseGrid,
+  route,
+}: Omit<CropScene3DProps, 'showHeatmap' | 'showRoute' | 'showSafety' | 'cameraMode'>) {
   return (
     <div>
       <p role="status" style={{ margin: '0 0 10px', color: '#8a4b16' }}>
@@ -90,10 +117,16 @@ export function CropScene3D(props: CropScene3DProps) {
           <hemisphereLight intensity={0.75} color="#e7f5ff" groundColor="#756244" />
           <directionalLight position={[8, 14, 7]} intensity={2.1} castShadow />
           <CropField doseGrid={props.doseGrid} showHeatmap={props.showHeatmap} />
-          <RouteOverlay route={props.route} state={props.state} />
+          {props.showRoute !== false ? (
+            <RouteOverlay
+              route={props.route}
+              state={props.state}
+              showSafety={props.showSafety !== false}
+            />
+          ) : null}
           <CropDroneModel state={props.state} />
           <SprayVisual state={props.state} />
-          <CameraRig state={props.state} />
+          <CameraRig state={props.state} cameraMode={props.cameraMode} />
         </Canvas>
       </div>
     </CropSceneErrorBoundary>

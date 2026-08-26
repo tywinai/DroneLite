@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ThemeProvider } from '@emotion/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -179,7 +179,7 @@ describe('CropProtectionPage', () => {
 
     const launch = screen.getByRole('button', { name: '解锁并起飞' });
     expect(launch).toBeDisabled();
-    expect(screen.getByRole('status')).toHaveTextContent('尚有 7 项未确认');
+    expect(screen.getByText('尚有 7 项未确认，解锁起飞已禁用。')).toBeInTheDocument();
 
     for (const checkbox of screen.getAllByRole('checkbox')) await user.click(checkbox);
     expect(launch).toBeEnabled();
@@ -194,11 +194,11 @@ describe('CropProtectionPage', () => {
     const user = userEvent.setup();
     renderPage();
 
-    expect(screen.getByLabelText('植保作业即时状态')).toHaveTextContent('田间作业');
+    expect(screen.getByLabelText('植保任务与关键遥测')).toHaveTextContent('田间作业');
     await user.click(screen.getByRole('button', { name: /自动航线/ }));
     await user.click(screen.getByRole('button', { name: /手动喷洒/ }));
-    await user.click(screen.getByRole('button', { name: /暂停作业/ }));
-    await user.click(screen.getByRole('button', { name: /手动结束并返航降落/ }));
+    await user.click(within(screen.getByLabelText('植保作业操作甲板')).getByRole('button', { name: /^暂停作业$/ }));
+    await user.click(within(screen.getByLabelText('植保作业操作甲板')).getByRole('button', { name: /结束并返航/ }));
     await user.click(screen.getByRole('button', { name: /隐藏剂量热力图/ }));
 
     expect(mocks.setMode).toHaveBeenCalledWith('auto');
@@ -223,8 +223,56 @@ describe('CropProtectionPage', () => {
   it('暂停阶段显示继续操作和冻结说明', () => {
     setSimulation('working', { paused: true });
     renderPage();
-    expect(screen.getByRole('button', { name: /继续作业/ })).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('作业已暂停');
+    expect(within(screen.getByLabelText('植保作业操作甲板')).getByRole('button', { name: /^继续作业$/ })).toBeInTheDocument();
+    expect(within(screen.getByLabelText('植保任务与关键遥测')).getByText('已暂停')).toBeInTheDocument();
+  });
+
+  it('工作台工具支持视角、航线、热力图和安全圈独立切换', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: '关闭任务参数规划' }));
+    await user.click(screen.getByRole('button', { name: '全田俯视视角' }));
+    await user.click(screen.getByRole('button', { name: '起降点观察视角' }));
+    await user.click(screen.getByRole('button', { name: '隐藏规划航线' }));
+    await user.click(screen.getByRole('button', { name: '隐藏障碍安全圈' }));
+    await user.click(screen.getByRole('button', { name: '隐藏剂量热力图' }));
+
+    expect(screen.getByRole('button', { name: '显示规划航线' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '显示障碍安全圈' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '显示剂量热力图' })).toBeInTheDocument();
+    expect(screen.getByTestId('crop-scene')).toHaveTextContent('热力图：隐藏');
+  });
+
+  it('SOP 与数据抽屉互斥，Escape 可以关闭抽屉并回到场景', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(screen.getByRole('button', { name: '关闭任务参数规划' }));
+    await user.click(screen.getByRole('button', { name: '打开植保 SOP' }));
+    expect(screen.getByRole('dialog', { name: '植保 SOP' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '打开作业数据' }));
+    expect(screen.queryByRole('dialog', { name: '植保 SOP' })).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: '作业数据与记录' })).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: '作业数据与记录' })).not.toBeInTheDocument();
+  });
+
+  it('手动作业显示虚拟操纵和喷洒控制，自动模式不显示摇杆', () => {
+    setSimulation('working', {
+      working: { mode: 'auto', waypointIndex: 1, segmentProgress: 0.5 },
+    });
+    const firstRender = renderPage();
+    expect(screen.queryByLabelText('页面虚拟控制器')).not.toBeInTheDocument();
+    firstRender.unmount();
+
+    setSimulation('working', {
+      working: { mode: 'manual', waypointIndex: 1, segmentProgress: 0.5 },
+    });
+    renderPage();
+    expect(screen.getByLabelText('页面虚拟控制器')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /关闭手动喷洒/ })).toBeInTheDocument();
   });
 
   it('总结阶段展示标准质量指标、两次加药和专家建议', () => {
