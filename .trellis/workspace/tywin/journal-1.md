@@ -983,3 +983,38 @@
 ### Next Steps
 
 - None - task complete
+
+
+## Session 30: 完成植保无人机 Flight 级作业工作台
+
+**Date**: 2026-08-26
+**Task**: 完成植保无人机 Flight 级作业工作台
+**Branch**: `feat/teacher-side-planning`
+
+### Summary
+
+将植保场景升级为全屏 Flight 级工作台，新增顶部植保遥测、视角与图层控制、自动/手动操作甲板、SOP/数据抽屉及任务参数/检查/总结覆盖层；补充页面测试、前端规范，并完成 lint、type-check、构建和植保聚焦测试。
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `e20a9bc` | (see git log) |
+| `5c207cb` | (see git log) |
+| `fae7ca1` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

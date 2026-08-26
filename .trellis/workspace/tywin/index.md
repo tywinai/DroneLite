@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 29
-- **Last Active**: 2026-08-25
+- **Total Sessions**: 30
+- **Last Active**: 2026-08-26
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~985 | Active |
+| `journal-1.md` | ~1020 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 30 | 2026-08-26 | 完成植保无人机 Flight 级作业工作台 | `e20a9bc`, `5c207cb`, `fae7ca1` | `feat/teacher-side-planning` |
 | 29 | 2026-08-25 | 完成植保无人机精细化 | `02197c2` | `feat/teacher-side-planning` |
 | 28 | 2026-08-19 | 落地标准场景模拟 | `5055c3d` | `feat/teacher-side-planning` |
 | 27 | 2026-07-26 | 完成单模块教学任务 | `851230d` | `feat/teacher-side-planning` |
