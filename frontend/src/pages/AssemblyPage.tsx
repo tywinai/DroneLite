@@ -37,14 +37,11 @@ type OverlayView = DrawerView | 'result';
 
 const Page = styled.div`
   min-width: 0;
-  height: calc(
-    100dvh - ${({ theme }) => theme.sizes.trainingTopbar} - ${({ theme }) => theme.spacing[5]} -
-      ${({ theme }) => theme.spacing[5]}
-  );
+  height: calc(100dvh - ${({ theme }) => theme.sizes.trainingTopbar});
   min-height: 620px;
 
   @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
-    height: max(580px, calc(100dvh - 188px));
+    height: max(580px, calc(100dvh - 148px));
     min-height: 580px;
   }
 `;
@@ -54,7 +51,8 @@ const WorkbenchStage = styled.section`
   height: 100%;
   min-width: 0;
   overflow: hidden;
-  border-radius: ${({ theme }) => theme.radii.md};
+  border-radius: 0;
+  background: ${({ theme }) => theme.lab.canvas};
 `;
 
 const StageHud = styled.div`
@@ -67,13 +65,13 @@ const StageHud = styled.div`
   min-height: 48px;
   align-items: center;
   gap: ${({ theme }) => theme.spacing[2]};
-  padding: 6px 7px 6px 11px;
-  border: 1px solid rgba(222, 236, 244, 0.2);
+  padding: 6px 8px 6px 12px;
+  border: 1px solid rgba(56, 189, 248, 0.24);
   border-radius: ${({ theme }) => theme.radii.sm};
-  background: rgba(8, 24, 35, 0.88);
-  color: ${({ theme }) => theme.colors.textInverse};
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
-  backdrop-filter: blur(10px);
+  background: rgba(9, 16, 28, 0.86);
+  color: ${({ theme }) => theme.lab.text};
+  box-shadow: 0 10px 28px rgba(2, 6, 14, 0.36);
+  backdrop-filter: blur(14px);
 
   & > div:first-of-type {
     min-width: 0;
@@ -583,7 +581,7 @@ const AssemblyPage = () => {
   const lastTriggerRef = useRef<HTMLElement | null>(null);
   const assemblyStartedAtRef = useRef<number>(Date.now());
   const [logs, setLogs] = useState<string[]>([
-    '工位已就绪。先选择物料，再点击 3D 目标位或“安装到当前工位”。',
+    '实验工作台已就绪。可直接从左侧零件盘按住拖拽组件推入装调位，或点击下方物料栏快速安装。',
   ]);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
 
@@ -875,7 +873,10 @@ const AssemblyPage = () => {
               completedSlotsByStep={completedSlotsByStep}
               currentStepId={currentStep?.id ?? null}
               activeSlotId={activeSlotId}
+              selectedPartId={selectedPartId}
               onSelectSlot={selectSlot}
+              onSelectPart={selectPart}
+              onAttemptInstall={attemptInstallation}
             />
 
             <StageHud>

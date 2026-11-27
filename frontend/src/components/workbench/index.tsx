@@ -123,8 +123,11 @@ const TrainingTitle = styled.h1`
 
   [data-training-header-slot] & {
     overflow: hidden;
-    font-size: 18px;
+    color: ${({ theme }) => theme.lab.text};
+    font-size: 15px;
+    font-weight: 700;
     line-height: 1.2;
+    letter-spacing: 0.02em;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -137,7 +140,8 @@ const TrainingMeta = styled.div`
 
   [data-training-header-slot] & {
     overflow: hidden;
-    font-size: 12px;
+    color: ${({ theme }) => theme.lab.textMuted};
+    font-size: 11px;
     line-height: 1.25;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -158,9 +162,9 @@ const TrainingControls = styled.div`
     flex-wrap: nowrap;
 
     button {
-      min-height: 36px;
+      min-height: 32px;
       padding-inline: ${({ theme }) => theme.spacing[3]};
-      font-size: 13px;
+      font-size: 12px;
     }
   }
 
@@ -190,7 +194,11 @@ const TrainingProgress = styled.div`
   [data-training-header-slot] & {
     grid-column: 2;
     grid-row: 1;
-    gap: 2px;
+    gap: 4px;
+    padding: 5px 10px;
+    border: 1px solid rgba(56, 189, 248, 0.16);
+    border-radius: 7px;
+    background: rgba(14, 23, 38, 0.72);
 
     @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
       grid-column: 1;
@@ -210,7 +218,18 @@ const TrainingProgressText = styled.div`
 
   strong {
     color: ${({ theme }) => theme.colors.text};
+    font-family: ${({ theme }) => theme.typography.mono};
+    font-variant-numeric: tabular-nums;
     text-align: right;
+  }
+
+  [data-training-header-slot] & {
+    color: ${({ theme }) => theme.lab.textMuted};
+    font-size: 11px;
+
+    strong {
+      color: ${({ theme }) => theme.lab.accent};
+    }
   }
 `;
 
@@ -219,6 +238,11 @@ const TrainingProgressTrack = styled.div`
   overflow: hidden;
   border-radius: ${({ theme }) => theme.radii.full};
   background: ${({ theme }) => theme.colors.surfaceSubtle};
+
+  [data-training-header-slot] & {
+    height: 4px;
+    background: rgba(148, 163, 184, 0.18);
+  }
 `;
 
 const TrainingProgressValue = styled.div<{ $value: number }>`
@@ -227,6 +251,11 @@ const TrainingProgressValue = styled.div<{ $value: number }>`
   border-radius: inherit;
   background: ${({ theme }) => theme.colors.accent};
   transition: width ${({ theme }) => theme.transitions.normal};
+
+  [data-training-header-slot] & {
+    background: linear-gradient(90deg, #06b6d4 0%, #22d3ee 65%, #67e8f9 100%);
+    box-shadow: 0 0 10px rgba(34, 211, 238, 0.55);
+  }
 `;
 
 export function TrainingHeader({

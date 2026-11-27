@@ -41,14 +41,18 @@ describe('MainLayout', () => {
     });
   });
 
-  it('uses the persisted desktop sidebar preference', () => {
-    renderLayout();
+  it('opens the 3D nine-grid lab launcher for students and marks the active chamber', () => {
+    renderLayout('/structure');
 
-    fireEvent.click(screen.getByRole('button', { name: '收起主导航' }));
+    const menu = screen.getByLabelText('打开主导航');
+    fireEvent.click(menu);
 
-    expect(useStore.getState().sidebarCollapsed).toBe(true);
-    expect(screen.getByRole('link', { name: '结构认知' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: '场景模拟' })).toBeInTheDocument();
+    expect(menu).toHaveAttribute('aria-expanded', 'true');
+    const navigation = screen.getByLabelText('主导航');
+    expect(within(navigation).getByRole('link', { name: '结构认知' })).toHaveAttribute('aria-current', 'page');
+    expect(within(navigation).getByRole('link', { name: '场景模拟' })).toBeInTheDocument();
+    expect(within(navigation).getByLabelText('实训中心')).toHaveAttribute('title', '实训中心');
+    expect(within(navigation).getAllByRole('link')).toHaveLength(9);
   });
 
   it('merges the training title into the application header', async () => {
@@ -68,7 +72,7 @@ describe('MainLayout', () => {
     expect(within(banner).getByText('选择模块并继续当前训练')).toBeInTheDocument();
   });
 
-  it('opens and closes the mobile navigation with Escape', () => {
+  it('opens and closes the nine-grid navigation overlay with Escape', () => {
     renderLayout();
     const menu = screen.getByLabelText('打开主导航');
 
@@ -79,18 +83,7 @@ describe('MainLayout', () => {
     expect(menu).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('shows full labels in the mobile drawer even when desktop navigation is collapsed', () => {
-    useStore.setState({ sidebarCollapsed: true });
-    renderLayout();
-
-    fireEvent.click(screen.getByLabelText('打开主导航'));
-
-    const navigation = screen.getByLabelText('主导航');
-    expect(within(navigation).getByText('结构认知')).toBeVisible();
-    expect(within(navigation).getByLabelText('实训中心')).toHaveAttribute('title', '实训中心');
-  });
-
-  it('shows teacher navigation without student training modules for teachers', () => {
+  it('uses the persisted desktop sidebar preference for teachers without student modules', () => {
     useStore.setState({
       user: {
         id: 'teacher-id',
@@ -105,6 +98,9 @@ describe('MainLayout', () => {
     });
     renderLayout('/');
 
+    fireEvent.click(screen.getByRole('button', { name: '收起主导航' }));
+
+    expect(useStore.getState().sidebarCollapsed).toBe(true);
     expect(screen.getByRole('link', { name: '教学总览' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '班级与学生' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '结构认知' })).not.toBeInTheDocument();

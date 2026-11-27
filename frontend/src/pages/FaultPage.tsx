@@ -97,10 +97,12 @@ const StagePanel = styled.div`
 `;
 
 const StageViewport = styled.div`
-  height: clamp(600px, 75vh, 820px);
+  height: clamp(600px, calc(100dvh - 168px), 880px);
   min-height: 600px;
+  border: 1px solid rgba(56, 189, 248, 0.22);
   border-radius: ${({ theme }) => theme.radii.md};
   overflow: hidden;
+  box-shadow: 0 18px 40px rgba(6, 15, 28, 0.16);
 
   @media (max-width: 1100px) {
     height: clamp(520px, 68vh, 700px);
@@ -148,14 +150,14 @@ const ConsoleDock = styled.div`
   z-index: 5;
   min-width: 0;
   display: grid;
-  grid-template-columns: repeat(3, minmax(72px, 1fr));
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid rgba(18, 44, 53, 0.2);
+  grid-template-columns: repeat(3, minmax(76px, 1fr));
+  gap: 3px;
+  padding: 4px;
+  border: 1px solid rgba(56, 189, 248, 0.28);
   border-radius: ${({ theme }) => theme.radii.md};
-  background: rgba(245, 249, 250, 0.94);
-  box-shadow: 0 8px 24px rgba(16, 39, 48, 0.18);
-  backdrop-filter: blur(10px);
+  background: rgba(9, 16, 28, 0.88);
+  box-shadow: 0 12px 28px rgba(2, 6, 14, 0.36);
+  backdrop-filter: blur(14px);
 
   @media (max-width: 1100px) {
     right: 12px;
@@ -174,17 +176,17 @@ const ConsoleDock = styled.div`
 const ConsoleButton = styled.button<{ active: boolean }>`
   min-height: 36px;
   padding: 0 ${({ theme }) => theme.spacing[2]};
-  border: 1px solid ${({ theme, active }) => (active ? theme.colors.accent : 'transparent')};
+  border: 1px solid ${({ active }) => (active ? 'rgba(34, 211, 238, 0.55)' : 'transparent')};
   border-radius: ${({ theme }) => theme.radii.sm};
-  background: ${({ theme, active }) => (active ? theme.colors.surface : 'transparent')};
-  color: ${({ theme, active }) => (active ? theme.colors.accent : theme.colors.textMuted)};
+  background: ${({ active }) => (active ? 'rgba(34, 211, 238, 0.2)' : 'transparent')};
+  color: ${({ active }) => (active ? '#67e8f9' : '#cbd5e1')};
   font-size: 12px;
   font-weight: ${({ active }) => (active ? 700 : 600)};
   cursor: pointer;
 
   &:hover {
-    color: ${({ theme }) => theme.colors.accent};
-    background: ${({ theme }) => theme.colors.surface};
+    color: #f1f5f9;
+    background: rgba(34, 211, 238, 0.14);
   }
 `;
 

@@ -1,7 +1,7 @@
-import { Plant, SoccerBall } from '@phosphor-icons/react';
+import { MapTrifold, Plant, SoccerBall } from '@phosphor-icons/react';
 import type { Icon } from '@phosphor-icons/react';
 
-export type ScenarioId = 'crop-protection' | 'drone-football';
+export type ScenarioId = 'crop-protection' | 'surveying' | 'drone-football';
 
 export interface ScenarioDefinition {
   id: ScenarioId;
@@ -9,7 +9,8 @@ export interface ScenarioDefinition {
   summary: string;
   path: string;
   icon: Icon;
-  accent: 'green' | 'blue';
+  accent: 'green' | 'blue' | 'cyan';
+  previewImage: string;
 }
 
 export const scenarioDefinitions: readonly ScenarioDefinition[] = [
@@ -20,6 +21,16 @@ export const scenarioDefinitions: readonly ScenarioDefinition[] = [
     path: '/scenarios/crop-protection',
     icon: Plant,
     accent: 'green',
+    previewImage: '/images/bays/crop-protection.jpg',
+  },
+  {
+    id: 'surveying',
+    title: '无人机测绘',
+    summary: '基于 M350 RTK 与 P1/L2 载荷完成 D-RTK 2 基站自检、GCP 像控点覆盖、正射/倾斜/激光雷达采集与精度复盘。',
+    path: '/scenarios/surveying',
+    icon: MapTrifold,
+    accent: 'cyan',
+    previewImage: '/images/bays/surveying.jpg',
   },
   {
     id: 'drone-football',
@@ -28,5 +39,6 @@ export const scenarioDefinitions: readonly ScenarioDefinition[] = [
     path: '/scenarios/drone-football',
     icon: SoccerBall,
     accent: 'blue',
+    previewImage: '/images/bays/drone-football.jpg',
   },
 ];

@@ -137,7 +137,7 @@ http://localhost:3001/ready
 
 ```env
 PORT=3001
-DATABASE_URL=postgresql://postgres:postgres@localhost:5433/drone_lite
+DATABASE_URL=postgresql://postgres:postgres@localhost:5434/drone_lite
 DATABASE_SSL=false
 JWT_SECRET=replace-with-a-long-local-development-secret
 JWT_EXPIRES_IN=8h

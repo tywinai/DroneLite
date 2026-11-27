@@ -55,15 +55,12 @@ type OverlayView = DrawerView | 'preflight' | 'result';
 
 const Page = styled.div`
   min-width: 0;
-  height: calc(
-    100dvh - ${({ theme }) => theme.sizes.trainingTopbar} - ${({ theme }) => theme.spacing[5]} -
-      ${({ theme }) => theme.spacing[5]}
-  );
-  min-height: 650px;
+  height: calc(100dvh - ${({ theme }) => theme.sizes.trainingTopbar});
+  min-height: 620px;
 
   @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
-    height: max(620px, calc(100dvh - 188px));
-    min-height: 620px;
+    height: max(600px, calc(100dvh - 148px));
+    min-height: 600px;
   }
 `;
 
@@ -72,8 +69,8 @@ const FlightWorkbench = styled.section`
   height: 100%;
   min-width: 0;
   overflow: hidden;
-  border-radius: ${({ theme }) => theme.radii.md};
-  background: ${({ theme }) => theme.colors.surfaceInverse};
+  border-radius: 0;
+  background: ${({ theme }) => theme.lab.canvas};
 `;
 
 const HudSurface = styled.div`

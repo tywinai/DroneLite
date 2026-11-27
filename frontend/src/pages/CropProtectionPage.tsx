@@ -18,15 +18,12 @@ import { useCropSimulation } from '@/components/scenarios/crop/useCropSimulation
 
 const Page = styled.div`
   min-width: 0;
-  height: calc(
-    100dvh - ${({ theme }) => theme.sizes.trainingTopbar} - ${({ theme }) => theme.spacing[5]} -
-      ${({ theme }) => theme.spacing[5]}
-  );
-  min-height: 650px;
+  height: calc(100dvh - ${({ theme }) => theme.sizes.trainingTopbar});
+  min-height: 620px;
 
   @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
-    height: max(620px, calc(100dvh - 188px));
-    min-height: 620px;
+    height: max(600px, calc(100dvh - 148px));
+    min-height: 600px;
   }
 `;
 
@@ -35,8 +32,8 @@ const Workbench = styled.section`
   height: 100%;
   min-width: 0;
   overflow: hidden;
-  border-radius: ${({ theme }) => theme.radii.md};
-  background: ${({ theme }) => theme.colors.surfaceInverse};
+  border-radius: 0;
+  background: ${({ theme }) => theme.lab.canvas};
 `;
 
 const Dock = styled.div`
@@ -142,6 +139,11 @@ const phaseLabels = {
 export default function CropProtectionPage() {
   const navigate = useNavigate();
   const [cameraMode, setCameraMode] = useState<CropCameraMode>('follow');
+  const [cameraResetSeq, setCameraResetSeq] = useState(0);
+  const selectCameraMode = useCallback((mode: CropCameraMode) => {
+    setCameraMode(mode);
+    setCameraResetSeq((seq) => seq + 1);
+  }, []);
   const [drawerView, setDrawerView] = useState<CropDrawerView | null>(null);
   const [overlayView, setOverlayView] = useState<CropOverlayView | null>('briefing');
   const [viewOptions, setViewOptions] = useState({
@@ -267,6 +269,7 @@ export default function CropProtectionPage() {
             showRoute={viewOptions.showRoute}
             showSafety={viewOptions.showSafety}
             cameraMode={cameraMode}
+            cameraResetSeq={cameraResetSeq}
           />
           <CropTopMonitor
             state={state}
@@ -282,8 +285,8 @@ export default function CropProtectionPage() {
               type="button"
               $active={cameraMode === 'follow'}
               aria-label="作业跟随视角"
-              title="作业跟随视角"
-              onClick={() => setCameraMode('follow')}
+              title="作业跟随视角（点击复位）"
+              onClick={() => selectCameraMode('follow')}
             >
               <NavigationArrow size={18} />
             </DockButton>
@@ -291,8 +294,8 @@ export default function CropProtectionPage() {
               type="button"
               $active={cameraMode === 'overview'}
               aria-label="全田俯视视角"
-              title="全田俯视视角"
-              onClick={() => setCameraMode('overview')}
+              title="全田俯视视角（点击复位）"
+              onClick={() => selectCameraMode('overview')}
             >
               <MapTrifold size={18} />
             </DockButton>
@@ -300,8 +303,8 @@ export default function CropProtectionPage() {
               type="button"
               $active={cameraMode === 'home'}
               aria-label="起降点观察视角"
-              title="起降点观察视角"
-              onClick={() => setCameraMode('home')}
+              title="起降点观察视角（点击复位）"
+              onClick={() => selectCameraMode('home')}
             >
               <ShieldCheck size={18} />
             </DockButton>

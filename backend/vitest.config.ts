@@ -1,7 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import path from 'path';
 
-process.env.DATABASE_URL ??= 'postgresql://postgres:postgres@localhost:5433/drone_lite';
+process.env.DATABASE_URL ??= 'postgresql://postgres:postgres@localhost:5434/drone_lite';
 process.env.JWT_SECRET ??= 'test-jwt-secret';
 
 export default defineConfig({

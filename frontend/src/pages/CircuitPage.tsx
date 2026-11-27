@@ -99,10 +99,7 @@ type CircuitPresentationMode = 'topology' | 'digital-twin' | '3d-view';
 
 const PageShell = styled.div`
   min-width: 0;
-  height: calc(
-    100dvh - ${({ theme }) => theme.sizes.trainingTopbar} - ${({ theme }) => theme.spacing[5]} -
-      ${({ theme }) => theme.spacing[5]}
-  );
+  height: calc(100dvh - ${({ theme }) => theme.sizes.trainingTopbar});
   min-height: 620px;
 
   @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
@@ -116,9 +113,9 @@ const WorkbenchStage = styled.section`
   height: 100%;
   min-width: 0;
   overflow: hidden;
-  border: 1px solid ${({ theme }) => theme.colors.borderStrong};
-  border-radius: ${({ theme }) => theme.radii.md};
-  background: #eef4f7;
+  border: 0;
+  border-radius: 0;
+  background: #08101c;
 `;
 
 const GroupTabs = styled.div`

@@ -18,16 +18,13 @@ import { toStructureCheckpoint, fromStructureCheckpoint, structureStageEvent } f
 const Page = styled(Stack)`
   width: 100%;
   min-width: 0;
-  height: calc(
-    100dvh - ${({ theme }) => theme.sizes.trainingTopbar} - ${({ theme }) => theme.spacing[5]} -
-      ${({ theme }) => theme.spacing[5]}
-  );
-  min-height: 680px;
-  gap: ${({ theme }) => theme.spacing[3]};
+  height: calc(100dvh - ${({ theme }) => theme.sizes.trainingTopbar});
+  min-height: 640px;
+  gap: 0;
 
   @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
-    height: max(640px, calc(100dvh - 188px));
-    min-height: 640px;
+    height: max(620px, calc(100dvh - 148px));
+    min-height: 620px;
   }
 `;
 const ModeSwitch = styled.div`
@@ -35,9 +32,9 @@ const ModeSwitch = styled.div`
   align-self: center;
   gap: 2px;
   padding: 2px;
-  border: 1px solid ${({ theme }) => theme.colors.borderStrong};
+  border: 1px solid rgba(56, 189, 248, 0.24);
   border-radius: ${({ theme }) => theme.radii.sm};
-  background: ${({ theme }) => theme.colors.surfaceSubtle};
+  background: rgba(14, 23, 38, 0.86);
 
   @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
     width: 100%;
@@ -61,24 +58,30 @@ const HeaderActions = styled.div`
   }
 `;
 const ExploreNotice = styled.div`
-  min-height: 48px;
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: ${({ theme }) => theme.spacing[2]};
-  padding: 8px 12px;
-  border-left: 3px solid ${({ theme }) => theme.colors.accent};
-  background: ${({ theme }) => theme.colors.accentSubtle};
-  color: ${({ theme }) => theme.colors.text};
+  padding: 8px 14px;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.2);
+  border-left: 3px solid ${({ theme }) => theme.lab.accent};
+  background: rgba(9, 18, 32, 0.92);
+  color: ${({ theme }) => theme.lab.text};
   font-size: 13px;
 `;
 const ModeButton = styled(Button)<{ $active: boolean }>`
-  min-height: 30px;
+  min-height: 28px;
   padding: 0 10px;
   border: 0;
-  background: ${({ theme, $active }) => $active ? theme.colors.surface : 'transparent'};
-  color: ${({ theme, $active }) => $active ? theme.colors.text : theme.colors.textMuted};
-  box-shadow: ${({ $active }) => $active ? '0 1px 2px rgba(23, 42, 56, 0.12)' : 'none'};
+  background: ${({ $active }) => ($active ? 'rgba(34, 211, 238, 0.22)' : 'transparent')};
+  color: ${({ $active }) => ($active ? '#67e8f9' : '#94a3b8')};
+  box-shadow: ${({ $active }) => ($active ? 'inset 0 0 0 1px rgba(34, 211, 238, 0.36)' : 'none')};
   font-size: 12px;
+
+  &:hover:not(:disabled) {
+    background: ${({ $active }) => ($active ? 'rgba(34, 211, 238, 0.26)' : 'rgba(148, 163, 184, 0.12)')};
+    color: #f1f5f9;
+  }
 
   svg {
     width: 15px;
@@ -150,6 +153,8 @@ const ModelPanel = styled(WorkPanel)`
   flex-direction: column;
   overflow: hidden;
   padding: 0;
+  border: 0;
+  border-radius: 0;
 `;
 const ModelHeader = styled.div`
   position: absolute;

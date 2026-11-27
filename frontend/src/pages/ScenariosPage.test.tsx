@@ -17,8 +17,9 @@ describe('ScenariosPage', () => {
 
     expect(screen.getByRole('heading', { name: '场景模拟' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '植保模拟' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '无人机测绘' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '无人机足球' })).toBeInTheDocument();
-    expect(screen.getAllByText('无需任务')).toHaveLength(2);
-    expect(screen.getAllByRole('button', { name: /开始体验/ })).toHaveLength(2);
+    expect(screen.getAllByText('无需任务')).toHaveLength(3);
+    expect(screen.getAllByRole('button', { name: /开始体验/ })).toHaveLength(3);
   });
 });

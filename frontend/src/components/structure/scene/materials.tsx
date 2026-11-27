@@ -1,10 +1,15 @@
-import { createContext, useContext, type ComponentProps, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import {
+  getBrushedMetalTextures,
+  getCarbonTextures,
+  getPcbTextures,
+} from '@/components/3d/proceduralTextures';
 
-type StandardMaterialProps = ComponentProps<'meshStandardMaterial'>;
+export type EngineeringMaterialKind = 'carbon' | 'metal' | 'plastic' | 'pcb' | 'rubber' | 'glass';
 
 interface EngineeringMaterialProps {
   color: string;
-  kind?: 'carbon' | 'metal' | 'plastic' | 'pcb' | 'rubber' | 'glass';
+  kind?: EngineeringMaterialKind;
   dimmed?: false | 'context' | 'system';
   selected?: boolean;
   opacity?: number;
@@ -28,16 +33,57 @@ export function EngineeringRenderMode({
   );
 }
 
-const finishes: Record<
-  NonNullable<EngineeringMaterialProps['kind']>,
-  Pick<StandardMaterialProps, 'metalness' | 'roughness'>
-> = {
-  carbon: { metalness: 0.28, roughness: 0.52 },
-  metal: { metalness: 0.82, roughness: 0.27 },
-  plastic: { metalness: 0.06, roughness: 0.68 },
-  pcb: { metalness: 0.12, roughness: 0.48 },
-  rubber: { metalness: 0, roughness: 0.92 },
-  glass: { metalness: 0.18, roughness: 0.16 },
+interface FinishProfile {
+  metalness: number;
+  roughness: number;
+  clearcoat: number;
+  clearcoatRoughness: number;
+  envMapIntensity: number;
+}
+
+const finishes: Record<EngineeringMaterialKind, FinishProfile> = {
+  carbon: {
+    metalness: 0.24,
+    roughness: 0.42,
+    clearcoat: 0.42,
+    clearcoatRoughness: 0.26,
+    envMapIntensity: 1.15,
+  },
+  metal: {
+    metalness: 0.88,
+    roughness: 0.24,
+    clearcoat: 0.16,
+    clearcoatRoughness: 0.22,
+    envMapIntensity: 1.35,
+  },
+  plastic: {
+    metalness: 0.05,
+    roughness: 0.46,
+    clearcoat: 0.18,
+    clearcoatRoughness: 0.36,
+    envMapIntensity: 0.9,
+  },
+  pcb: {
+    metalness: 0.18,
+    roughness: 0.34,
+    clearcoat: 0.48,
+    clearcoatRoughness: 0.22,
+    envMapIntensity: 1.1,
+  },
+  rubber: {
+    metalness: 0.02,
+    roughness: 0.88,
+    clearcoat: 0,
+    clearcoatRoughness: 1,
+    envMapIntensity: 0.55,
+  },
+  glass: {
+    metalness: 0.12,
+    roughness: 0.06,
+    clearcoat: 1,
+    clearcoatRoughness: 0.04,
+    envMapIntensity: 1.65,
+  },
 };
 
 export function EngineeringMaterial({
@@ -48,22 +94,54 @@ export function EngineeringMaterial({
   opacity = 1,
 }: EngineeringMaterialProps) {
   const { ghost } = useContext(EngineeringRenderContext);
-  const dimmedOpacity = dimmed === 'system' ? 0.28 : dimmed === 'context' ? 0.74 : opacity;
-  const ghostOpacity = ghost === 'active' ? 0.36 : ghost === 'inactive' ? 0.12 : null;
+  const dimmedOpacity = dimmed === 'system' ? 0.26 : dimmed === 'context' ? 0.72 : opacity;
+  const ghostOpacity = ghost === 'active' ? 0.38 : ghost === 'inactive' ? 0.13 : null;
   const transparent = Boolean(ghost) || Boolean(dimmed) || opacity < 1;
   const effectiveColor = ghost === 'active' ? '#f4cf76' : ghost === 'inactive' ? '#72b5da' : color;
+  const finish = finishes[kind];
+
+  const textures = useMemo(() => {
+    if (ghost) return null;
+    if (kind === 'carbon') return getCarbonTextures(4);
+    if (kind === 'metal') return getBrushedMetalTextures(2);
+    if (kind === 'pcb') return getPcbTextures(2);
+    return null;
+  }, [ghost, kind]);
+
+  const bumpScale = kind === 'carbon' ? 0.016 : kind === 'metal' ? 0.006 : kind === 'pcb' ? 0.012 : 0;
+
+  if (transparent) {
+    return (
+      <meshStandardMaterial
+        color={effectiveColor}
+        metalness={finish.metalness}
+        roughness={finish.roughness}
+        envMapIntensity={finish.envMapIntensity}
+        emissive={ghost ? effectiveColor : selected ? color : '#000000'}
+        emissiveIntensity={
+          ghost === 'active' ? 0.44 : ghost === 'inactive' ? 0.15 : selected ? 0.16 : 0
+        }
+        transparent
+        opacity={ghostOpacity ?? Math.min(opacity, dimmedOpacity)}
+        depthWrite={false}
+        wireframe={false}
+      />
+    );
+  }
+
   return (
-    <meshStandardMaterial
+    <meshPhysicalMaterial
       color={effectiveColor}
-      {...finishes[kind]}
-      emissive={ghost ? effectiveColor : selected ? color : '#000000'}
-      emissiveIntensity={
-        ghost === 'active' ? 0.42 : ghost === 'inactive' ? 0.14 : selected ? 0.16 : 0
-      }
-      flatShading={kind === 'metal'}
-      transparent={transparent}
-      opacity={ghostOpacity ?? Math.min(opacity, dimmedOpacity)}
-      depthWrite={!transparent}
+      map={kind === 'carbon' || kind === 'pcb' ? textures?.map : undefined}
+      bumpMap={textures?.bumpMap}
+      bumpScale={bumpScale}
+      metalness={finish.metalness}
+      roughness={finish.roughness}
+      clearcoat={finish.clearcoat}
+      clearcoatRoughness={finish.clearcoatRoughness}
+      envMapIntensity={finish.envMapIntensity}
+      emissive={selected ? color : '#000000'}
+      emissiveIntensity={selected ? 0.16 : 0}
       wireframe={false}
     />
   );

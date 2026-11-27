@@ -23,6 +23,7 @@ import TeacherStudentDetailPage from '@/pages/teacher/TeacherStudentDetailPage';
 import StudentAssignmentPage from '@/pages/StudentAssignmentPage';
 import ScenariosPage from '@/pages/ScenariosPage';
 import CropProtectionPage from '@/pages/CropProtectionPage';
+import SurveyingPage from '@/pages/SurveyingPage';
 import DroneFootballPage from '@/pages/DroneFootballPage';
 import { ProtectedRoute, StudentRoleRoute, TeacherRoleRoute } from '@/components/ui/ProtectedRoute';
 import { setUnauthorizedHandler } from '@/services/api';
@@ -55,6 +56,7 @@ function App() {
           <Route path="/flight" element={<StudentRoleRoute><FlightPage /></StudentRoleRoute>} />
           <Route path="/scenarios" element={<StudentRoleRoute><ScenariosPage /></StudentRoleRoute>} />
           <Route path="/scenarios/crop-protection" element={<StudentRoleRoute><CropProtectionPage /></StudentRoleRoute>} />
+          <Route path="/scenarios/surveying" element={<StudentRoleRoute><SurveyingPage /></StudentRoleRoute>} />
           <Route path="/scenarios/drone-football" element={<StudentRoleRoute><DroneFootballPage /></StudentRoleRoute>} />
           <Route path="/learning" element={<StudentRoleRoute><LearningPage /></StudentRoleRoute>} />
           <Route path="/assignments/:assignmentId" element={<StudentRoleRoute><StudentAssignmentPage /></StudentRoleRoute>} />

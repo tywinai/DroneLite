@@ -62,9 +62,13 @@ const CompactLabel = styled.span`
   align-items: center;
   color: ${({ theme }) => theme.colors.textMuted};
 
+  [data-training-header-slot] & {
+    color: ${({ theme }) => theme.lab.accent};
+  }
+
   svg {
-    width: 18px;
-    height: 18px;
+    width: 17px;
+    height: 17px;
   }
 `;
 
@@ -85,12 +89,17 @@ const CompactStatus = styled.span<{ $tone: StatusTone }>`
   font-weight: 650;
   white-space: nowrap;
 
+  [data-training-header-slot] & {
+    color: ${({ theme }) => theme.lab.text};
+  }
+
   &::before {
     width: 7px;
     height: 7px;
     flex: 0 0 auto;
     border-radius: ${({ theme }) => theme.radii.full};
     background: ${({ theme, $tone }) => theme.colors[compactToneColor[$tone]]};
+    box-shadow: 0 0 8px ${({ theme, $tone }) => theme.colors[compactToneColor[$tone]]};
     content: '';
   }
 `;
@@ -120,15 +129,28 @@ const CompactActions = styled(Inline)`
 
 const CompactAction = styled(IconButton)`
   && {
-    width: 34px;
-    min-width: 34px;
-    min-height: 34px;
+    width: 32px;
+    min-width: 32px;
+    min-height: 32px;
     padding: 0;
   }
 
+  [data-training-header-slot] && {
+    border-color: rgba(56, 189, 248, 0.28);
+    background: ${({ variant }) =>
+      variant === 'secondary' ? 'rgba(15, 25, 41, 0.84)' : 'rgba(14, 116, 144, 0.88)'};
+    color: #f1f5f9;
+
+    &:hover:not(:disabled) {
+      border-color: rgba(34, 211, 238, 0.65);
+      background: ${({ variant }) =>
+        variant === 'secondary' ? 'rgba(34, 211, 238, 0.16)' : '#0891b2'};
+    }
+  }
+
   svg {
-    width: 17px;
-    height: 17px;
+    width: 16px;
+    height: 16px;
   }
 `;
 

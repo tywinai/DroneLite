@@ -116,6 +116,7 @@ export const routeTitles: Record<string, { title: string; subtitle: string }> = 
   '/flight': { title: '飞行仿真', subtitle: '姿态、动力与任务控制' },
   '/scenarios': { title: '场景模拟', subtitle: '进入应用场景并开始体验' },
   '/scenarios/crop-protection': { title: '植保模拟', subtitle: '农田喷洒与覆盖作业' },
+  '/scenarios/surveying': { title: '无人机测绘', subtitle: '倾斜摄影、激光雷达与像控精度' },
   '/scenarios/drone-football': { title: '无人机足球', subtitle: '标准连续计时对抗赛' },
   '/learning': { title: '学习中心', subtitle: '进度总览与复盘建议' },
   '/teacher': { title: '教学总览', subtitle: '班级规模与教学准备状态' },
@@ -137,6 +138,34 @@ export function getRouteMeta(pathname: string) {
   return routeTitles[pathname];
 }
 
-const trainingRoutePaths = new Set(['/structure', '/components', '/circuit', '/assembly', '/fault', '/flight', '/scenarios', '/scenarios/crop-protection', '/scenarios/drone-football']);
+const trainingRoutePaths = new Set(['/structure', '/components', '/circuit', '/assembly', '/fault', '/flight', '/scenarios', '/scenarios/crop-protection', '/scenarios/surveying', '/scenarios/drone-football']);
+
+const fullBleedLabPaths = new Set([
+  '/structure',
+  '/components',
+  '/circuit',
+  '/assembly',
+  '/flight',
+  '/scenarios/crop-protection',
+  '/scenarios/surveying',
+]);
+
+const darkLabCanvasPaths = new Set([
+  '/',
+  '/scenarios',
+  '/structure',
+  '/components',
+  '/circuit',
+  '/assembly',
+  '/flight',
+  '/scenarios/crop-protection',
+  '/scenarios/surveying',
+]);
 
 export const isTrainingRoute = (pathname: string) => trainingRoutePaths.has(pathname);
+
+export const isFullBleedLabRoute = (pathname: string) => fullBleedLabPaths.has(pathname);
+
+export const isDarkLabCanvasRoute = (pathname: string) => darkLabCanvasPaths.has(pathname);
+
+export const isTeacherRoute = (pathname: string) => pathname.startsWith('/teacher');
