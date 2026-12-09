@@ -348,3 +348,12 @@ export function FeedbackBanner({
     </Panel>
   );
 }
+
+export {
+  LabOverlayBackdrop,
+  LabOverlayBody,
+  LabOverlayClose,
+  LabOverlayFooter,
+  LabOverlayHeader,
+  LabOverlaySurface,
+} from './LabOverlay';

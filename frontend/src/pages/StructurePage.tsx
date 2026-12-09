@@ -4,7 +4,17 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { ArrowsOut, BookOpenText, Check, Compass, Cube, CubeFocus, ListBullets, TreeStructure, X } from '@phosphor-icons/react';
 import { Button, EmptyState, ErrorState, IconButton, Inline, LoadingState, Panel, Stack, StatusBadge } from '@/components/ui/primitives';
-import { FeedbackBanner, TrainingHeader, WorkPanel } from '@/components/workbench';
+import {
+  FeedbackBanner,
+  LabOverlayBackdrop,
+  LabOverlayBody,
+  LabOverlayClose,
+  LabOverlayFooter,
+  LabOverlayHeader,
+  LabOverlaySurface,
+  TrainingHeader,
+  WorkPanel,
+} from '@/components/workbench';
 import { fetchModuleSnapshot } from '@/services/api';
 import { ComponentInspector } from '@/components/structure/ComponentInspector';
 import { CourseStageNav } from '@/components/structure/CourseStageNav';
@@ -135,7 +145,26 @@ const ViewButton = styled.button<{ $active: boolean }>`
     min-height: 44px;
   }
 `;
-const Choice = styled.button<{ $active: boolean }>`min-height: 56px; padding: 10px 12px; border: 1px solid ${({ theme, $active }) => $active ? theme.colors.accent : theme.colors.border}; border-radius: ${({ theme }) => theme.radii.sm}; background: ${({ theme, $active }) => $active ? theme.colors.accentSubtle : theme.colors.surface}; color: ${({ theme }) => theme.colors.text}; text-align: left; cursor: pointer;`;
+const Choice = styled.button<{ $active: boolean }>`
+  min-height: 56px;
+  padding: 10px 12px;
+  border: 1px solid
+    ${({ $active }) => ($active ? 'rgba(34, 211, 238, 0.65)' : 'rgba(148, 163, 184, 0.2)')};
+  border-radius: 10px;
+  background: ${({ $active }) =>
+    $active ? 'rgba(34, 211, 238, 0.14)' : 'rgba(15, 25, 41, 0.68)'};
+  color: ${({ $active }) => ($active ? '#f8fafc' : '#e2e8f0')};
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color ${({ theme }) => theme.transitions.fast},
+    background-color ${({ theme }) => theme.transitions.fast};
+
+  &:hover {
+    border-color: rgba(56, 189, 248, 0.5);
+    background: rgba(21, 34, 54, 0.85);
+  }
+`;
 const ComponentGrid = styled.div`display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: ${({ theme }) => theme.spacing[2]};`;
 const StandardCard = styled(Panel)`padding: 12px;`;
 const Workbench = styled.div`
@@ -283,60 +312,6 @@ const ToolButton = styled.button<{ $active: boolean }>`
     }
   }
 `;
-const OverlayBackdrop = styled.button`
-  position: fixed;
-  inset: ${({ theme }) => theme.sizes.trainingTopbar} 0 0;
-  z-index: ${({ theme }) => theme.zIndex.drawerBackdrop};
-  border: 0;
-  background: ${({ theme }) => theme.colors.overlay};
-  cursor: default;
-
-  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
-    inset: 0;
-  }
-`;
-const OverlaySurface = styled.aside<{ $dialog: boolean }>`
-  position: fixed;
-  z-index: ${({ theme }) => theme.zIndex.drawer};
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  background: ${({ theme }) => theme.colors.surface};
-  color: ${({ theme }) => theme.colors.text};
-  box-shadow: ${({ theme }) => theme.shadows.overlay};
-
-  ${({ $dialog, theme }) => $dialog
-    ? `
-      top: 50%;
-      left: 50%;
-      width: min(460px, calc(100vw - 32px));
-      max-height: calc(100dvh - 32px);
-      border: 1px solid ${theme.colors.border};
-      border-radius: ${theme.radii.md};
-      transform: translate(-50%, -50%);
-    `
-    : `
-      top: ${theme.sizes.trainingTopbar};
-      right: 0;
-      bottom: 0;
-      width: min(460px, calc(100vw - ${theme.sizes.sidebarCollapsed}));
-      border-left: 1px solid ${theme.colors.border};
-    `}
-
-  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
-    ${({ $dialog, theme }) => $dialog
-      ? ''
-      : `
-        top: auto;
-        left: 0;
-        width: 100%;
-        max-height: min(82dvh, 720px);
-        border-top: 1px solid ${theme.colors.border};
-        border-left: 0;
-        border-radius: ${theme.radii.md} ${theme.radii.md} 0 0;
-      `}
-  }
-`;
 const InspectorSurface = styled.aside<{ $side: 'left' | 'right' }>`
   position: absolute;
   top: 68px;
@@ -348,12 +323,12 @@ const InspectorSurface = styled.aside<{ $side: 'left' | 'right' }>`
   min-width: 0;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid rgba(102, 205, 235, 0.46);
-  border-radius: 8px;
-  background: linear-gradient(145deg, rgba(15, 42, 59, 0.98), rgba(7, 24, 37, 0.98));
-  color: ${({ theme }) => theme.colors.textInverse};
-  box-shadow: 0 18px 42px rgba(2, 12, 20, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(16px);
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  border-radius: 12px;
+  background: rgba(9, 17, 30, 0.94);
+  color: ${({ theme }) => theme.lab.text};
+  box-shadow: 0 20px 54px rgba(2, 6, 14, 0.65), inset 0 1px 0 rgba(103, 232, 249, 0.14);
+  backdrop-filter: blur(18px);
 
   @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
     top: 112px;
@@ -369,28 +344,21 @@ const OverlayHeader = styled.div<{ $floating?: boolean }>`
   align-items: center;
   justify-content: space-between;
   gap: ${({ theme }) => theme.spacing[3]};
-  padding: ${({ theme }) => theme.spacing[3]} ${({ theme }) => theme.spacing[4]};
-  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(56, 189, 248, 0.18);
+  background: rgba(14, 23, 38, 0.62);
 
-  ${({ $floating }) => $floating ? `
-    padding: 12px 14px;
-    border-bottom-color: rgba(125, 219, 241, 0.18);
+  button {
+    color: #dff8ff;
+  }
 
-    button {
-      color: #dff8ff;
-    }
-
-    button:hover:not(:disabled) {
-      background: rgba(126, 220, 242, 0.12);
-    }
-  ` : ''}
+  button:hover:not(:disabled) {
+    background: rgba(126, 220, 242, 0.12);
+  }
 
   strong {
-    font-size: ${({ $floating }) => $floating ? '14px' : '15px'};
-
-    ${({ $floating }) => $floating ? `
-      color: #8fe8ff;
-    ` : ''}
+    font-size: 14px;
+    color: #8fe8ff;
   }
 `;
 const OverlayClose = styled(IconButton)<{ $compact?: boolean }>`
@@ -401,20 +369,11 @@ const OverlayClose = styled(IconButton)<{ $compact?: boolean }>`
 const OverlayBody = styled.div<{ $floating?: boolean }>`
   min-height: 0;
   overflow: auto;
-  padding: ${({ theme }) => theme.spacing[4]};
-
-  ${({ $floating }) => $floating ? `
-    padding: 14px;
-    scrollbar-color: rgba(104, 211, 237, 0.42) transparent;
-  ` : ''}
+  padding: 14px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(56, 189, 248, 0.35) transparent;
 `;
-const DrawerFooter = styled.div`
-  display: flex;
-  gap: ${({ theme }) => theme.spacing[2]};
-  padding: ${({ theme }) => theme.spacing[3]} ${({ theme }) => theme.spacing[4]};
-  border-top: 1px solid ${({ theme }) => theme.colors.border};
-  background: ${({ theme }) => theme.colors.surfaceRaised};
-
+const DrawerFooter = styled(LabOverlayFooter)`
   & > button {
     flex: 1;
   }
@@ -424,12 +383,13 @@ const DirectoryHeading = styled.div`
 
   h2 {
     margin: 0;
-    font-size: 18px;
+    color: #f8fafc;
+    font-size: 17px;
   }
 
   p {
     margin: 6px 0 0;
-    color: ${({ theme }) => theme.colors.textMuted};
+    color: ${({ theme }) => theme.lab.textMuted};
     font-size: 13px;
     line-height: 1.6;
   }
@@ -443,14 +403,21 @@ const ResultSummary = styled.div`
     grid-template-columns: auto 1fr;
     gap: ${({ theme }) => theme.spacing[2]} ${({ theme }) => theme.spacing[4]};
     margin: 0;
+    padding: 12px 14px;
+    border: 1px solid rgba(56, 189, 248, 0.18);
+    border-radius: 10px;
+    background: rgba(6, 12, 22, 0.72);
   }
 
   dt {
-    color: ${({ theme }) => theme.colors.textMuted};
+    color: ${({ theme }) => theme.lab.textMuted};
+    font-size: 13px;
   }
 
   dd {
     margin: 0;
+    color: #67e8f9;
+    font-family: ${({ theme }) => theme.typography.mono};
     text-align: right;
     font-weight: 650;
   }
@@ -799,16 +766,17 @@ export default function StructurePage() {
 
       {overlayView && overlayView !== 'inspector' ? (
         <>
-          <OverlayBackdrop type="button" aria-label="关闭面板遮罩" onClick={closeOverlay} />
-          <OverlaySurface
+          <LabOverlayBackdrop type="button" aria-label="关闭面板遮罩" onClick={closeOverlay} />
+          <LabOverlaySurface
             ref={overlayRef}
             id="structure-workbench-overlay"
             $dialog={overlayView === 'result'}
+            $dialogWidth="460px"
             role="dialog"
             aria-modal="true"
             aria-labelledby="structure-overlay-title"
           >
-            <OverlayHeader>
+            <LabOverlayHeader>
               <strong id="structure-overlay-title">
                 {overlayView === 'task'
                   ? (mode === 'guided' ? `当前任务 · ${activeStage.shortTitle}` : '自由探索')
@@ -816,7 +784,7 @@ export default function StructurePage() {
                     ? '部件目录'
                     : '本次训练结果'}
               </strong>
-              <OverlayClose
+              <LabOverlayClose
                 ref={closeButtonRef}
                 type="button"
                 variant="ghost"
@@ -825,9 +793,9 @@ export default function StructurePage() {
                 onClick={closeOverlay}
               >
                 <X weight="bold" aria-hidden="true" />
-              </OverlayClose>
-            </OverlayHeader>
-            <OverlayBody>
+              </LabOverlayClose>
+            </LabOverlayHeader>
+            <LabOverlayBody>
               {overlayView === 'task' ? stageContent() : null}
               {overlayView === 'directory' ? (
                 <div>
@@ -879,7 +847,7 @@ export default function StructurePage() {
                   </p>
                 </ResultSummary>
               ) : null}
-            </OverlayBody>
+            </LabOverlayBody>
             {overlayView === 'task' && mode === 'guided' && activeStage.id !== 'assessment' ? (
               <DrawerFooter>
                 <Button type="button" disabled={!canCompleteStage} onClick={completeStage}>
@@ -887,7 +855,7 @@ export default function StructurePage() {
                 </Button>
               </DrawerFooter>
             ) : null}
-          </OverlaySurface>
+          </LabOverlaySurface>
         </>
       ) : null}
     </Page>

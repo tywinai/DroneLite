@@ -11,7 +11,16 @@ import {
   Stack,
   StatusBadge,
 } from '@/components/ui/primitives';
-import { FeedbackBanner, TrainingHeader } from '@/components/workbench';
+import {
+  FeedbackBanner,
+  LabOverlayBackdrop,
+  LabOverlayBody,
+  LabOverlayClose,
+  LabOverlayFooter,
+  LabOverlayHeader,
+  LabOverlaySurface,
+  TrainingHeader,
+} from '@/components/workbench';
 import { AssemblyScene3D } from '@/components/assembly/AssemblyScene3D';
 import {
   getNextPendingSlotId,
@@ -367,11 +376,13 @@ const PartMeta = styled.span`
 
 const SectionTitle = styled.h2`
   margin: 0;
-  font-size: 18px;
+  color: #f8fafc;
+  font-size: 17px;
+  font-weight: 700;
 `;
 const SectionText = styled.p`
   margin: ${({ theme }) => theme.spacing[1]} 0 0;
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.lab.textMuted};
   font-size: 13px;
   line-height: 1.6;
 `;
@@ -385,17 +396,26 @@ const StepList = styled.ol`
 `;
 
 const StepCard = styled.li<{ active: boolean; complete: boolean }>`
-  padding: ${({ theme }) => theme.spacing[3]};
+  padding: 12px 14px;
   border: 1px solid
-    ${({ theme, active, complete }) =>
-      complete ? theme.colors.success : active ? theme.colors.accent : theme.colors.border};
-  border-radius: ${({ theme }) => theme.radii.sm};
-  background: ${({ theme, active, complete }) =>
+    ${({ active, complete }) =>
+      complete
+        ? 'rgba(16, 185, 129, 0.42)'
+        : active
+          ? 'rgba(34, 211, 238, 0.56)'
+          : 'rgba(148, 163, 184, 0.18)'};
+  border-radius: 10px;
+  background: ${({ active, complete }) =>
     complete
-      ? theme.colors.successSubtle
+      ? 'rgba(16, 185, 129, 0.12)'
       : active
-        ? theme.colors.accentSubtle
-        : theme.colors.surface};
+        ? 'rgba(34, 211, 238, 0.14)'
+        : 'rgba(15, 25, 41, 0.65)'};
+
+  strong {
+    color: ${({ active, complete }) => (complete ? '#a7f3d0' : active ? '#67e8f9' : '#f1f5f9')};
+    font-size: 13px;
+  }
 `;
 
 const LogList = styled.ul`
@@ -407,105 +427,13 @@ const LogList = styled.ul`
 `;
 
 const LogItem = styled.li`
-  padding: ${({ theme }) => theme.spacing[3]};
+  padding: 10px 12px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
   border-radius: ${({ theme }) => theme.radii.sm};
-  background: ${({ theme }) => theme.colors.surfaceSubtle};
-  color: ${({ theme }) => theme.colors.textMuted};
+  background: rgba(15, 25, 41, 0.65);
+  color: #cbd5e1;
   font-size: 13px;
   line-height: 1.6;
-`;
-
-const OverlayBackdrop = styled.button`
-  position: fixed;
-  inset: ${({ theme }) => theme.sizes.trainingTopbar} 0 0;
-  z-index: ${({ theme }) => theme.zIndex.drawerBackdrop};
-  border: 0;
-  background: ${({ theme }) => theme.colors.overlay};
-  cursor: default;
-
-  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
-    inset: 0;
-  }
-`;
-
-const OverlaySurface = styled.aside<{ $dialog: boolean }>`
-  position: fixed;
-  z-index: ${({ theme }) => theme.zIndex.drawer};
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  background: ${({ theme }) => theme.colors.surface};
-  color: ${({ theme }) => theme.colors.text};
-  box-shadow: ${({ theme }) => theme.shadows.overlay};
-
-  ${({ $dialog, theme }) =>
-    $dialog
-      ? `
-      top: 50%;
-      left: 50%;
-      width: min(560px, calc(100vw - 32px));
-      max-height: calc(100dvh - 32px);
-      border: 1px solid ${theme.colors.border};
-      border-radius: ${theme.radii.md};
-      transform: translate(-50%, -50%);
-    `
-      : `
-      top: ${theme.sizes.trainingTopbar};
-      right: 0;
-      bottom: 0;
-      width: min(460px, calc(100vw - ${theme.sizes.sidebarCollapsed}));
-      border-left: 1px solid ${theme.colors.border};
-    `}
-
-  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
-    ${({ $dialog, theme }) =>
-      $dialog
-        ? ''
-        : `
-        top: auto;
-        left: 0;
-        width: 100%;
-        max-height: min(82dvh, 720px);
-        border-top: 1px solid ${theme.colors.border};
-        border-left: 0;
-        border-radius: ${theme.radii.md} ${theme.radii.md} 0 0;
-      `}
-  }
-`;
-
-const OverlayHeader = styled.div`
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: ${({ theme }) => theme.spacing[3]};
-  padding: ${({ theme }) => theme.spacing[3]} ${({ theme }) => theme.spacing[4]};
-  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
-
-  strong {
-    font-size: 15px;
-  }
-`;
-
-const OverlayClose = styled(IconButton)`
-  width: 36px;
-  height: 36px;
-  min-height: 36px;
-`;
-
-const OverlayBody = styled.div`
-  min-height: 0;
-  overflow: auto;
-  padding: ${({ theme }) => theme.spacing[4]};
-`;
-
-const OverlayFooter = styled.div`
-  display: flex;
-  justify-content: flex-end;
-  gap: ${({ theme }) => theme.spacing[2]};
-  padding: ${({ theme }) => theme.spacing[3]} ${({ theme }) => theme.spacing[4]};
-  border-top: 1px solid ${({ theme }) => theme.colors.border};
-  background: ${({ theme }) => theme.colors.surfaceRaised};
 `;
 
 function InventoryPart({
@@ -979,16 +907,21 @@ const AssemblyPage = () => {
 
           {activeOverlay ? (
             <>
-              <OverlayBackdrop type="button" aria-label="关闭工作台面板" onClick={closeOverlay} />
-              <OverlaySurface
+              <LabOverlayBackdrop
+                type="button"
+                aria-label="关闭工作台面板"
+                onClick={closeOverlay}
+              />
+              <LabOverlaySurface
                 ref={overlayRef}
                 id="assembly-workbench-overlay"
                 $dialog={activeOverlay === 'result'}
+                $dialogWidth="560px"
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="assembly-overlay-title"
               >
-                <OverlayHeader>
+                <LabOverlayHeader>
                   <strong id="assembly-overlay-title">
                     {activeOverlay === 'steps'
                       ? '工艺步骤'
@@ -996,7 +929,7 @@ const AssemblyPage = () => {
                         ? '操作记录'
                         : '装配完成'}
                   </strong>
-                  <OverlayClose
+                  <LabOverlayClose
                     type="button"
                     variant="ghost"
                     aria-label="关闭工作台面板"
@@ -1004,10 +937,10 @@ const AssemblyPage = () => {
                     onClick={closeOverlay}
                   >
                     <X weight="bold" aria-hidden="true" />
-                  </OverlayClose>
-                </OverlayHeader>
+                  </LabOverlayClose>
+                </LabOverlayHeader>
 
-                <OverlayBody>
+                <LabOverlayBody>
                   {activeOverlay === 'steps' ? (
                     <Stack gap={3}>
                       <div>
@@ -1091,19 +1024,19 @@ const AssemblyPage = () => {
                       </StepList>
                     </Stack>
                   ) : null}
-                </OverlayBody>
+                </LabOverlayBody>
 
                 {activeOverlay === 'result' ? (
-                  <OverlayFooter>
+                  <LabOverlayFooter>
                     <Button type="button" variant="secondary" onClick={closeOverlay}>
                       关闭查看模型
                     </Button>
                     <Button type="button" onClick={resetAssembly}>
                       重新开始
                     </Button>
-                  </OverlayFooter>
+                  </LabOverlayFooter>
                 ) : null}
-              </OverlaySurface>
+              </LabOverlaySurface>
             </>
           ) : null}
         </>

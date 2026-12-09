@@ -31,17 +31,22 @@ const FieldGrid = styled.div`
 const Field = styled.label`
   display: grid;
   gap: 6px;
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.lab.textMuted};
   font-size: 13px;
 
   select {
     min-height: 44px;
     padding: 0 12px;
-    border: 1px solid ${({ theme }) => theme.colors.borderStrong};
+    border: 1px solid rgba(148, 163, 184, 0.28);
     border-radius: ${({ theme }) => theme.radii.sm};
-    background: ${({ theme }) => theme.colors.surface};
-    color: ${({ theme }) => theme.colors.text};
+    background: rgba(15, 25, 41, 0.86);
+    color: #f1f5f9;
     font: inherit;
+
+    option {
+      background: #0e1726;
+      color: #f1f5f9;
+    }
   }
 `;
 
@@ -72,7 +77,7 @@ export function BriefingPanel({
           <h2 id="crop-briefing-title" style={{ margin: 0, fontSize: 20 }}>
             1. 任务简报与作业参数
           </h2>
-          <p style={{ margin: '8px 0 0', color: '#5e7180', lineHeight: 1.65 }}>
+          <p style={{ margin: '8px 0 0', color: '#94a3b8', lineHeight: 1.65 }}>
             田块 800 m²（约 1.2
             亩），规划蛇形航线。先根据药液、航速和航线间距核对剂量，再进入起飞前检查。
           </p>
@@ -189,7 +194,7 @@ export function BriefingPanel({
             <span>预计中途加药</span>
           </Metric>
         </Metrics>
-        <p style={{ margin: 0, color: '#5e7180', fontSize: 13 }}>
+        <p style={{ margin: 0, color: '#94a3b8', fontSize: 13 }}>
           亩用量 = 流量 × 666.67 ÷（速度 × 喷幅 ×（1 − 重叠率）× 60）。
         </p>
         <Button onClick={() => onConfirm(draft)}>确认参数，进入起飞前检查</Button>

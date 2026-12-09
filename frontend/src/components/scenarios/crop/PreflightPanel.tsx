@@ -12,21 +12,27 @@ export const PREFLIGHT_CHECKS = [
   { id: 'area', label: '作业区人员已疏散，地头起降点保持净空' },
 ] as const;
 
-const Check = styled.label`
+const Check = styled.label<{ $checked?: boolean }>`
   display: grid;
   grid-template-columns: 22px minmax(0, 1fr);
   gap: 10px;
   align-items: start;
-  padding: 10px 12px;
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: ${({ theme }) => theme.radii.sm};
-  background: ${({ theme }) => theme.colors.surfaceSubtle};
+  padding: 11px 13px;
+  border: 1px solid
+    ${({ $checked }) =>
+      $checked ? 'rgba(16, 185, 129, 0.45)' : 'rgba(148, 163, 184, 0.2)'};
+  border-radius: 10px;
+  background: ${({ $checked }) =>
+    $checked ? 'rgba(16, 185, 129, 0.12)' : 'rgba(15, 25, 41, 0.68)'};
+  color: ${({ $checked }) => ($checked ? '#f8fafc' : '#cbd5e1')};
   line-height: 1.5;
+  cursor: pointer;
 
   input {
     width: 18px;
     height: 18px;
     margin-top: 2px;
+    accent-color: #10b981;
   }
 `;
 
@@ -45,13 +51,13 @@ export function PreflightPanel({ onComplete }: { onComplete: () => void }) {
           <h2 id="crop-preflight-title" style={{ margin: 0, fontSize: 20 }}>
             2. 起飞前检查
           </h2>
-          <p style={{ margin: '8px 0 0', color: '#5e7180', lineHeight: 1.65 }}>
+          <p style={{ margin: '8px 0 0', color: '#94a3b8', lineHeight: 1.65 }}>
             必须逐项实检，不允许用“一键通过”替代。全部确认后才能解锁并起飞。
           </p>
         </div>
         <Stack gap={2}>
           {PREFLIGHT_CHECKS.map((item) => (
-            <Check key={item.id}>
+            <Check key={item.id} $checked={checked.has(item.id)}>
               <input
                 type="checkbox"
                 checked={checked.has(item.id)}
@@ -68,7 +74,7 @@ export function PreflightPanel({ onComplete }: { onComplete: () => void }) {
             </Check>
           ))}
         </Stack>
-        <p role="status" style={{ margin: 0, color: complete ? '#28794f' : '#9b6215' }}>
+        <p role="status" style={{ margin: 0, color: complete ? '#6ee7b7' : '#fcd34d' }}>
           {complete
             ? '检查完成，可以解锁起飞。'
             : `尚有 ${incomplete.length} 项未确认，解锁起飞已禁用。`}

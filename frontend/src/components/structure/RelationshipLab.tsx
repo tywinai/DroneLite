@@ -5,8 +5,26 @@ import { FeedbackBanner } from '@/components/workbench';
 import type { LearningTask } from './model';
 import { checkTask, sourceLabels } from './model';
 
-const Option = styled.label`display: flex; gap: 10px; min-height: 48px; align-items: center; padding: 10px 12px; border: 1px solid ${({ theme }) => theme.colors.border}; border-radius: ${({ theme }) => theme.radii.sm}; cursor: pointer;`;
-const TaskCard = styled.section`padding: 16px; border: 1px solid ${({ theme }) => theme.colors.border}; border-radius: ${({ theme }) => theme.radii.md};`;
+const Option = styled.label`
+  display: flex; gap: 10px; min-height: 48px; align-items: center; padding: 10px 12px; border: 1px solid ${({ theme }) => theme.colors.border}; border-radius: ${({ theme }) => theme.radii.sm}; cursor: pointer;
+
+  [data-lab-overlay] & {
+    border-color: rgba(148, 163, 184, 0.22);
+    border-radius: 8px;
+    background: rgba(6, 12, 22, 0.56);
+    color: #e2e8f0;
+    input { accent-color: #22d3ee; }
+  }
+`;
+const TaskCard = styled.section`
+  padding: 16px; border: 1px solid ${({ theme }) => theme.colors.border}; border-radius: ${({ theme }) => theme.radii.md};
+
+  [data-lab-overlay] & {
+    border-color: rgba(56, 189, 248, 0.22);
+    background: rgba(15, 25, 41, 0.62);
+    color: #f1f5f9;
+  }
+`;
 export function RelationshipLab({ tasks, completedIds, onComplete }: { tasks: LearningTask[]; completedIds: Set<string>; onComplete: (id: string) => void }) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [feedbackId, setFeedbackId] = useState<string | null>(null);

@@ -52,7 +52,7 @@ export function SummaryPanel({
           <h2 id="crop-summary-title" style={{ margin: '10px 0 0', fontSize: 22 }}>
             4. 作业总结
           </h2>
-          <p style={{ margin: '8px 0 0', color: '#5e7180' }}>
+          <p style={{ margin: '8px 0 0', color: '#94a3b8' }}>
             结果仅用于本次教学复盘，不写入训练进度或学习记录。
           </p>
         </div>
@@ -119,12 +119,24 @@ export function SummaryPanel({
                 style={{
                   padding: '10px 12px',
                   borderRadius: 8,
+                  border:
+                    item.severity === 'good'
+                      ? '1px solid rgba(16, 185, 129, 0.36)'
+                      : item.severity === 'bad'
+                        ? '1px solid rgba(244, 63, 94, 0.36)'
+                        : '1px solid rgba(245, 158, 11, 0.36)',
                   background:
                     item.severity === 'good'
-                      ? '#eaf7ef'
+                      ? 'rgba(16, 185, 129, 0.12)'
                       : item.severity === 'bad'
-                        ? '#fff0ee'
-                        : '#fff7e7',
+                        ? 'rgba(244, 63, 94, 0.12)'
+                        : 'rgba(245, 158, 11, 0.12)',
+                  color:
+                    item.severity === 'good'
+                      ? '#a7f3d0'
+                      : item.severity === 'bad'
+                        ? '#fda4af'
+                        : '#fcd34d',
                   lineHeight: 1.55,
                 }}
               >

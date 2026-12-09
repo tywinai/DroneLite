@@ -2,6 +2,13 @@ import { type ReactNode } from 'react';
 import styled from '@emotion/styled';
 import { CheckCircle, ClipboardText, X } from '@phosphor-icons/react';
 import { Button, Inline, Metric, Panel, Stack, StatusBadge } from '@/components/ui/primitives';
+import {
+  LabOverlayBackdrop,
+  LabOverlayBody,
+  LabOverlayClose,
+  LabOverlayHeader,
+  LabOverlaySurface,
+} from '@/components/workbench';
 import { CropMinimap } from './CropMinimap';
 import { BriefingPanel } from './BriefingPanel';
 import { PreflightPanel } from './PreflightPanel';
@@ -15,73 +22,9 @@ import type { CropParams } from './params';
 export type CropDrawerView = 'sop' | 'records';
 export type CropOverlayView = 'briefing' | 'preflight' | 'summary';
 
-const Backdrop = styled.button`
-  position: fixed;
-  inset: ${({ theme }) => theme.sizes.trainingTopbar} 0 0;
-  z-index: ${({ theme }) => theme.zIndex.drawerBackdrop};
-  border: 0;
-  background: ${({ theme }) => theme.colors.overlay};
-
-  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
-    inset: 0;
-  }
-`;
-
-const Surface = styled.aside<{ $drawer: boolean }>`
-  position: fixed;
-  z-index: ${({ theme }) => theme.zIndex.drawer};
-  top: ${({ theme }) => theme.sizes.trainingTopbar};
-  right: 0;
-  bottom: 0;
-  display: flex;
-  width: min(${({ $drawer }) => ($drawer ? '460px' : '620px')}, calc(100vw - 24px));
-  flex-direction: column;
-  overflow: hidden;
-  background: ${({ theme }) => theme.colors.surface};
-  color: ${({ theme }) => theme.colors.text};
-  box-shadow: ${({ theme }) => theme.shadows.overlay};
-
-  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
-    top: auto;
-    right: 0;
-    bottom: 0;
-    width: 100%;
-    max-height: min(760px, calc(100dvh - 76px));
-    border-radius: ${({ theme }) => theme.radii.lg} ${({ theme }) => theme.radii.lg} 0 0;
-  }
-`;
-
-const Header = styled.div`
-  display: flex;
-  min-height: 62px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 16px;
-  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
-
-  h2 {
-    margin: 0;
-    font-size: 17px;
-  }
-
-  p {
-    margin: 4px 0 0;
-    color: ${({ theme }) => theme.colors.textMuted};
-    font-size: 12px;
-  }
-`;
-
-const Body = styled.div`
-  min-height: 0;
-  flex: 1;
-  overflow: auto;
-  padding: 16px;
-`;
-
 const StageList = styled.ol`
   display: grid;
-  gap: 5px;
+  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -93,11 +36,21 @@ const Stage = styled.li<{ $active: boolean; $done: boolean }>`
   align-items: center;
   gap: 9px;
   min-height: 44px;
-  padding: 7px 9px;
-  border: 1px solid ${({ theme, $active }) => ($active ? theme.colors.accent : theme.colors.border)};
-  border-radius: ${({ theme }) => theme.radii.sm};
-  background: ${({ theme, $active }) =>
-    $active ? theme.colors.accentSubtle : theme.colors.surfaceRaised};
+  padding: 8px 10px;
+  border: 1px solid
+    ${({ $active, $done }) =>
+      $done
+        ? 'rgba(16, 185, 129, 0.42)'
+        : $active
+          ? 'rgba(34, 211, 238, 0.56)'
+          : 'rgba(148, 163, 184, 0.18)'};
+  border-radius: 10px;
+  background: ${({ $active, $done }) =>
+    $done
+      ? 'rgba(16, 185, 129, 0.12)'
+      : $active
+        ? 'rgba(34, 211, 238, 0.14)'
+        : 'rgba(15, 25, 41, 0.65)'};
 
   > span:first-child {
     display: grid;
@@ -105,20 +58,21 @@ const Stage = styled.li<{ $active: boolean; $done: boolean }>`
     height: 22px;
     place-items: center;
     border-radius: 50%;
-    background: ${({ theme, $done }) =>
-      $done ? theme.colors.successSubtle : theme.colors.surfaceSubtle};
-    color: ${({ theme, $done }) => ($done ? theme.colors.success : theme.colors.textMuted)};
+    background: ${({ $done }) =>
+      $done ? 'rgba(16, 185, 129, 0.2)' : 'rgba(148, 163, 184, 0.16)'};
+    color: ${({ $done }) => ($done ? '#6ee7b7' : '#cbd5e1')};
     font-size: 11px;
     font-weight: 800;
   }
 
   strong {
+    color: ${({ $active, $done }) => ($done ? '#a7f3d0' : $active ? '#67e8f9' : '#f1f5f9')};
     font-size: 12px;
   }
   small {
     display: block;
     margin-top: 2px;
-    color: ${({ theme }) => theme.colors.textMuted};
+    color: ${({ theme }) => theme.lab.textMuted};
     font-size: 11px;
   }
 `;
@@ -138,7 +92,7 @@ const LogList = styled.ol`
   gap: 6px;
   margin: 0;
   padding-left: 20px;
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.lab.textMuted};
   font-size: 12px;
   line-height: 1.5;
 `;
@@ -171,19 +125,31 @@ function OverlayFrame({
 }) {
   return (
     <>
-      <Backdrop type="button" aria-label="关闭植保工作台面板" onClick={onClose} />
-      <Surface $drawer={drawer} role="dialog" aria-modal="true" aria-label={title}>
-        <Header>
+      <LabOverlayBackdrop type="button" aria-label="关闭植保工作台面板" onClick={onClose} />
+      <LabOverlaySurface
+        $dialog={!drawer}
+        $dialogWidth="680px"
+        $drawerWidth="460px"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+      >
+        <LabOverlayHeader>
           <div>
             <h2>{title}</h2>
             <p>{subtitle}</p>
           </div>
-          <Button variant="ghost" aria-label={`关闭${title}`} onClick={onClose}>
-            <X size={19} />
-          </Button>
-        </Header>
-        <Body>{children}</Body>
-      </Surface>
+          <LabOverlayClose
+            type="button"
+            variant="ghost"
+            aria-label={`关闭${title}`}
+            onClick={onClose}
+          >
+            <X size={18} weight="bold" aria-hidden="true" />
+          </LabOverlayClose>
+        </LabOverlayHeader>
+        <LabOverlayBody>{children}</LabOverlayBody>
+      </LabOverlaySurface>
     </>
   );
 }

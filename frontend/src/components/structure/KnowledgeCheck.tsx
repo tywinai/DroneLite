@@ -3,7 +3,19 @@ import { Button, Stack } from '@/components/ui/primitives';
 import { FeedbackBanner } from '@/components/workbench';
 import type { AssessmentQuestion, AssessmentResult, CourseStage } from './model';
 
-const Question = styled.fieldset`margin: 0; padding: 14px; border: 1px solid ${({ theme }) => theme.colors.border}; border-radius: ${({ theme }) => theme.radii.sm}; legend { padding: 0 6px; font-weight: 700; }`;
+const Question = styled.fieldset`
+  margin: 0; padding: 14px; border: 1px solid ${({ theme }) => theme.colors.border}; border-radius: ${({ theme }) => theme.radii.sm};
+  legend { padding: 0 6px; font-weight: 700; }
+
+  [data-lab-overlay] & {
+    border-color: rgba(56, 189, 248, 0.22);
+    border-radius: 10px;
+    background: rgba(15, 25, 41, 0.62);
+    color: #f1f5f9;
+    legend { color: #f8fafc; }
+    input { accent-color: #22d3ee; }
+  }
+`;
 const Option = styled.label`display: flex; min-height: 44px; align-items: center; gap: 10px; cursor: pointer;`;
 export function KnowledgeCheck({ questions, stages, answers, result, onAnswer, onSubmit, onRetry }: { questions: AssessmentQuestion[]; stages: CourseStage[]; answers: Record<string, string>; result: AssessmentResult | null; onAnswer: (id: string, optionId: string) => void; onSubmit: () => void; onRetry: () => void }) {
   const reviewNames = result?.reviewStageIds.map((id) => stages.find((stage) => stage.id === id)?.shortTitle).filter(Boolean).join('、');

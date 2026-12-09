@@ -71,7 +71,16 @@ import {
   Stack,
   StatusBadge,
 } from '@/components/ui/primitives';
-import { FeedbackBanner, TrainingHeader } from '@/components/workbench';
+import {
+  FeedbackBanner,
+  LabOverlayBackdrop,
+  LabOverlayBody,
+  LabOverlayClose,
+  LabOverlayFooter,
+  LabOverlayHeader,
+  LabOverlaySurface,
+  TrainingHeader,
+} from '@/components/workbench';
 import { fetchModuleSnapshot } from '@/services/api';
 import { TrainingSessionPanel } from '@/features/training/TrainingSessionPanel';
 import {
@@ -346,13 +355,15 @@ const ActionDock = styled.div`
 
 const SectionTitle = styled.h2`
   margin: 0;
+  color: #f8fafc;
   font-size: 17px;
+  font-weight: 700;
   line-height: 1.3;
 `;
 
 const SectionText = styled.p`
   margin: ${({ theme }) => theme.spacing[1]} 0 0;
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.lab.textMuted};
   font-size: 13px;
   line-height: 1.6;
 `;
@@ -360,57 +371,58 @@ const SectionText = styled.p`
 const Checklist = styled.div`
   display: grid;
   gap: ${({ theme }) => theme.spacing[3]};
-  margin-top: ${({ theme }) => theme.spacing[5]};
+  margin-top: ${({ theme }) => theme.spacing[4]};
 `;
 
 const ChecklistRow = styled.label`
   position: relative;
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
-  gap: ${({ theme }) => theme.spacing[4]};
-  padding: ${({ theme }) => theme.spacing[4]} ${({ theme }) => theme.spacing[5]};
-  border: 2px solid ${({ theme }) => theme.colors.border};
-  border-radius: 12px;
-  background: ${({ theme }) => theme.colors.surface};
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: ${({ theme }) => theme.spacing[3]};
+  padding: 13px 15px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 10px;
+  background: rgba(15, 25, 41, 0.68);
   cursor: pointer;
-  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  transition:
+    border-color ${({ theme }) => theme.transitions.fast},
+    background-color ${({ theme }) => theme.transitions.fast},
+    transform ${({ theme }) => theme.transitions.fast};
 
   &:hover {
-    border-color: ${({ theme }) => theme.colors.accent};
-    background: ${({ theme }) => theme.colors.surfaceRaised};
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    border-color: rgba(56, 189, 248, 0.48);
+    background: rgba(21, 34, 54, 0.85);
     transform: translateY(-1px);
   }
 
   &:has(input:checked) {
-    border-color: ${({ theme }) => theme.colors.success};
-    background: linear-gradient(135deg, ${({ theme }) => theme.colors.successSubtle} 0%, ${({ theme }) => theme.colors.surface} 100%);
+    border-color: rgba(16, 185, 129, 0.48);
+    background: rgba(16, 185, 129, 0.12);
   }
 
   input {
-    width: 24px;
-    height: 24px;
-    margin: 0;
-    border: 2px solid ${({ theme }) => theme.colors.borderStrong};
+    width: 22px;
+    height: 22px;
+    margin: 2px 0 0;
+    border: 2px solid rgba(148, 163, 184, 0.42);
     border-radius: 6px;
     cursor: pointer;
     appearance: none;
-    background: ${({ theme }) => theme.colors.surface};
+    background: rgba(6, 12, 22, 0.72);
     transition: all 0.2s ease;
     flex-shrink: 0;
 
     &:checked {
-      border-color: ${({ theme }) => theme.colors.success};
-      background: ${({ theme }) => theme.colors.success};
+      border-color: ${({ theme }) => theme.lab.emerald};
+      background: ${({ theme }) => theme.lab.emerald};
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'%3E%3C/polyline%3E%3C/svg%3E");
       background-position: center;
       background-repeat: no-repeat;
-      background-size: 18px;
+      background-size: 16px;
     }
 
     &:focus-visible {
-      outline: 3px solid ${({ theme }) => theme.colors.focusRing};
+      outline: 3px solid ${({ theme }) => theme.lab.accent};
       outline-offset: 2px;
     }
 
@@ -423,19 +435,19 @@ const ChecklistRow = styled.label`
 
 const ChecklistCopy = styled.span`
   display: grid;
-  gap: 6px;
+  gap: 4px;
 
   strong {
-    color: ${({ theme }) => theme.colors.text};
-    font-size: 15px;
-    font-weight: 600;
+    color: #f8fafc;
+    font-size: 14px;
+    font-weight: 650;
     line-height: 1.4;
   }
 
   span {
-    color: ${({ theme }) => theme.colors.textMuted};
-    font-size: 13px;
-    line-height: 1.6;
+    color: ${({ theme }) => theme.lab.textMuted};
+    font-size: 12px;
+    line-height: 1.55;
   }
 `;
 
@@ -731,99 +743,6 @@ const FeedbackCard = styled.div<{ $twin: boolean }>`
     width: calc(100% - 24px);
     bottom: ${({ $twin }) => ($twin ? '112px' : '64px')};
   }
-`;
-
-const OverlayBackdrop = styled.button`
-  position: fixed;
-  inset: ${({ theme }) => theme.sizes.trainingTopbar} 0 0;
-  z-index: ${({ theme }) => theme.zIndex.drawerBackdrop};
-  border: 0;
-  background: ${({ theme }) => theme.colors.overlay};
-  cursor: default;
-
-  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
-    inset: 0;
-  }
-`;
-
-const OverlaySurface = styled.aside<{ $dialog: boolean }>`
-  position: fixed;
-  z-index: ${({ theme }) => theme.zIndex.drawer};
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  background: ${({ theme }) => theme.colors.surface};
-  color: ${({ theme }) => theme.colors.text};
-  box-shadow: ${({ theme }) => theme.shadows.overlay};
-
-  ${({ $dialog, theme }) =>
-    $dialog
-      ? `
-      top: 50%;
-      left: 50%;
-      width: min(560px, calc(100vw - 32px));
-      max-height: calc(100dvh - 32px);
-      border: 1px solid ${theme.colors.border};
-      border-radius: ${theme.radii.md};
-      transform: translate(-50%, -50%);
-    `
-      : `
-      top: ${theme.sizes.trainingTopbar};
-      right: 0;
-      bottom: 0;
-      width: min(430px, calc(100vw - ${theme.sizes.sidebarCollapsed}));
-      border-left: 1px solid ${theme.colors.border};
-    `}
-
-  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
-    ${({ $dialog, theme }) =>
-      $dialog
-        ? ''
-        : `
-        top: auto;
-        left: 0;
-        width: 100%;
-        max-height: min(82dvh, 720px);
-        border-top: 1px solid ${theme.colors.border};
-        border-left: 0;
-        border-radius: ${theme.radii.md} ${theme.radii.md} 0 0;
-      `}
-  }
-`;
-
-const OverlayHeader = styled.div`
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: ${({ theme }) => theme.spacing[3]};
-  padding: ${({ theme }) => theme.spacing[3]} ${({ theme }) => theme.spacing[4]};
-  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
-
-  strong {
-    font-size: 15px;
-  }
-`;
-
-const OverlayClose = styled(IconButton)`
-  width: 36px;
-  height: 36px;
-  min-height: 36px;
-`;
-
-const OverlayBody = styled.div`
-  min-height: 0;
-  overflow: auto;
-  padding: ${({ theme }) => theme.spacing[4]};
-`;
-
-const OverlayFooter = styled.div`
-  display: flex;
-  justify-content: flex-end;
-  gap: ${({ theme }) => theme.spacing[2]};
-  padding: ${({ theme }) => theme.spacing[3]} ${({ theme }) => theme.spacing[4]};
-  border-top: 1px solid ${({ theme }) => theme.colors.border};
-  background: ${({ theme }) => theme.colors.surfaceRaised};
 `;
 
 type DeviceKind = 'pdb' | 'esc' | 'fc' | 'power' | 'battery' | 'receiver' | 'gps';
@@ -2417,7 +2336,7 @@ const TwinConnector = styled.span<{ $tone: string; $used: boolean }>`
 const TaskList = styled.div`
   display: grid;
   overflow-y: auto;
-  border-top: 1px solid ${({ theme }) => theme.colors.border};
+  border-top: 1px solid rgba(56, 189, 248, 0.16);
   scrollbar-width: thin;
 `;
 
@@ -2426,9 +2345,13 @@ const TaskRow = styled.div`
   grid-template-columns: 24px minmax(0, 1fr);
   gap: ${({ theme }) => theme.spacing[2]};
   padding: ${({ theme }) => theme.spacing[3]} 0;
-  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+  border-bottom: 1px solid rgba(148, 163, 184, 0.14);
   font-size: 13px;
   line-height: 1.5;
+
+  strong {
+    color: #f1f5f9;
+  }
 `;
 
 const TaskState = styled.span<{ $done: boolean }>`
@@ -2438,15 +2361,16 @@ const TaskState = styled.span<{ $done: boolean }>`
   align-items: center;
   justify-content: center;
   border: 1px solid
-    ${({ theme, $done }) => ($done ? theme.colors.success : theme.colors.borderStrong)};
+    ${({ $done }) => ($done ? 'rgba(16, 185, 129, 0.5)' : 'rgba(148, 163, 184, 0.28)')};
   border-radius: ${({ theme }) => theme.radii.full};
-  background: ${({ theme, $done }) => ($done ? theme.colors.successSubtle : theme.colors.surface)};
-  color: ${({ theme, $done }) => ($done ? theme.colors.success : theme.colors.textMuted)};
+  background: ${({ $done }) => ($done ? 'rgba(16, 185, 129, 0.16)' : 'rgba(15, 25, 41, 0.72)')};
+  color: ${({ $done }) => ($done ? '#6ee7b7' : '#94a3b8')};
 `;
 
 const FieldLabel = styled.label`
   display: grid;
   gap: ${({ theme }) => theme.spacing[2]};
+  color: #cbd5e1;
   font-size: 13px;
   font-weight: 650;
 `;
@@ -2455,14 +2379,19 @@ const Select = styled.select`
   width: 100%;
   min-height: 44px;
   padding: 0 ${({ theme }) => theme.spacing[3]};
-  border: 1px solid ${({ theme }) => theme.colors.borderStrong};
+  border: 1px solid rgba(148, 163, 184, 0.28);
   border-radius: ${({ theme }) => theme.radii.sm};
-  background: ${({ theme }) => theme.colors.surface};
-  color: ${({ theme }) => theme.colors.text};
+  background: rgba(15, 25, 41, 0.86);
+  color: #f1f5f9;
   font: inherit;
 
+  option {
+    background: #0e1726;
+    color: #f1f5f9;
+  }
+
   &:focus-visible {
-    outline: 3px solid ${({ theme }) => theme.colors.focusRing};
+    outline: 3px solid ${({ theme }) => theme.lab.accent};
     outline-offset: 1px;
   }
 `;
@@ -2479,19 +2408,20 @@ const LegendItem = styled.div`
   grid-template-columns: 14px minmax(0, 1fr);
   align-items: center;
   gap: ${({ theme }) => theme.spacing[2]};
-  padding: ${({ theme }) => theme.spacing[2]};
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: ${({ theme }) => theme.radii.xs};
-  background: ${({ theme }) => theme.colors.surfaceRaised};
+  padding: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.18);
+  border-radius: ${({ theme }) => theme.radii.sm};
+  background: rgba(15, 25, 41, 0.68);
   font-size: 11px;
 
   strong {
     display: block;
+    color: #f1f5f9;
     overflow-wrap: anywhere;
   }
 
   small {
-    color: ${({ theme }) => theme.colors.textMuted};
+    color: ${({ theme }) => theme.lab.textMuted};
   }
 `;
 
@@ -2521,11 +2451,16 @@ const CompletionItem = styled.div`
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr);
   gap: ${({ theme }) => theme.spacing[2]};
-  padding: ${({ theme }) => theme.spacing[3]};
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: ${({ theme }) => theme.radii.sm};
-  background: ${({ theme }) => theme.colors.successSubtle};
+  padding: 12px;
+  border: 1px solid rgba(16, 185, 129, 0.38);
+  border-radius: 10px;
+  background: rgba(16, 185, 129, 0.12);
+  color: #cbd5e1;
   font-size: 13px;
+
+  strong {
+    color: #f8fafc;
+  }
 `;
 
 interface WiringNodeData {
@@ -4101,11 +4036,11 @@ function CircuitTraining({
       {activeOverlay ? (
         <>
           {activeOverlay === 'safety' ? (
-            <OverlayBackdrop as="div" aria-hidden="true" />
+            <LabOverlayBackdrop as="div" aria-hidden="true" />
           ) : (
-            <OverlayBackdrop type="button" aria-label="关闭工作台面板" onClick={closeOverlay} />
+            <LabOverlayBackdrop type="button" aria-label="关闭工作台面板" onClick={closeOverlay} />
           )}
-          <OverlaySurface
+          <LabOverlaySurface
             ref={overlayRef}
             id="circuit-workbench-overlay"
             $dialog={
@@ -4113,11 +4048,13 @@ function CircuitTraining({
               activeOverlay === 'inspection' ||
               activeOverlay === 'result'
             }
+            $dialogWidth="560px"
+            $drawerWidth="430px"
             role="dialog"
             aria-modal="true"
             aria-labelledby="circuit-overlay-title"
           >
-            <OverlayHeader>
+            <LabOverlayHeader>
               <strong id="circuit-overlay-title">
                 {activeOverlay === 'safety'
                   ? '安全隔离检查'
@@ -4132,7 +4069,7 @@ function CircuitTraining({
                           : '图例与说明'}
               </strong>
               {activeOverlay !== 'safety' ? (
-                <OverlayClose
+                <LabOverlayClose
                   type="button"
                   variant="ghost"
                   aria-label="关闭工作台面板"
@@ -4140,11 +4077,11 @@ function CircuitTraining({
                   onClick={closeOverlay}
                 >
                   <X weight="bold" aria-hidden="true" />
-                </OverlayClose>
+                </LabOverlayClose>
               ) : null}
-            </OverlayHeader>
+            </LabOverlayHeader>
 
-            <OverlayBody>
+            <LabOverlayBody>
               {activeOverlay === 'safety' || activeOverlay === 'inspection' ? (
                 <div>
                   <SectionTitle>{activeStage.title}</SectionTitle>
@@ -4200,7 +4137,7 @@ function CircuitTraining({
                         </TaskState>
                         <div>
                           <strong>{rule.instruction}</strong>
-                          <div style={{ color: '#5e7180', marginTop: 3 }}>{rule.verification}</div>
+                          <div style={{ color: '#94a3b8', marginTop: 3 }}>{rule.verification}</div>
                         </div>
                       </TaskRow>
                     ))}
@@ -4215,7 +4152,7 @@ function CircuitTraining({
                         </TaskState>
                         <div>
                           <strong>{item.label}</strong>
-                          <div style={{ color: '#5e7180', marginTop: 3 }}>{item.detail}</div>
+                          <div style={{ color: '#94a3b8', marginTop: 3 }}>{item.detail}</div>
                         </div>
                       </TaskRow>
                     ))}
@@ -4330,10 +4267,10 @@ function CircuitTraining({
                   </CompletionGrid>
                 </Stack>
               ) : null}
-            </OverlayBody>
+            </LabOverlayBody>
 
             {activeOverlay === 'safety' ? (
-              <OverlayFooter>
+              <LabOverlayFooter>
                 <Button
                   type="button"
                   disabled={!stageComplete}
@@ -4341,10 +4278,10 @@ function CircuitTraining({
                 >
                   确认安全状态并开始布线
                 </Button>
-              </OverlayFooter>
+              </LabOverlayFooter>
             ) : null}
             {activeOverlay === 'inspection' ? (
-              <OverlayFooter>
+              <LabOverlayFooter>
                 <Button type="button" variant="secondary" onClick={() => changeMode('wiring')}>
                   返回布线
                 </Button>
@@ -4358,19 +4295,19 @@ function CircuitTraining({
                 >
                   完成检查并进行最终接电
                 </Button>
-              </OverlayFooter>
+              </LabOverlayFooter>
             ) : null}
             {activeOverlay === 'result' ? (
-              <OverlayFooter>
+              <LabOverlayFooter>
                 <Button type="button" variant="secondary" onClick={closeOverlay}>
                   关闭查看画布
                 </Button>
                 <Button type="button" onClick={restart}>
                   重新开始
                 </Button>
-              </OverlayFooter>
+              </LabOverlayFooter>
             ) : null}
-          </OverlaySurface>
+          </LabOverlaySurface>
         </>
       ) : null}
     </PageShell>

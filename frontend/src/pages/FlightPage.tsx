@@ -28,7 +28,16 @@ import {
   Stack,
   StatusBadge,
 } from '@/components/ui/primitives';
-import { FeedbackBanner, TrainingHeader } from '@/components/workbench';
+import {
+  FeedbackBanner,
+  LabOverlayBackdrop,
+  LabOverlayBody,
+  LabOverlayClose,
+  LabOverlayFooter,
+  LabOverlayHeader,
+  LabOverlaySurface,
+  TrainingHeader,
+} from '@/components/workbench';
 import { fetchModuleSnapshot } from '@/services/api';
 import {
   parseFlightTrainingContent,
@@ -617,114 +626,25 @@ const AlertCard = styled(HudSurface)`
   }
 `;
 
-const OverlayBackdrop = styled.button`
-  position: fixed;
-  inset: ${({ theme }) => theme.sizes.trainingTopbar} 0 0;
-  z-index: ${({ theme }) => theme.zIndex.drawerBackdrop};
-  border: 0;
-  background: ${({ theme }) => theme.colors.overlay};
-  cursor: default;
-
-  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
-    inset: 0;
-  }
-`;
-
-const OverlaySurface = styled.aside<{ $dialog: boolean }>`
-  position: fixed;
-  z-index: ${({ theme }) => theme.zIndex.drawer};
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  background: ${({ theme }) => theme.colors.surface};
-  color: ${({ theme }) => theme.colors.text};
-  box-shadow: ${({ theme }) => theme.shadows.overlay};
-
-  ${({ $dialog, theme }) =>
-    $dialog
-      ? `
-      top: 50%;
-      left: 50%;
-      width: min(620px, calc(100vw - 32px));
-      max-height: calc(100dvh - 32px);
-      border: 1px solid ${theme.colors.border};
-      border-radius: ${theme.radii.md};
-      transform: translate(-50%, -50%);
-    `
-      : `
-      top: ${theme.sizes.trainingTopbar};
-      right: 0;
-      bottom: 0;
-      width: min(460px, calc(100vw - ${theme.sizes.sidebarCollapsed}));
-      border-left: 1px solid ${theme.colors.border};
-    `}
-
-  @media (max-width: ${({ theme }) => theme.breakpoints.mobile}) {
-    ${({ $dialog, theme }) =>
-      $dialog
-        ? ''
-        : `
-        top: auto;
-        left: 0;
-        width: 100%;
-        max-height: min(82dvh, 720px);
-        border-top: 1px solid ${theme.colors.border};
-        border-left: 0;
-        border-radius: ${theme.radii.md} ${theme.radii.md} 0 0;
-      `}
-  }
-`;
-
-const OverlayHeader = styled.div`
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: ${({ theme }) => theme.spacing[3]};
-  padding: ${({ theme }) => theme.spacing[3]} ${({ theme }) => theme.spacing[4]};
-  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
-
-  strong {
-    font-size: 15px;
-  }
-`;
-
-const OverlayClose = styled(IconButton)`
-  width: 36px;
-  height: 36px;
-  min-height: 36px;
-`;
-
-const OverlayBody = styled.div`
-  min-height: 0;
-  overflow: auto;
-  padding: ${({ theme }) => theme.spacing[4]};
-`;
-
-const OverlayFooter = styled.div`
-  display: flex;
-  justify-content: flex-end;
-  gap: ${({ theme }) => theme.spacing[2]};
-  padding: ${({ theme }) => theme.spacing[3]} ${({ theme }) => theme.spacing[4]};
-  border-top: 1px solid ${({ theme }) => theme.colors.border};
-  background: ${({ theme }) => theme.colors.surfaceRaised};
-`;
-
 const SectionTitle = styled.h2`
   margin: 0;
-  font-size: 18px;
+  color: #f8fafc;
+  font-size: 17px;
+  font-weight: 700;
 `;
 
 const SectionText = styled.p`
   margin: ${({ theme }) => theme.spacing[1]} 0 0;
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.lab.textMuted};
   font-size: 13px;
-  line-height: 1.55;
+  line-height: 1.6;
 `;
 
 const MutedText = styled.span`
-  color: ${({ theme }) => theme.colors.textMuted};
+  color: ${({ theme }) => theme.lab.textMuted};
+  font-family: ${({ theme }) => theme.typography.mono};
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
 `;
 
 const Checklist = styled.div`
@@ -732,21 +652,37 @@ const Checklist = styled.div`
   gap: ${({ theme }) => theme.spacing[2]};
 `;
 
-const CheckItem = styled.label`
+const CheckItem = styled.label<{ $checked?: boolean }>`
   display: flex;
   min-height: 50px;
   align-items: center;
   gap: ${({ theme }) => theme.spacing[3]};
-  padding: ${({ theme }) => theme.spacing[3]};
-  border: 1px solid ${({ theme }) => theme.colors.border};
-  border-radius: ${({ theme }) => theme.radii.sm};
-  background: ${({ theme }) => theme.colors.surface};
+  padding: 12px 14px;
+  border: 1px solid
+    ${({ $checked }) =>
+      $checked ? 'rgba(16, 185, 129, 0.45)' : 'rgba(148, 163, 184, 0.2)'};
+  border-radius: 10px;
+  background: ${({ $checked }) =>
+    $checked ? 'rgba(16, 185, 129, 0.12)' : 'rgba(15, 25, 41, 0.68)'};
+  color: ${({ $checked }) => ($checked ? '#f8fafc' : '#cbd5e1')};
+  font-size: 13px;
+  line-height: 1.5;
+  cursor: pointer;
+  transition:
+    border-color ${({ theme }) => theme.transitions.fast},
+    background-color ${({ theme }) => theme.transitions.fast};
+
+  &:hover {
+    border-color: ${({ $checked }) =>
+      $checked ? 'rgba(16, 185, 129, 0.65)' : 'rgba(56, 189, 248, 0.42)'};
+  }
 
   input {
     width: 18px;
     height: 18px;
     margin: 0;
-    accent-color: ${({ theme }) => theme.colors.accent};
+    flex-shrink: 0;
+    accent-color: ${({ theme }) => theme.lab.emerald};
   }
 `;
 
@@ -763,20 +699,29 @@ const StageItem = styled.li<{ $active: boolean; $done: boolean }>`
   align-items: center;
   justify-content: space-between;
   gap: ${({ theme }) => theme.spacing[3]};
-  padding: ${({ theme }) => theme.spacing[3]};
+  padding: 11px 14px;
   border: 1px solid
-    ${({ theme, $active, $done }) =>
-      $done ? theme.colors.success : $active ? theme.colors.accent : theme.colors.border};
-  border-radius: ${({ theme }) => theme.radii.sm};
-  background: ${({ theme, $active, $done }) =>
+    ${({ $active, $done }) =>
+      $done
+        ? 'rgba(16, 185, 129, 0.42)'
+        : $active
+          ? 'rgba(34, 211, 238, 0.56)'
+          : 'rgba(148, 163, 184, 0.18)'};
+  border-radius: 10px;
+  background: ${({ $active, $done }) =>
     $done
-      ? theme.colors.successSubtle
+      ? 'rgba(16, 185, 129, 0.12)'
       : $active
-        ? theme.colors.accentSubtle
-        : theme.colors.surface};
+        ? 'rgba(34, 211, 238, 0.14)'
+        : 'rgba(15, 25, 41, 0.62)'};
+
+  strong {
+    color: ${({ $active, $done }) => ($done ? '#a7f3d0' : $active ? '#67e8f9' : '#e2e8f0')};
+    font-size: 13px;
+  }
 
   span {
-    color: ${({ theme }) => theme.colors.textMuted};
+    color: ${({ $active, $done }) => ($done ? '#6ee7b7' : $active ? '#67e8f9' : '#94a3b8')};
     font-size: 12px;
     font-weight: 700;
   }
@@ -808,15 +753,20 @@ const MotorGrid = styled.div`
 
 const Motor = styled.div`
   padding: 10px;
+  border: 1px solid rgba(56, 189, 248, 0.18);
   border-radius: ${({ theme }) => theme.radii.sm};
-  background: ${({ theme }) => theme.colors.surfaceSubtle};
+  background: rgba(6, 12, 22, 0.72);
+  color: ${({ theme }) => theme.lab.textMuted};
   text-align: center;
   font-size: 12px;
 
   strong {
     display: block;
+    margin-top: 2px;
+    color: #67e8f9;
     font-family: ${({ theme }) => theme.typography.mono};
     font-size: 16px;
+    font-variant-numeric: tabular-nums;
   }
 `;
 
@@ -829,10 +779,11 @@ const LogList = styled.ol`
 `;
 
 const LogItem = styled.li`
-  padding: ${({ theme }) => theme.spacing[3]};
+  padding: 10px 12px;
+  border: 1px solid rgba(148, 163, 184, 0.16);
   border-radius: ${({ theme }) => theme.radii.sm};
-  background: ${({ theme }) => theme.colors.surfaceSubtle};
-  color: ${({ theme }) => theme.colors.textMuted};
+  background: rgba(15, 25, 41, 0.65);
+  color: #cbd5e1;
   font-size: 13px;
   line-height: 1.55;
 `;
@@ -1409,16 +1360,21 @@ function TrainingWorkspace({ content }: { content: FlightTrainingContent }) {
 
       {activeOverlay ? (
         <>
-          <OverlayBackdrop type="button" aria-label="关闭飞行工作台面板" onClick={closeOverlay} />
-          <OverlaySurface
+          <LabOverlayBackdrop
+            type="button"
+            aria-label="关闭飞行工作台面板"
+            onClick={closeOverlay}
+          />
+          <LabOverlaySurface
             ref={overlayRef}
             id="flight-workbench-overlay"
             $dialog={activeOverlay === 'preflight' || activeOverlay === 'result'}
+            $dialogWidth="580px"
             role="dialog"
             aria-modal="true"
             aria-labelledby="flight-overlay-title"
           >
-            <OverlayHeader>
+            <LabOverlayHeader>
               <strong id="flight-overlay-title">
                 {activeOverlay === 'preflight'
                   ? '起飞前安全检查'
@@ -1428,7 +1384,7 @@ function TrainingWorkspace({ content }: { content: FlightTrainingContent }) {
                       ? '飞行数据与记录'
                       : '训练结果'}
               </strong>
-              <OverlayClose
+              <LabOverlayClose
                 type="button"
                 variant="ghost"
                 aria-label="关闭飞行工作台面板"
@@ -1436,10 +1392,10 @@ function TrainingWorkspace({ content }: { content: FlightTrainingContent }) {
                 onClick={closeOverlay}
               >
                 <X weight="bold" aria-hidden="true" />
-              </OverlayClose>
-            </OverlayHeader>
+              </LabOverlayClose>
+            </LabOverlayHeader>
 
-            <OverlayBody>
+            <LabOverlayBody>
               {activeOverlay === 'preflight' ? (
                 <Stack gap={4}>
                   <div>
@@ -1456,7 +1412,7 @@ function TrainingWorkspace({ content }: { content: FlightTrainingContent }) {
                   </Inline>
                   <Checklist>
                     {checks.map((item) => (
-                      <CheckItem key={item.key}>
+                      <CheckItem key={item.key} $checked={manualChecks[item.key]}>
                         <input
                           type="checkbox"
                           checked={manualChecks[item.key]}
@@ -1597,10 +1553,10 @@ function TrainingWorkspace({ content }: { content: FlightTrainingContent }) {
                   </MetricGrid>
                 </Stack>
               ) : null}
-            </OverlayBody>
+            </LabOverlayBody>
 
             {activeOverlay === 'preflight' ? (
-              <OverlayFooter>
+              <LabOverlayFooter>
                 <Button type="button" variant="secondary" onClick={closeOverlay}>
                   关闭查看训练场
                 </Button>
@@ -1614,25 +1570,25 @@ function TrainingWorkspace({ content }: { content: FlightTrainingContent }) {
                 >
                   检查完成并解锁
                 </Button>
-              </OverlayFooter>
+              </LabOverlayFooter>
             ) : null}
 
             {activeOverlay === 'result' ? (
-              <OverlayFooter>
+              <LabOverlayFooter>
                 <Button type="button" variant="secondary" onClick={closeOverlay}>
                   关闭查看场景
                 </Button>
                 <Button type="button" onClick={reset}>
                   重新开始
                 </Button>
-              </OverlayFooter>
+              </LabOverlayFooter>
             ) : null}
 
             {(activeOverlay === 'mission' || activeOverlay === 'records') &&
             armed &&
             stage !== 'landing' &&
             stage !== 'completed' ? (
-              <OverlayFooter>
+              <LabOverlayFooter>
                 <Button
                   type="button"
                   variant="secondary"
@@ -1643,9 +1599,9 @@ function TrainingWorkspace({ content }: { content: FlightTrainingContent }) {
                 >
                   请求降落
                 </Button>
-              </OverlayFooter>
+              </LabOverlayFooter>
             ) : null}
-          </OverlaySurface>
+          </LabOverlaySurface>
         </>
       ) : null}
     </Page>
